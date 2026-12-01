@@ -13,6 +13,7 @@ from persistence.base import get_session_factory
 from persistence.games_repository import GameRepository
 from services.daily_challenge_service import DailyChallengeService
 from services.daily_games_service import DailyGamesService
+from services.daily_pregen import DailyPregenRunner
 from services.daily_settings import DailySettingsService
 from services.embedding_jobs import EmbeddingJobRunner
 from services.game_factory import GameFactory
@@ -104,6 +105,13 @@ def get_notifications_service(
 @lru_cache(maxsize=1)
 def get_notification_runner() -> NotificationRunner:
     return NotificationRunner(_session_factory, get_settings(), get_immich_service(), get_ml_service())
+
+
+# Same reasoning as get_notification_runner above: main.py's lifespan starts/stops it, and it reuses
+# the memoized ImmichService instead of a second connection pool.
+@lru_cache(maxsize=1)
+def get_daily_pregen_runner() -> DailyPregenRunner:
+    return DailyPregenRunner(_session_factory, get_immich_service(), enabled=get_settings().daily_pregen_enabled)
 
 
 def get_game_factory(

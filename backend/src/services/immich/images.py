@@ -41,9 +41,10 @@ def _open_stream(settings: Settings, path: str, params: dict[str, str], if_none_
 def get_asset_thumbnail(
     settings: Settings, asset_id: UUID, size: str = "preview", *, if_none_match: str | None = None
 ) -> httpx.Response:
-    """An asset's image, as an open streaming response (see _open_stream). `size="preview"` (~1440px
-    JPEG derivative) rather than the default `thumbnail` (~250px, too small for fullscreen) or
-    `original` (may be HEIC/RAW/video, not safely renderable in a browser <img>)."""
+    """An asset's image, as an open streaming response (see _open_stream). `size` is one of Immich's
+    JPEG/WebP derivatives - "preview" (~1440px, the default, for anything large or fullscreen) or
+    "thumbnail" (~250px, for small UI) - never `original` (may be HEIC/RAW/video, not safely
+    renderable in a browser <img>)."""
     return _open_stream(settings, f"/api/assets/{asset_id}/thumbnail", {"size": size}, if_none_match)
 
 

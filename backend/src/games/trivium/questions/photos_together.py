@@ -20,6 +20,10 @@ Candidate = tuple[UUID, str, int]  # (person_id, person_name, co-occurrence coun
 # groups to try before giving up on this subject.
 _CANDIDATE_POOL_LIMIT = 20
 _MAX_ATTEMPTS = 20
+# How many subjects one generate() tries before giving up - each costs one or two queries, and in a
+# library where few people share photos, scanning every named person would mean 2N queries per
+# round. Giving up only means this type sits the round out; the mode then picks another one.
+_MAX_SUBJECTS = 10
 
 
 def _pick_candidates(immich_service: ContentQueries, subject_id: UUID) -> list[Candidate] | None:
@@ -30,6 +34,10 @@ def _pick_candidates(immich_service: ContentQueries, subject_id: UUID) -> list[C
     all. None if no group of 4 has a unique, positive max after _MAX_ATTEMPTS tries - a 4-way tie,
     or everyone at 0, has no correct answer."""
     pool = immich_service.get_top_co_occurring_persons(subject_id, limit=_CANDIDATE_POOL_LIMIT)
+    if not pool:
+        # Nobody shares a photo with this subject: every candidate would be a 0, so no group can
+        # have a positive max - skip the filler query, it could never help.
+        return None
     if len(pool) < 4:
         exclude_ids = frozenset({person_id for person_id, _, _ in pool} | {subject_id})
         needed = 4 - len(pool)
@@ -50,13 +58,13 @@ def _pick_candidates(immich_service: ContentQueries, subject_id: UUID) -> list[C
 def _find_subject_and_candidates(
     immich_service: ContentQueries, exclude_subject_ids: frozenset[UUID]
 ) -> tuple[UUID, str, list[Candidate]] | None:
-    """Scans every eligible subject (shuffled, so repeated calls don't all try the same one
-    first) until one yields a valid candidate set - whether a subject "works" depends on their
-    specific co-occurrence data, so unlike birthday_year's library-wide range check, this can't be
-    answered without actually trying subjects."""
+    """Tries up to _MAX_SUBJECTS eligible subjects (shuffled, so repeated calls don't all try the
+    same ones first) until one yields a valid candidate set - whether a subject "works" depends on
+    their specific co-occurrence data, so unlike birthday_year's library-wide range check, this
+    can't be answered without actually trying subjects."""
     subjects = immich_service.get_persons(named_only=True, limit=LIBRARY_SAMPLE_LIMIT, exclude_ids=exclude_subject_ids)
     random.shuffle(subjects)
-    for subject in subjects:
+    for subject in subjects[:_MAX_SUBJECTS]:
         candidates = _pick_candidates(immich_service, subject.id)
         if candidates is not None:
             return subject.id, subject.name, candidates

@@ -73,7 +73,7 @@ export function MoreOrLessRounds({ game }: RoundsComponentProps) {
           key={`${entry.id}-${index}`}
           className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2 shadow-card"
         >
-          <PersonAvatar src={config.thumbnailUrl(entry.id)} alt="" />
+          <PersonAvatar src={config.thumbnailUrl(entry.id, "thumbnail")} alt="" />
           <span className="line-clamp-2 min-w-0 flex-1 font-semibold text-ink">{entry.name}</span>
           <span className={`flex-none font-mono font-bold ${COUNT_COLOR_CLASS[entry.variant]}`}>
             {config.valueKind === "date"

@@ -273,7 +273,7 @@ export function AlbumSearchInput({
                     index === selectedIndex ? "bg-hover-tint" : ""
                   }`}
                 >
-                  <PersonAvatar src={albumThumbnailUrl(album.id)} alt={album.name} />
+                  <PersonAvatar src={albumThumbnailUrl(album.id, "thumbnail")} alt={album.name} />
                   <span className="truncate font-semibold text-ink">{album.name}</span>
                 </button>
               ))}

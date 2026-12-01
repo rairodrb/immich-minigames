@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     # a statement timeout would cancel that wait.
     immich_db_statement_timeout_seconds: int = Field(default=30, ge=0)
 
+    # Background thread that builds each day's daily challenges ahead of the first player
+    # (services/daily_pregen.py). On by default; off turns generation back into "first player of
+    # the day pays for it", nothing else changes. The test suite turns it off (tests/conftest.py).
+    daily_pregen_enabled: bool = True
+
     # Used to call Immich's own REST API (not Postgres) to serve image bytes - see
     # docs/ARCHITECTURE/IMMICH.md's "Dos formas de hablar con Immich". Create the key from Immich
     # at Account Settings > API Keys.

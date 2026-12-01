@@ -122,4 +122,7 @@ class AuthMiddleware:
         try:
             await self.app(scope, receive, send)
         finally:
-            session.close()
+            # Off the event loop too, same reason as _authenticate: closing sends a blocking
+            # ROLLBACK if a transaction is still open, which would freeze every request at once if
+            # the database hangs.
+            await run_in_threadpool(session.close)

@@ -23,6 +23,9 @@ import pytest
 # .env file - so every engine the tests build points at the test database, never the dev/real one.
 if not os.environ.get("DB_APP_DATABASE_NAME", "").endswith("_test"):
     os.environ["DB_APP_DATABASE_NAME"] = "minigames_test"
+# The `client` fixture enters the app's lifespan, which would otherwise start the background daily
+# pre-generation thread and race the daily tests (creating challenges they expect not to exist yet).
+os.environ["DAILY_PREGEN_ENABLED"] = "false"
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError

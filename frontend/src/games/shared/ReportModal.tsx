@@ -86,7 +86,7 @@ function ContextPanel({ kind, id, context }: { kind: ReportEntity; id: string; c
   if (kind === ReportEntity.Album) {
     return (
       <div className="flex items-center gap-3">
-        <PersonAvatar src={albumThumbnailUrl(id)} alt="" size="md" />
+        <PersonAvatar src={albumThumbnailUrl(id, "thumbnail")} alt="" size="md" />
         <div className="min-w-0">
           {context.name && <p className="truncate font-semibold text-ink">{context.name}</p>}
           {context.start_date && context.end_date && (
@@ -103,7 +103,7 @@ function ContextPanel({ kind, id, context }: { kind: ReportEntity; id: string; c
   const place = [context.city, context.country].filter(Boolean).join(", ")
   return (
     <div className="flex items-start gap-3">
-      <PersonAvatar src={assetThumbnailUrl(id)} alt="" size="md" />
+      <PersonAvatar src={assetThumbnailUrl(id, "thumbnail")} alt="" size="md" />
       <div className="min-w-0 flex-1 text-sm text-muted">
         {hasLocation && (
           <p>

@@ -104,13 +104,24 @@ export function personThumbnailUrl(personId: string): string {
   return `/api/v1/people/${personId}/thumbnail`
 }
 
-export function assetThumbnailUrl(assetId: string): string {
-  return `/api/v1/assets/${assetId}/thumbnail`
+// Which of Immich's two derivatives to fetch: "thumbnail" (~250px) for anything at most ~130 CSS
+// px (avatars, list rows, small cards), "preview" (~1440px) for anything larger or fullscreen. A
+// person thumbnail has no such choice - it's always Immich's own small face crop.
+export type ThumbnailSize = "thumbnail" | "preview"
+
+// "preview" is the backend's default, so it's left out of the URL - keeps those URLs identical to
+// what browsers already have cached.
+function withSize(path: string, size: ThumbnailSize): string {
+  return size === "preview" ? path : `${path}?size=${size}`
+}
+
+export function assetThumbnailUrl(assetId: string, size: ThumbnailSize = "preview"): string {
+  return withSize(`/api/v1/assets/${assetId}/thumbnail`, size)
 }
 
 // An album has no thumbnail of its own - the backend resolves its cover asset and proxies that
 // asset's thumbnail (see backend/src/api/api.py's album thumbnail route). Used by MoreOrLess's
 // albumAssets mode.
-export function albumThumbnailUrl(albumId: string): string {
-  return `/api/v1/albums/${albumId}/thumbnail`
+export function albumThumbnailUrl(albumId: string, size: ThumbnailSize = "preview"): string {
+  return withSize(`/api/v1/albums/${albumId}/thumbnail`, size)
 }

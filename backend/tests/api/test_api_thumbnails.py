@@ -19,6 +19,7 @@ class _FakeImmichService:
         self._content = content
         self._status = status
         self.received_if_none_match: list[str | None] = []
+        self.received_sizes: list[str] = []
         self.responses: list[httpx.Response] = []
 
     def _respond(self, if_none_match: str | None) -> httpx.Response:
@@ -39,7 +40,11 @@ class _FakeImmichService:
         return self._respond(if_none_match)
 
     def get_asset_thumbnail(self, asset_id, size="preview", *, if_none_match=None):
+        self.received_sizes.append(size)
         return self._respond(if_none_match)
+
+    def get_album_cover_asset_id(self, album_id):
+        return uuid4()
 
 
 def _get(logged_client, fake: _FakeImmichService, headers: dict[str, str] | None = None) -> httpx.Response:
@@ -89,6 +94,34 @@ class TestProxyThumbnailCaching:
 
     def test_immich_auth_rejection_maps_to_502(self, logged_client):
         assert _get(logged_client, _FakeImmichService(status=401)).status_code == 502
+
+
+class TestThumbnailSize:
+    def _sizes_requested(self, logged_client, path: str) -> tuple[int, list[str]]:
+        fake = _FakeImmichService()
+        app.dependency_overrides[get_immich_service] = lambda: fake
+        try:
+            status = logged_client.get(path).status_code
+        finally:
+            del app.dependency_overrides[get_immich_service]
+        return status, fake.received_sizes
+
+    def test_asset_defaults_to_preview(self, logged_client):
+        assert self._sizes_requested(logged_client, f"/api/v1/assets/{uuid4()}/thumbnail") == (200, ["preview"])
+
+    def test_asset_can_ask_for_the_small_thumbnail(self, logged_client):
+        path = f"/api/v1/assets/{uuid4()}/thumbnail?size=thumbnail"
+        assert self._sizes_requested(logged_client, path) == (200, ["thumbnail"])
+
+    def test_album_cover_passes_the_size_through(self, logged_client):
+        path = f"/api/v1/albums/{uuid4()}/thumbnail?size=thumbnail"
+        assert self._sizes_requested(logged_client, path) == (200, ["thumbnail"])
+
+    def test_an_unknown_size_is_rejected(self, logged_client):
+        # "original" in particular must never get through - it can be HEIC/RAW/video.
+        status, sizes = self._sizes_requested(logged_client, f"/api/v1/assets/{uuid4()}/thumbnail?size=original")
+        assert status == 422
+        assert sizes == []
 
 
 # "300/minute" -> 300. Read from the real setting rather than hardcoded, so the test tracks it.

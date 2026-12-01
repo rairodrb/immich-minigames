@@ -226,7 +226,7 @@ export function AlbumdleGame({ coverUrl, hasRoundsView, daily = false }: GameCom
         {game.targetAlbumId && (
           <div className="flex flex-col items-center gap-2">
             <PersonAvatar
-              src={albumThumbnailUrl(game.targetAlbumId)}
+              src={albumThumbnailUrl(game.targetAlbumId, "thumbnail")}
               alt={game.targetName ?? ""}
               size="lg"
             />

@@ -65,7 +65,11 @@ export function TimelineCard({
   onClick,
 }: TimelineCardProps) {
   const { i18n } = useTranslation()
-  const { url, failed, retry } = useQueuedThumbnail(assetThumbnailUrl(assetId))
+  const { url, failed, retry } = useQueuedThumbnail(
+    // A small card is at most ~128 CSS px wide - the ~250px derivative is plenty there; the large
+    // one needs ~600px on a 3x phone screen, so it keeps the full preview.
+    assetThumbnailUrl(assetId, size === "sm" ? "thumbnail" : "preview"),
+  )
 
   // Two lines - "month, day" on top, "year" below - rather than one combined string, per the
   // roadmap's request for a taller/more legible date strip.

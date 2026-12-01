@@ -5,7 +5,7 @@ the app-level handlers registered in main.py, which is the single place mapping 
 status codes."""
 
 from collections.abc import Callable, Iterator
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import httpx
@@ -285,14 +285,21 @@ def get_person_thumbnail(
     return _proxy_thumbnail(request, lambda inm: immich_service.get_person_thumbnail(person_id, if_none_match=inm))
 
 
+# Immich's two browser-safe derivatives: "thumbnail" (~250px) for anything small - avatars, list
+# rows, small cards - and "preview" (~1440px, the default) for anything large or fullscreen. Picked
+# by the frontend per call site; the size is part of the URL, so each one is cached separately.
+ThumbnailSize = Literal["thumbnail", "preview"]
+
+
 @router.get("/assets/{asset_id}/thumbnail")
 @limiter.limit(THUMBNAIL_LIMIT)
 def get_asset_thumbnail(
     request: Request,
     asset_id: UUID,
     immich_service: Annotated[ImmichService, Depends(get_immich_service)],
+    size: ThumbnailSize = "preview",
 ) -> Response:
-    return _proxy_thumbnail(request, lambda inm: immich_service.get_asset_thumbnail(asset_id, if_none_match=inm))
+    return _proxy_thumbnail(request, lambda inm: immich_service.get_asset_thumbnail(asset_id, size, if_none_match=inm))
 
 
 @router.get("/albums/{album_id}/thumbnail")
@@ -301,10 +308,13 @@ def get_album_thumbnail(
     request: Request,
     album_id: UUID,
     immich_service: Annotated[ImmichService, Depends(get_immich_service)],
+    size: ThumbnailSize = "preview",
 ) -> Response:
     # An album has no thumbnail of its own - its cover is one of its assets (Immich's chosen cover,
     # or the first asset as a fallback), whose bytes are then served like any other asset thumbnail.
     cover_asset_id = immich_service.get_album_cover_asset_id(album_id)
     if cover_asset_id is None:
         raise HTTPException(status_code=404, detail="album has no cover")
-    return _proxy_thumbnail(request, lambda inm: immich_service.get_asset_thumbnail(cover_asset_id, if_none_match=inm))
+    return _proxy_thumbnail(
+        request, lambda inm: immich_service.get_asset_thumbnail(cover_asset_id, size, if_none_match=inm)
+    )

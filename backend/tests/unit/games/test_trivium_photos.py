@@ -139,6 +139,28 @@ class TestPhotosTogetherQuestionEdgeCases:
 
         assert PhotosTogetherQuestion().generate(immich, frozenset()) is None
 
+    def test_a_library_where_nobody_shares_photos_costs_a_bounded_number_of_queries(self):
+        # Used to try every named person, with a co-occurrence query plus a filler query each.
+        people = [_person(f"P{i}") for i in range(200)]
+        immich = _FakeImmich(persons=people, co_occurrence={})
+        calls = {"co_occurring": 0, "persons": 0}
+        real_co, real_persons = immich.get_top_co_occurring_persons, immich.get_persons
+
+        def counting_co(*args, **kwargs):
+            calls["co_occurring"] += 1
+            return real_co(*args, **kwargs)
+
+        def counting_persons(*args, **kwargs):
+            calls["persons"] += 1
+            return real_persons(*args, **kwargs)
+
+        immich.get_top_co_occurring_persons = counting_co
+        immich.get_persons = counting_persons
+
+        assert PhotosTogetherQuestion().generate(immich, frozenset()) is None
+        assert calls["co_occurring"] <= 10
+        assert calls["persons"] == 1  # the subject listing only - no filler for a subject with nobody
+
     def test_generate_returns_none_when_the_top_co_occurrence_is_tied(self):
         subject = _person("Subject")
         a, b, c, d = (_person(f"P{i}") for i in range(4))

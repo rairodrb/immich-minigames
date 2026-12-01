@@ -13,8 +13,8 @@ import { reasonLabelKey } from "../games/shared/reportReasons"
 
 const THUMBNAIL_URL: Record<ReportEntity, (id: string) => string> = {
   [ReportEntity.Person]: personThumbnailUrl,
-  [ReportEntity.Album]: albumThumbnailUrl,
-  [ReportEntity.Asset]: assetThumbnailUrl,
+  [ReportEntity.Album]: (id) => albumThumbnailUrl(id, "thumbnail"),
+  [ReportEntity.Asset]: (id) => assetThumbnailUrl(id, "thumbnail"),
 }
 
 interface AdminReportRowProps {

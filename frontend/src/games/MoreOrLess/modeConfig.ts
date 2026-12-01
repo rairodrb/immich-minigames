@@ -1,4 +1,4 @@
-import { albumThumbnailUrl, personThumbnailUrl } from "../../api/games"
+import { albumThumbnailUrl, personThumbnailUrl, type ThumbnailSize } from "../../api/games"
 import type { MoreOrLessGuess } from "../../api/types/moreOrLess"
 import { Mode } from "../../api/types/common"
 
@@ -9,7 +9,10 @@ import { Mode } from "../../api/types/common"
 // MoreOrLessRounds.tsx can import it too without also pulling in the game component (and to keep
 // MoreOrLessGame.tsx's exports Fast-Refresh-friendly - oxlint's react/only-export-components).
 export interface ModeConfig {
-  thumbnailUrl: (id: string) => string
+  // `size` only matters for album covers (a person thumbnail is always Immich's small face crop):
+  // the main card's photo is ~300 CSS px on desktop, so it keeps "preview"; small avatars pass
+  // "thumbnail".
+  thumbnailUrl: (id: string, size?: ThumbnailSize) => string
   modeTitleKey: string
   descriptionKey: string
   // Which ImmichLink kind this mode's entities are (rounds view) - person for
