@@ -16,7 +16,6 @@ keeping the owner's casing for display.
 """
 
 import secrets
-from calendar import timegm
 from collections.abc import Iterable
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
@@ -254,15 +253,9 @@ class AuthService:
         # cutoff, so an iat equal to it (truncated) must still pass.
         issued_at = payload.get("iat")
         if user.sessions_valid_after is not None and issued_at is not None:
-            # timegm(...utctimetuple()), not .timestamp() - sessions_valid_after round-trips through
-            # a plain (non-timezone) DB column, same convention as every other timestamp column in
-            # this app (see persistence/users.py), so it can come back tz-naive. .timestamp() on a
-            # naive datetime interprets it in the *local* system timezone, silently corrupting this
-            # comparison by however many hours the host is offset from UTC. utctimetuple() treats a
-            # naive value as already-UTC (a no-op) and correctly converts an aware one - exactly what
-            # every value assigned to this column actually is (datetime.now(UTC), always) - and
-            # matches how PyJWT itself encodes the iat/exp claims being compared against.
-            valid_after = timegm(user.sessions_valid_after.utctimetuple())
+            # A timestamptz column, so always aware - .timestamp() is the exact epoch second, the
+            # same encoding PyJWT uses for iat (int() truncates, matching iat's whole seconds).
+            valid_after = int(user.sessions_valid_after.timestamp())
             if issued_at < valid_after:
                 raise UnauthorizedError("invalid or expired session")
         return user

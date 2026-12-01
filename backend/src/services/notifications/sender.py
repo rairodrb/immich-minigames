@@ -31,6 +31,7 @@ from config import Settings
 
 logger = logging.getLogger(__name__)
 
+
 class PushNotConfiguredError(Exception):
     """Raised by send_push when VAPID keys aren't set - mapped to 503 by api/error_handlers.py."""
 

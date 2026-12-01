@@ -27,7 +27,9 @@ _SCHEMA = "minigames"
 
 
 def upgrade() -> None:
-    op.add_column("users", sa.Column("sessions_valid_after", sa.DateTime(), nullable=True), schema=_SCHEMA)
+    op.add_column(
+        "users", sa.Column("sessions_valid_after", sa.DateTime(timezone=True), nullable=True), schema=_SCHEMA
+    )
     op.execute(f"UPDATE {_SCHEMA}.users SET sessions_valid_after = password_changed_at")
 
 

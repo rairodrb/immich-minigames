@@ -10,6 +10,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
+import clock
 from games.registry import GAMES
 from persistence.games_repository import GameRepository
 from services.errors import UnsupportedGameError
@@ -121,7 +122,7 @@ class ScoresService:
         user_ids = [user_id for user_id, _, _, _ in rows]
         streaks = (
             self._repository.daily_streaks(game_type, mode, challenge_date, user_ids)
-            if challenge_date == (today or date.today())
+            if challenge_date == (today or clock.today())
             else {}
         )
         return [

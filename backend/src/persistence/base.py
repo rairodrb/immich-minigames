@@ -13,9 +13,10 @@ Split out from games.py so other own-database modules (e.g. users.py) can declar
 the same `Base` without a second engine.
 """
 
+from datetime import datetime
 from functools import lru_cache
 
-from sqlalchemy import MetaData, create_engine
+from sqlalchemy import DateTime, MetaData, create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
@@ -26,6 +27,10 @@ SCHEMA = "minigames"
 
 class Base(DeclarativeBase):
     metadata = MetaData(schema=SCHEMA)
+    # Every datetime column is timestamptz - an absolute instant, compared correctly against the
+    # aware boundaries src/clock.py computes, and read back aware whatever the session's zone.
+    # A plain `timestamp` would be interpreted in whichever zone happened to write or read it.
+    type_annotation_map = {datetime: DateTime(timezone=True)}
 
 
 @lru_cache(maxsize=1)
@@ -36,12 +41,10 @@ def get_app_engine() -> Engine:
     a request-time error. pool_size/max_overflow raised from SQLAlchemy's defaults (5/10) - a
     "Ver rondas" screen with many thumbnails can otherwise exhaust the default pool on its own.
 
-    The session TimeZone is pinned to UTC: this app's timestamp columns are plain `timestamp`
-    (no zone), and every reader treats a value coming back from them as UTC (see
-    services/auth_service.py's password_changed_at check). Postgres converts an aware datetime
-    written to such a column - and fills `server_default=now()` - using the session TimeZone, so a
-    server configured with any other zone would shift session revocation and invite expiry by its
-    UTC offset."""
+    The session TimeZone is pinned to UTC. Every column is timestamptz (see Base below), so this
+    doesn't change what's stored - it only makes values come back with a +00:00 offset whatever
+    the server's own TimeZone, which keeps logs and debugging output consistent. "Today" is never
+    decided by the database: see src/clock.py."""
     return create_engine(
         get_settings().app_db_url,
         pool_pre_ping=True,

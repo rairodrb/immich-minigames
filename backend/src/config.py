@@ -3,8 +3,9 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPO_ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -108,6 +109,22 @@ class Settings(BaseSettings):
     push_allowed_hosts: str = (
         "*.googleapis.com,*.push.services.mozilla.com,web.push.apple.com,*.notify.windows.com"
     )
+
+    # The one timezone that decides "today" everywhere: which daily challenge is current, streaks,
+    # the daily/weekly leaderboard windows and the notification schedule (src/clock.py). An IANA
+    # name (e.g. America/Santiago). Unset: the process's own zone - the TZ env var, else the host's
+    # /etc/localtime, else UTC - so existing installs that only set TZ keep their behavior.
+    app_timezone: str | None = None
+
+    @field_validator("app_timezone")
+    @classmethod
+    def _valid_timezone(cls, value: str | None) -> str | None:
+        if value:
+            try:
+                ZoneInfo(value)
+            except (ZoneInfoNotFoundError, ValueError) as exc:
+                raise ValueError(f"unknown timezone {value!r} - use an IANA name like America/Santiago") from exc
+        return value or None
 
     # Two databases, one role. Deliberately no single `db_url` property: an ambiguous name pointing
     # at one of two databases is exactly the class of mistake the split exists to rule out.

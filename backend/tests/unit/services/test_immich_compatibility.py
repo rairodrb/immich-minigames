@@ -31,12 +31,14 @@ class TestParseVersion:
 
 
 class TestRequiredColumns:
-    def test_includes_the_v3_3_person_model_columns(self):
-        assert {
-            ("person", "personGroupId"),
-            ("asset_face", "personGroupId"),
-            ("asset_face", "ownerId"),
-        } <= required_columns()
+    def test_includes_the_person_group_model_columns(self):
+        assert {("person", "personGroupId"), ("asset_face", "personGroupId")} <= required_columns()
+
+    def test_does_not_require_columns_no_query_reads(self):
+        # Immich v3.3's denormalized face columns - filtered through `asset` instead.
+        for column in ("ownerId", "assetVisibility", "assetDeletedAt"):
+            assert ("asset_face", column) not in required_columns()
+        assert ("asset", "ownerId") not in required_columns()
 
     def test_includes_columns_only_read_through_raw_sql(self):
         assert {("face_search", "embedding"), ("smart_search", "embedding")} <= required_columns()
@@ -51,7 +53,7 @@ class TestCheckCompatibility:
         _patch_report(
             monkeypatch,
             CompatibilityReport(
-                missing_columns=frozenset({("person", "personGroupId"), ("asset_face", "ownerId")}),
+                missing_columns=frozenset({("person", "personGroupId"), ("asset_face", "personGroupId")}),
                 detected_version="3.0.3",
             ),
         )
@@ -62,7 +64,7 @@ class TestCheckCompatibility:
         message = str(error.value)
         assert "requires Immich v3.3.0 or newer" in message
         assert "detected: v3.0.3" in message
-        assert "asset_face.ownerId, person.personGroupId" in message
+        assert "asset_face.personGroupId, person.personGroupId" in message
 
     def test_missing_columns_still_refuse_when_the_version_claims_to_be_recent(self, monkeypatch):
         # The schema decides, not the recorded version.

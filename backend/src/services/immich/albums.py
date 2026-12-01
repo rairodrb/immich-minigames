@@ -9,15 +9,15 @@ from sqlalchemy.engine import Engine
 from domain.album import Album
 from persistence.immich_tables import album, album_asset, asset, asset_face
 
+from ._eligibility import ASSET_ELIGIBLE as _ASSET_ELIGIBLE
 from ._resolved_person import resolved_person
 from ._rows import row_to_album
 from ._text import word_prefix_conditions
 
-# The standard "this asset is real and showable" predicate (docs/ARCHITECTURE/IMMICH.md's
-# "standard eligibility filter") - every album-scoped query below joins through `asset` and
-# applies this, because `album_asset` rows outlive Immich's soft-delete (deletedAt/status are set
-# on `asset`, but the row isn't removed from `asset` or `album_asset` until the trash is emptied).
-_ASSET_ELIGIBLE = (asset.c.status == "active") & (asset.c.visibility == "timeline") & asset.c.deletedAt.is_(None)
+# Albums' eligible assets, for counting: album_asset inner-joined to its asset with the eligibility
+# predicate *inside* the join, so the outer join from `album` still keeps an album whose assets are
+# all trashed/archived (it just counts 0) instead of dropping it.
+_eligible_album_asset = album_asset.join(asset, (asset.c.id == album_asset.c.assetId) & _ASSET_ELIGIBLE)
 
 
 def get_albums(
@@ -36,12 +36,12 @@ def get_albums(
     mirroring get_persons' shape (ids/name_query/min_asset_count/randomize/asset_count_weight/
     limit/exclude_ids). An album with no assets still comes back (count 0) unless
     min_asset_count filters it out."""
-    asset_count_agg = func.count(album_asset.c.assetId)
+    asset_count_agg = func.count(asset.c.id)
     asset_count = asset_count_agg.label("asset_count")
 
     stmt = (
         select(album.c.id, album.c.albumName, album.c.albumThumbnailAssetId, asset_count)
-        .select_from(album.outerjoin(album_asset, album_asset.c.albumId == album.c.id))
+        .select_from(album.outerjoin(_eligible_album_asset, album_asset.c.albumId == album.c.id))
         .where(album.c.deletedAt.is_(None))
         .group_by(album.c.id, album.c.albumName, album.c.albumThumbnailAssetId)
     )
@@ -81,11 +81,11 @@ def search_albums(engine: Engine, query: str, *, offset: int = 0, limit: int = 3
     if not token_conditions:
         return []
 
-    asset_count = func.count(album_asset.c.assetId).label("asset_count")
+    asset_count = func.count(asset.c.id).label("asset_count")
 
     stmt = (
         select(album.c.id, album.c.albumName, album.c.albumThumbnailAssetId, asset_count)
-        .select_from(album.outerjoin(album_asset, album_asset.c.albumId == album.c.id))
+        .select_from(album.outerjoin(_eligible_album_asset, album_asset.c.albumId == album.c.id))
         .where(album.c.deletedAt.is_(None), *token_conditions)
         .group_by(album.c.id, album.c.albumName, album.c.albumThumbnailAssetId)
         .order_by(album.c.albumName)
@@ -101,14 +101,23 @@ def search_albums(engine: Engine, query: str, *, offset: int = 0, limit: int = 3
 
 def get_album_cover_asset_id(engine: Engine, album_id: UUID) -> UUID | None:
     """The asset whose thumbnail represents this album: Immich's chosen cover
-    (album.albumThumbnailAssetId) if set, else this album's first asset. None if the album
-    doesn't exist or has no assets at all - the caller (api/api.py's album thumbnail route)
-    maps that to a 404. The actual image bytes are then served via images.get_asset_thumbnail."""
+    (album.albumThumbnailAssetId) if set, else this album's oldest eligible asset (by capture
+    time, id as tie-break - deterministic, so the same album always shows the same fallback, and
+    never a trashed/archived photo). None if the album doesn't exist or has no eligible assets -
+    the caller (api/api.py's album thumbnail route) maps that to a 404. The actual image bytes are
+    then served via images.get_asset_thumbnail."""
     with engine.connect() as conn:
         cover_id = conn.execute(select(album.c.albumThumbnailAssetId).where(album.c.id == album_id)).scalar()
         if cover_id is not None:
             return cover_id
-        return conn.execute(select(album_asset.c.assetId).where(album_asset.c.albumId == album_id).limit(1)).scalar()
+        fallback = (
+            select(asset.c.id)
+            .select_from(_eligible_album_asset)
+            .where(album_asset.c.albumId == album_id)
+            .order_by(asset.c.fileCreatedAt, asset.c.id)
+            .limit(1)
+        )
+        return conn.execute(fallback).scalar()
 
 
 def get_album_first_asset_date(engine: Engine, album_id: UUID) -> date | None:

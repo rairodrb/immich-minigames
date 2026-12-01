@@ -9,9 +9,15 @@ from sqlalchemy.engine import Engine
 from domain.person import Person
 from persistence.immich_tables import asset, asset_face
 
+from ._eligibility import ASSET_ELIGIBLE
 from ._resolved_person import resolved_person
 from ._rows import row_to_person
 from ._text import word_prefix_conditions
+
+# A person's countable faces: visible, non-deleted face tags on an *eligible* asset (see
+# _eligibility.py) - the asset join and its predicate live inside the outer join's right side, so
+# a person whose only photos are trashed/archived still comes back (with 0) rather than vanishing.
+_eligible_face = asset_face.join(asset, (asset.c.id == asset_face.c.assetId) & ASSET_ELIGIBLE)
 
 
 def get_persons(
@@ -34,7 +40,7 @@ def get_persons(
         select(resolved_person.c.id, resolved_person.c.name, resolved_person.c.birthDate, asset_count)
         .select_from(
             resolved_person.outerjoin(
-                asset_face,
+                _eligible_face,
                 (asset_face.c.personGroupId == resolved_person.c.id)
                 & asset_face.c.deletedAt.is_(None)
                 & asset_face.c.isVisible.is_(True),
@@ -96,7 +102,7 @@ def get_persons_with_birthday_on(engine: Engine, month: int, day: int) -> list[P
         )
         .select_from(
             resolved_person.outerjoin(
-                asset_face,
+                _eligible_face,
                 (asset_face.c.personGroupId == resolved_person.c.id)
                 & asset_face.c.deletedAt.is_(None)
                 & asset_face.c.isVisible.is_(True),
@@ -134,7 +140,7 @@ def search_persons(engine: Engine, query: str, *, offset: int = 0, limit: int = 
         select(resolved_person.c.id, resolved_person.c.name, resolved_person.c.birthDate, asset_count)
         .select_from(
             resolved_person.outerjoin(
-                asset_face,
+                _eligible_face,
                 (asset_face.c.personGroupId == resolved_person.c.id)
                 & asset_face.c.deletedAt.is_(None)
                 & asset_face.c.isVisible.is_(True),
@@ -170,9 +176,7 @@ def get_person_first_asset_date(engine: Engine, person_id: UUID) -> date | None:
             asset_face.c.personGroupId == person_id,
             asset_face.c.deletedAt.is_(None),
             asset_face.c.isVisible.is_(True),
-            asset.c.status == "active",
-            asset.c.visibility == "timeline",
-            asset.c.deletedAt.is_(None),
+            ASSET_ELIGIBLE,
         )
     )
     with engine.connect() as conn:
@@ -186,8 +190,11 @@ def get_assets_together_count(engine: Engine, person_a_id: UUID, person_b_id: UU
     face_b = asset_face.alias("face_b")
     stmt = (
         select(func.count(func.distinct(face_a.c.assetId)))
-        .select_from(face_a.join(face_b, face_a.c.assetId == face_b.c.assetId))
+        .select_from(
+            face_a.join(face_b, face_a.c.assetId == face_b.c.assetId).join(asset, asset.c.id == face_a.c.assetId)
+        )
         .where(
+            ASSET_ELIGIBLE,
             face_a.c.personGroupId == person_a_id,
             face_a.c.deletedAt.is_(None),
             face_a.c.isVisible.is_(True),
@@ -213,11 +220,12 @@ def get_top_co_occurring_persons(
     stmt = (
         select(face_b.c.personGroupId, resolved_person.c.name, count)
         .select_from(
-            face_a.join(face_b, face_a.c.assetId == face_b.c.assetId).join(
-                resolved_person, resolved_person.c.id == face_b.c.personGroupId
-            )
+            face_a.join(face_b, face_a.c.assetId == face_b.c.assetId)
+            .join(asset, asset.c.id == face_a.c.assetId)
+            .join(resolved_person, resolved_person.c.id == face_b.c.personGroupId)
         )
         .where(
+            ASSET_ELIGIBLE,
             face_a.c.personGroupId == person_id,
             face_a.c.deletedAt.is_(None),
             face_a.c.isVisible.is_(True),

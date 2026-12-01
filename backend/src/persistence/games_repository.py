@@ -13,6 +13,7 @@ from uuid import UUID
 from sqlalchemy import Row, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 
+import clock
 from games.base import BaseGame, BaseRound
 from persistence.daily import DailyChallengeModel
 from persistence.games import GameModel, RoundModel
@@ -106,10 +107,16 @@ class GameRepository:
             .limit(15)
         )
         if window != "all":
-            # Postgres's date_trunc('week', ...) is Monday-based (ISO 8601), matching "semanal
-            # desde el lunes".
-            trunc_unit = "day" if window == "daily" else "week"
-            stmt = stmt.where(GameModel.created_at >= func.date_trunc(trunc_unit, func.now()))
+            # Filters by when the game *started* (created_at), not when it finished - a game begun
+            # before the window opened doesn't count in it even if it ended inside. Deliberate:
+            # games are short, and it keeps the window a property of the game from its first round.
+            # The boundary is computed in the app's zone (src/clock.py), not with Postgres's
+            # date_trunc(now()) - that uses the DB session's zone, so the daily leaderboard would
+            # reset at a different hour than the daily challenge. Weekly is Monday-based (ISO
+            # 8601), matching "semanal desde el lunes".
+            today = clock.today()
+            start = clock.start_of_day(today) if window == "daily" else clock.start_of_week(today)
+            stmt = stmt.where(GameModel.created_at >= start)
         return self._session.execute(stmt).all()
 
     def daily_challenge_id(self, game_type: str, mode: str, challenge_date: date) -> UUID | None:

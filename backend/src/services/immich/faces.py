@@ -8,6 +8,7 @@ from sqlalchemy.engine import Engine
 from domain.face import Face
 from persistence.immich_tables import asset, asset_face
 
+from ._eligibility import ASSET_ELIGIBLE
 from ._random import sample_by_id_pivot
 from ._resolved_person import resolved_person
 from ._rows import row_to_face
@@ -30,9 +31,7 @@ def _eligible_asset_id_stmt(
         select(asset.c.id)
         .select_from(asset.join(_named_face, asset_face.c.assetId == asset.c.id))
         .where(
-            asset.c.status == "active",
-            asset.c.visibility == "timeline",
-            asset.c.deletedAt.is_(None),
+            ASSET_ELIGIBLE,
             _visible_face,
             resolved_person.c.name != "",
             resolved_person.c.isHidden.is_(False),

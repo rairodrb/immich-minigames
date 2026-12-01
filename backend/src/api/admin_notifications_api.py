@@ -26,7 +26,7 @@ def run_tick(
     settings: Annotated[Settings, Depends(get_settings)],
     now: Annotated[
         datetime | None,
-        Query(description="Local server datetime to simulate, no timezone (e.g. 2026-08-20T21:05:00)"),
+        Query(description="Local datetime (in APP_TIMEZONE) to simulate, no offset (e.g. 2026-08-20T21:05:00)"),
     ] = None,
 ) -> None:
     if not settings.push_enabled:

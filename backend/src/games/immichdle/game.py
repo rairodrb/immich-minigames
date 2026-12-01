@@ -38,6 +38,7 @@ def extra_kwargs(content_source: ContentQueries, ml_service: MLService, mode: st
     content_factory)."""
     return {"ml_service": ml_service}
 
+
 # Admin feature - public (no leading underscore) since services/game_settings_service.py assembles
 # these as defaults for the admin-configurable starting_score/wrong_guess_penalty settings, same
 # convention already used by e.g. games/geoguessr/game.py's TOTAL_ROUNDS/MAX_SCORE. Shared by both

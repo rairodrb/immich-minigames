@@ -11,6 +11,7 @@ from sqlalchemy.engine import Engine
 from domain.asset import Asset
 from persistence.immich_tables import asset, asset_exif, asset_file
 
+from ._eligibility import ASSET_ELIGIBLE
 from ._random import sample_by_id_pivot
 from ._rows import row_to_asset
 
@@ -63,9 +64,7 @@ def get_assets(
         )
         .select_from(asset.outerjoin(asset_exif, asset_exif.c.assetId == asset.c.id))
         .where(
-            asset.c.status == "active",
-            asset.c.visibility == "timeline",
-            asset.c.deletedAt.is_(None),
+            ASSET_ELIGIBLE,
             has_thumbnail,
         )
     )
@@ -131,9 +130,7 @@ def get_distinct_locations(engine: Engine, field: LocationField) -> list[str]:
         .distinct()
         .select_from(asset.join(asset_exif, asset_exif.c.assetId == asset.c.id))
         .where(
-            asset.c.status == "active",
-            asset.c.visibility == "timeline",
-            asset.c.deletedAt.is_(None),
+            ASSET_ELIGIBLE,
             column.is_not(None),
         )
     )

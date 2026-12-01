@@ -4,7 +4,6 @@ the same GameSettingOut shape. Also invitations (see services/invite_service.py)
 worker (see services/embedding_jobs.py) - unrelated to game settings, just the same "admin-only
 DTOs" module."""
 
-from calendar import timegm
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
@@ -102,13 +101,7 @@ class InviteOut(BaseModel):
     def from_model(cls, invite: InviteModel) -> "InviteOut":
         if invite.used_at is not None:
             status: Literal["pending", "used", "expired"] = "used"
-        # timegm(...utctimetuple()), not a plain `<` comparison - expires_at can round-trip through
-        # the DB tz-naive or tz-aware depending on how the table was created (see
-        # services/auth_service.py's get_user_from_token for the same issue with
-        # password_changed_at) - utctimetuple() normalizes either case to a UTC epoch second,
-        # avoiding a raised TypeError (naive vs aware) or a silently wrong answer (naive
-        # misinterpreted as local time).
-        elif timegm(invite.expires_at.utctimetuple()) < timegm(datetime.now(UTC).utctimetuple()):
+        elif invite.expires_at < datetime.now(UTC):
             status = "expired"
         else:
             status = "pending"

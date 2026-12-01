@@ -1,10 +1,12 @@
 import itertools
 import uuid
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from conftest import mint_invite_code
 
+import clock
 from games.immichdle import GAME_TYPE as IMMICHDLE_TYPE
 from games.immichdle import MODE_PERSON
 from games.whos_that_person import GAME_TYPE as WHOS_THAT_PERSON_TYPE
@@ -181,6 +183,36 @@ class TestLeaderboard:
         assert old_user.username not in {e.username for e in weekly}
         assert recent_user.username in {e.username for e in daily}
         assert old_user.username not in {e.username for e in daily}
+
+    def test_daily_window_starts_at_midnight_in_the_app_timezone(
+        self, games_service, scores_service, db_session, auth_service, monkeypatch
+    ):
+        # 23:30 the day before in Santiago is already the *next* day in UTC - the old
+        # date_trunc('day', now()) on a UTC database counted it in "today".
+        santiago = ZoneInfo("America/Santiago")
+        monkeypatch.setattr(clock, "app_timezone", lambda: santiago)
+        monkeypatch.setattr(clock, "now", lambda: datetime(2026, 3, 10, 10, 0, tzinfo=santiago))
+        yesterday_late = _register_user(auth_service)
+        today_early = _register_user(auth_service)
+        # Scores far above anything else seeded into this shared table, so both stay in the top 15.
+        for user, created_at in (
+            (yesterday_late, datetime(2026, 3, 9, 23, 30, tzinfo=santiago)),
+            (today_early, datetime(2026, 3, 10, 0, 30, tzinfo=santiago)),
+        ):
+            self._seed_game(
+                games_service,
+                db_session,
+                user_id=user.id,
+                score=50_000_000,
+                game_type="immichdle",
+                mode="person",
+                created_at=created_at,
+            )
+
+        daily = {e.username for e in scores_service.get_leaderboard("immichdle", "person", "daily")}
+
+        assert today_early.username in daily
+        assert yesterday_late.username not in daily
 
     def test_limit_is_15(self, games_service, scores_service, db_session, auth_service):
         # Scores start comfortably above any realistically-reachable real score (an HTTP-level

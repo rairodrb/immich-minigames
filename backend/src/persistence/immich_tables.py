@@ -30,7 +30,6 @@ asset = Table(
     "asset",
     metadata,
     Column("id", Uuid, primary_key=True),
-    Column("ownerId", Uuid),
     Column("type", String),
     Column("fileCreatedAt", DateTime(timezone=True)),
     # Immich stores the device-local wall-clock time here as a timestamptz whose UTC rendering is
@@ -114,11 +113,10 @@ asset_face = Table(
     Column("personGroupId", Uuid),
     Column("isVisible", Boolean),
     Column("deletedAt", DateTime(timezone=True)),
-    # Copied from the face's asset by Immich's own triggers (v3.3+), so face queries can filter on
-    # the asset's owner/visibility/soft-delete without joining `asset`.
-    Column("ownerId", Uuid),
-    Column("assetVisibility", asset_visibility_enum),
-    Column("assetDeletedAt", DateTime(timezone=True)),
+    # Not declared on purpose: Immich v3.3's denormalized ownerId/assetVisibility/assetDeletedAt.
+    # Every face query filters through a join to `asset` instead (services/immich/_eligibility.py),
+    # which also covers status = 'active' - and anything declared here is required at startup by
+    # services/immich/compatibility.py, so an unused column would only add a way to fail.
     # Resolution the face detection was computed on (not necessarily the asset's own resolution -
     # the bounding box below must be scaled proportionally against whichever resolution it's drawn
     # on) and the box itself. Used by Who'sThatPerson to black out faces - see

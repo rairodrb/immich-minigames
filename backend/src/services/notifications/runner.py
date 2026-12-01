@@ -15,6 +15,12 @@ or a pooled connection would carry the lock into whatever unrelated session reus
 Restart safety: notification_deliveries' unique (user_id, kind, day) index, INSERT ... ON CONFLICT
 DO NOTHING before sending - a tick that re-processes a day already delivered (a restart mid-grace-
 window) finds every user already marked and sends nothing twice.
+
+At-most-once, by decision: the delivery row is committed *before* the send, so a send that fails
+(push service down, process killed mid-send) is never retried that day. The alternative - retrying
+until a send succeeds - risks the opposite failure, a duplicate notification whenever the send
+went through but the bookkeeping after it didn't. For four low-stakes daily reminders, a missed one
+is the better failure than a repeated one.
 """
 
 import logging
@@ -26,6 +32,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, sessionmaker
 
+import clock
 from config import Settings
 from persistence.games_repository import GameRepository
 from persistence.notifications import NotificationDeliveryModel, NotificationPreferencesModel, PushSubscriptionModel
@@ -309,12 +316,12 @@ class NotificationRunner:
         self._thread = threading.Thread(target=self._loop, daemon=True, name="notification-scheduler")
         self._thread.start()
         # Every log line's own timestamp prefix is UTC (logging_setup.py's formatters always
-        # convert to UTC for display) - this scheduler compares against the server's own *local*
-        # time instead (whatever TZ the process/container has, e.g. America/Santiago is UTC-4).
-        # Stated explicitly here because that gap is easy to hit while hand-testing a slot time
-        # off a log timestamp: reading "00:20" from a log line and setting a slot to "00:20"
-        # silently means something 4 hours away from what was intended.
-        logger.info("notification scheduler started - comparing against local time %s, not UTC", datetime.now())
+        # convert to UTC for display) - this scheduler compares against the app's own local time
+        # instead (APP_TIMEZONE, see src/clock.py; e.g. America/Santiago is UTC-3/-4). Stated
+        # explicitly here because that gap is easy to hit while hand-testing a slot time off a log
+        # timestamp: reading "00:20" from a log line and setting a slot to "00:20" silently means
+        # something hours away from what was intended.
+        logger.info("notification scheduler started - comparing against local time %s, not UTC", clock.now())
 
     def _loop(self) -> None:
         while not self._stop_event.is_set():
@@ -330,15 +337,14 @@ class NotificationRunner:
         """The real tick, and also what api/admin_notifications_api.py's force-tick test endpoint
         calls directly with an explicit `now` - simulating any time of day without touching the
         system clock - and `only_user_id` (a test run, see run_tick)."""
-        # Naive datetime.now() - the server's own local time (a single TZ per installation, from
-        # the process/container's TZ env var), never UTC and never tz-aware (schedule.py's
-        # SLOT_TIMES/comparisons are naive throughout).
+        # The app's local wall-clock time (src/clock.py - one zone per installation), made naive:
+        # schedule.py's SLOT_TIMES/comparisons are naive local times throughout.
         _locked_tick(
             self._session_factory,
             self._settings,
             self._immich_service,
             self._ml_service,
-            now or datetime.now(),
+            now or clock.now().replace(tzinfo=None),
             only_user_id,
         )
 

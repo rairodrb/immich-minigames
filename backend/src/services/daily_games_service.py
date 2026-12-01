@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.exc import IntegrityError
 
+import clock
 from games.base import BaseGame
 from games.registry import GAMES
 from persistence.games_repository import GameRepository
@@ -51,13 +52,13 @@ class DailyGamesService:
         (game_type, mode). Never abandons a normal game of the same mode, nor a previous daily one
         - a challenge only ever gets one game per player at all, enforced below + by the DB's
         partial unique indexes. `today` is only ever overridden by tests; real callers always mean
-        the server's actual today."""
+        the app's actual today (src/clock.py)."""
         if (game_type, mode) not in GAMES:
             raise UnsupportedGameError(f"unsupported game/mode: {game_type}/{mode}")
         if not self._daily_settings_service.is_enabled(game_type, mode):
             raise DailyNotEnabledError(f"{game_type}/{mode} is not enabled for the daily rotation")
 
-        challenge = self._daily_challenge_service.get_or_create_challenge(today or date.today(), game_type, mode)
+        challenge = self._daily_challenge_service.get_or_create_challenge(today or clock.today(), game_type, mode)
 
         if self._repository.has_played_challenge(challenge.id, user_id):
             raise DailyAlreadyPlayedError(f"already played today's {game_type}/{mode} challenge")
@@ -78,7 +79,7 @@ class DailyGamesService:
         """Every enabled mode's status for the caller, without generating a challenge just to list
         it (a mode nobody's played yet today simply has no challenge row, and reads as
         "not_played")."""
-        today = today or date.today()
+        today = today or clock.today()
         enabled_modes = self._daily_settings_service.list_enabled()
         if not enabled_modes:
             return []
