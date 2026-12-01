@@ -11,7 +11,6 @@ import type { GameComponentProps } from "../catalog"
 import { ErrorScreen, FinishedScreen, IdleScreen } from "../shared/GameScreens"
 import { GuardedBackButton } from "../shared/GuardedBackButton"
 import { ScoreBadge } from "../shared/ScoreBadge"
-import { useCountUp } from "../shared/useCountUp"
 import { useGameSession } from "../shared/useGameSession"
 import type { CandidatePhase } from "./CandidateCard"
 import { CandidateCard } from "./CandidateCard"
@@ -20,7 +19,6 @@ import { PersonCard } from "./PersonCard"
 
 const GAME_TYPE = GameType.MoreOrLess
 
-const COUNT_DURATION_MS = 1600
 const REVEAL_HOLD_MS = 1400
 const SLIDE_TRANSITION_MS = 450
 // How long past the slide's own duration to wait for transitionend before advancing anyway - it
@@ -59,8 +57,9 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
   const [candidate, setCandidate] = useState<(PersonRef & { roundId: string }) | null>(null)
   const [candidatePhase, setCandidatePhase] = useState<CandidatePhase>("guessing")
   const [countTarget, setCountTarget] = useState<number | null>(null)
-  // Only used for valueKind "date" - unlike countTarget/useCountUp, a date is never animated, so
-  // this just holds the final value to show once revealed (see handleGuess/handleSlideEnd).
+  // Only used for valueKind "date" - unlike countTarget (animated by CountUpValueBadge), a date is
+  // never animated, so this just holds the final value to show once revealed (see
+  // handleGuess/handleSlideEnd).
   const [revealValue, setRevealValue] = useState<string | null>(null)
   // Set together once a guess resolves, reset together once the next round starts - see
   // handleGuess/handleSlideEnd.
@@ -77,8 +76,6 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
 
   // One in-flight ref for guesses - start/resume have their own inside useGameSession.
   const guessInFlightRef = useRef(false)
-
-  const { value: displayCount, done: countDone } = useCountUp(countTarget, COUNT_DURATION_MS)
 
   // Shared by startGame (fresh GameOut from createGame) and resumeGame (an existing one from
   // getCurrentGame) - both hand off a GameOut whose last round is the current pending one. isResume
@@ -120,11 +117,9 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
     guarded,
   } = useGameSession({ gameType: GAME_TYPE, mode, daily, applyGame, hydrateFinishedDaily })
 
-  useEffect(() => {
-    if (countDone && candidatePhase === "counting") {
-      setCandidatePhase("revealed")
-    }
-  }, [countDone, candidatePhase])
+  function handleCountDone() {
+    setCandidatePhase((phase) => (phase === "counting" ? "revealed" : phase))
+  }
 
   // Effect event so the hold timer only re-arms when the reveal itself changes, not on every
   // re-render that happens while it's running.
@@ -160,7 +155,7 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
   async function handleGuess(guess: MoreOrLessGuess) {
     if (!game || !candidate || candidatePhase !== "guessing") return
     await guarded(guessInFlightRef, async (token) => {
-      // "count" gets an animated count-up on reveal (see the countDone effect below), so it shows
+      // "count" gets an animated count-up on reveal (see handleCountDone above), so it shows
       // an intermediate "counting" phase right away. "date" has no such animation - it stays
       // "guessing" through the request and jumps straight to "revealed" once the answer is known
       // (guessInFlightRef above still blocks a second submit in the meantime).
@@ -288,7 +283,7 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
 
   if (!game || !reference || !candidate) return null
 
-  const displayValue = config.valueKind === "count" ? displayCount : (revealValue ?? "")
+  const revealedValue = config.valueKind === "count" ? countTarget : revealValue
   const primaryLabel = t(config.primaryLabelKey)
   const secondaryLabel = t(config.secondaryLabelKey)
 
@@ -319,7 +314,7 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
                 name={revealResult.nextRound.candidate_name}
                 thumbnailUrl={thumbnailUrl(revealResult.nextRound.candidate_id)}
                 phase="guessing"
-                displayValue={0}
+                value={null}
                 valueKind={config.valueKind}
                 subtitle={t(config.questionKey, { name: revealResult.nextRound.candidate_name })}
                 primaryGuess={config.primaryGuess}
@@ -348,7 +343,7 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
               name={candidate.name}
               thumbnailUrl={thumbnailUrl(candidate.id)}
               phase={candidatePhase}
-              displayValue={displayValue}
+              value={revealedValue}
               valueKind={config.valueKind}
               subtitle={t(config.questionKey, { name: candidate.name })}
               primaryGuess={config.primaryGuess}
@@ -356,6 +351,7 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
               secondaryLabel={secondaryLabel}
               correct={revealResult?.correct ?? null}
               onGuess={handleGuess}
+              onCountDone={handleCountDone}
               pendingGuess={pendingGuess}
             />
           </div>

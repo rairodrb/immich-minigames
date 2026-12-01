@@ -1,5 +1,6 @@
 import type { MoreOrLessGuess } from "../../api/types/moreOrLess"
 import { Button } from "../shared/Button"
+import { CountUpValueBadge } from "./CountUpValueBadge"
 import { StatCard } from "./StatCard"
 import { ValueBadge } from "./ValueBadge"
 
@@ -9,7 +10,9 @@ interface CandidateCardProps {
   name: string
   thumbnailUrl: string
   phase: CandidatePhase
-  displayValue: number | string
+  // The revealed value: an asset count (animated up from 0, null until the guess's response
+  // arrives) or an ISO birth date. Unused while "guessing".
+  value: number | string | null
   valueKind: "count" | "date"
   subtitle: string
   // Which wire guess the primary (colored, up-arrow, left) button sends - the secondary
@@ -22,6 +25,8 @@ interface CandidateCardProps {
   secondaryLabel: string
   correct: boolean | null
   onGuess: (guess: MoreOrLessGuess) => void
+  // Count modes only: the count-up animation reached the final value.
+  onCountDone?: () => void
   // The guess whose request is in flight, if any - only reachable while still "guessing" in date
   // mode (count mode switches to "counting" the moment a guess is made). That button shows the
   // spinner, the other one is disabled.
@@ -32,7 +37,7 @@ export function CandidateCard({
   name,
   thumbnailUrl,
   phase,
-  displayValue,
+  value,
   valueKind,
   subtitle,
   primaryGuess,
@@ -40,6 +45,7 @@ export function CandidateCard({
   secondaryLabel,
   correct,
   onGuess,
+  onCountDone = () => {},
   pendingGuess = null,
 }: CandidateCardProps) {
   // Only the value itself changes color on reveal - the card border/badge stay neutral.
@@ -94,8 +100,14 @@ export function CandidateCard({
             {secondaryLabel}
           </Button>
         </div>
+      ) : valueKind === "count" ? (
+        <CountUpValueBadge
+          target={value as number | null}
+          colorClass={valueColorClass}
+          onDone={onCountDone}
+        />
       ) : (
-        <ValueBadge value={displayValue} kind={valueKind} colorClass={valueColorClass} />
+        <ValueBadge value={value ?? ""} kind="date" colorClass={valueColorClass} />
       )}
     </StatCard>
   )

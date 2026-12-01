@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { isConfigPath, isStaticAssetPath, isThumbnailPath } from "./routeMatchers"
+import {
+  isConfigPath,
+  isHashedAssetPath,
+  isStaticAssetPath,
+  isThumbnailPath,
+} from "./routeMatchers"
 
 describe("isStaticAssetPath", () => {
   it("matches the logo, apple touch icon, and any icon-* file", () => {
@@ -16,6 +21,18 @@ describe("isStaticAssetPath", () => {
   it("rejects hashed assets and API paths", () => {
     expect(isStaticAssetPath("/assets/index-abc123.js")).toBe(false)
     expect(isStaticAssetPath("/api/v1/config")).toBe(false)
+  })
+})
+
+describe("isHashedAssetPath", () => {
+  it("matches Vite's hashed build output", () => {
+    expect(isHashedAssetPath("/assets/MapPicker-abc123.js")).toBe(true)
+    expect(isHashedAssetPath("/assets/overpass-cyrillic-400-normal-abc123.woff2")).toBe(true)
+  })
+
+  it("rejects static files and API paths", () => {
+    expect(isHashedAssetPath("/logo.svg")).toBe(false)
+    expect(isHashedAssetPath("/api/v1/assets/abc-123/thumbnail")).toBe(false)
   })
 })
 

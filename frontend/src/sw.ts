@@ -11,7 +11,7 @@ import type { WorkboxPlugin } from "workbox-core"
 import { urlBase64ToUint8Array } from "./pwa/base64"
 import { API_CACHE_NAME } from "./pwa/cacheNames"
 import { SKIP_WAITING_MESSAGE } from "./pwa/messages"
-import { isConfigPath, isStaticAssetPath, isThumbnailPath } from "./pwa/routeMatchers"
+import { isConfigPath, isHashedAssetPath, isStaticAssetPath, isThumbnailPath } from "./pwa/routeMatchers"
 
 // A new deploy's worker installs and then stays `waiting` - the old one keeps serving its own
 // precache, so a tab mid-game can still import() any chunk it references. The page asks it to
@@ -25,6 +25,7 @@ clientsClaim()
 
 const STATIC_CACHE = "minigames-static-v1"
 const SHELL_CACHE = "minigames-shell-v1"
+const LAZY_ASSET_CACHE = "minigames-lazy-assets-v1"
 
 // How long a thumbnail request may wait for the server to start answering (response headers) -
 // not for the whole download, see networkTimeoutPlugin. Shorter than the page's own per-attempt
@@ -128,6 +129,20 @@ registerRoute(
 registerRoute(
   ({ url }) => url.origin === self.location.origin && isStaticAssetPath(url.pathname),
   new StaleWhileRevalidate({ cacheName: STATIC_CACHE }),
+)
+
+// The hashed files deliberately kept out of the precache (vite.config.ts's globIgnores): MapLibre,
+// non-latin font subsets. Precached ones never reach this route - precacheAndRoute above answers
+// them first. CacheFirst is safe because the filename changes whenever the content does; the
+// expiration only stops old deploys' copies from piling up.
+registerRoute(
+  ({ url }) => url.origin === self.location.origin && isHashedAssetPath(url.pathname),
+  new CacheFirst({
+    cacheName: LAZY_ASSET_CACHE,
+    plugins: [
+      new ExpirationPlugin({ maxEntries: 40, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true }),
+    ],
+  }),
 )
 
 registerRoute(
