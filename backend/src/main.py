@@ -13,7 +13,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
-from slowapi.middleware import SlowAPIMiddleware
 
 from api.api import router
 from api.auth_middleware import AuthMiddleware
@@ -60,16 +59,16 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
 configure_logging(get_settings())
 
 app = FastAPI(title="Immich Minigames", lifespan=_lifespan)
+# No SlowAPIMiddleware: it only enforces default/application-wide limits, which this limiter
+# doesn't define - every limit here is a per-route @limiter.limit, checked by the decorator itself
+# (raising RateLimitExceeded, handled below). The limiter still has to live on app.state for that.
 app.state.limiter = limiter
-app.add_middleware(SlowAPIMiddleware)
-# Added after SlowAPIMiddleware so it's the outermost layer (Starlette wraps in reverse
-# registration order) - an unauthenticated request to a protected route 401s immediately without
-# touching rate-limit state at all, rather than being rate-limited on its way to a 401 anyway.
+# Starlette wraps in reverse registration order, so the first one added is the innermost.
 app.add_middleware(AuthMiddleware)
 # Outside AuthMiddleware: a cross-site forgery is refused before it even reaches session lookup.
 app.add_middleware(CsrfHeaderMiddleware)
-# Added last so it's the outermost of all (same reverse-registration-order reasoning as above) -
-# it measures/logs the 401s AuthMiddleware cuts too, not just what makes it past it.
+# Added last so it's the outermost of all - it measures/logs the 401s AuthMiddleware cuts too, not
+# just what makes it past it.
 app.add_middleware(RequestLogMiddleware)
 
 

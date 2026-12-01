@@ -4,12 +4,12 @@ middleware) sets `request_id`/`ip`/`forwarded_for` before calling down into the 
 `AuthMiddleware` sets `user` once it resolves the session cookie - `logging_setup.py`'s formatters
 merge `context_fields()` into every record they format.
 
-Contextvars set here propagate downward (a middleware's `call_next` runs in a task that inherits a
-copy of the calling context), but NOT back up through `BaseHTTPMiddleware` once that inner task
-returns - so `user`, set by `AuthMiddleware` which is *inside* `RequestLogMiddleware`, is never
-visible to the access log record the outer middleware emits after `call_next` returns. That log
-line reads the user from `request.state` instead (shared via the ASGI scope across middlewares,
-unlike contextvars) - see `api/request_log_middleware.py`.
+Both middlewares are pure ASGI, so the whole stack runs in one task and a value `AuthMiddleware`
+sets is still visible to `RequestLogMiddleware` (outside it) after the app returns - which is how
+the access log record gets the user. `RequestLogMiddleware` owns every var's lifecycle: it binds
+`user` to None on the way in and resets all four on the way out, so `AuthMiddleware` only ever
+sets `user`, never resets it. Sync routes run in a threadpool with a copy of this context, so
+values propagate down into them, never back up.
 """
 
 from contextvars import ContextVar

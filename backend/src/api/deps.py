@@ -36,7 +36,9 @@ def get_db_session(request: Request) -> Iterator[Session]:
     # a UserModel loaded on that session, and a route that mutates it (e.g. change_password) needs
     # it attached to the *same* session it calls session.commit() on, or the mutation is silently
     # lost on a detached object nothing ever flushes. The middleware owns closing this one (after
-    # the whole request finishes, in its own finally) - only open+close a fresh session here for
+    # the whole request finishes, in its own finally). It arrives with no connection checked out
+    # (the middleware commits right after the lookup), so a route that never queries again holds
+    # none while it runs. Only open+close a fresh session here for
     # the few allow-listed routes the middleware never touches at all (login/register/etc).
     existing = getattr(request.state, "db_session", None)
     if existing is not None:

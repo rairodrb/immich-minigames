@@ -5,8 +5,11 @@ remembering to add a test for it."""
 
 import re
 from collections.abc import Iterator
+from uuid import uuid4
 
+from api.deps import get_immich_service
 from main import app
+from persistence.base import get_app_engine
 
 _ALLOW_LIST = frozenset(
     {
@@ -80,3 +83,27 @@ def test_docs_and_openapi_require_a_cookie(client):
     assert client.get("/docs").status_code == 401
     assert client.get("/redoc").status_code == 401
     assert client.get("/openapi.json").status_code == 401
+
+
+class _PoolProbingImmichService:
+    """Records how many app-DB connections are checked out at the moment the thumbnail route calls
+    out to Immich - the point where a request used to sit on its auth lookup's connection."""
+
+    def __init__(self) -> None:
+        self.checked_out: int | None = None
+
+    def get_person_thumbnail(self, person_id):
+        self.checked_out = get_app_engine().pool.checkedout()
+        return b"fake-jpeg-bytes", "image/jpeg"
+
+
+def test_authenticated_request_holds_no_connection_while_waiting_on_immich(logged_client):
+    probe = _PoolProbingImmichService()
+    app.dependency_overrides[get_immich_service] = lambda: probe
+    try:
+        response = logged_client.get(f"/api/v1/people/{uuid4()}/thumbnail")
+    finally:
+        del app.dependency_overrides[get_immich_service]
+
+    assert response.status_code == 200
+    assert probe.checked_out == 0
