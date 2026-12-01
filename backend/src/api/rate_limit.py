@@ -51,7 +51,8 @@ GAME_ACTION_LIMIT = "30/minute"
 SEARCH_LIMIT = "60/minute"
 # Both thumbnail proxies - each also makes a real outbound HTTP call to Immich. Generous because a
 # single legitimate screen can load many at once (Timeline's round review shows every card on the
-# board), and the frontend doesn't retry on a 429 - it would just show broken images.
+# board). The frontend retries a failed thumbnail only twice, with a 1 s / 3 s backoff, so a 429
+# that outlasts that still ends as a broken image until the player taps retry.
 THUMBNAIL_LIMIT = "300/minute"
 # POST /reports - a player flagging bad metadata; cheap (a single INSERT) but still bounded like
 # every other write endpoint.

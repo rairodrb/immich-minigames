@@ -7,15 +7,22 @@ import {
   MAX_IMAGE_ATTEMPTS,
   imageLoadReducer,
   initialImageLoadState,
+  retryDelayMs,
   useImageLoad,
 } from "./imageLoading"
 import type { ImageLoadState } from "./imageLoading"
 
-const loading = (attempt: number, generation: number): ImageLoadState => ({
+const loading = (attempt: number, generation: number, retryScheduled = false): ImageLoadState => ({
   status: "loading",
   attempt,
   generation,
+  retryScheduled,
 })
+
+// One failed attempt followed by the end of its backoff - what an automatic retry amounts to.
+function failAndRetry(state: ImageLoadState): ImageLoadState {
+  return imageLoadReducer(imageLoadReducer(state, { type: "attemptFailed" }), { type: "retryNow" })
+}
 
 describe("imageLoadReducer", () => {
   it("leaves a fresh first attempt untouched on reset", () => {
@@ -24,17 +31,32 @@ describe("imageLoadReducer", () => {
     expect(imageLoadReducer(initialImageLoadState, { type: "reset" })).toBe(initialImageLoadState)
   })
 
-  it("spends one attempt and asks for a new element each time one fails", () => {
+  it("spends one attempt per failure, but asks for a new element only once the backoff is over", () => {
     const afterFirst = imageLoadReducer(initialImageLoadState, { type: "attemptFailed" })
+    expect(afterFirst).toEqual(loading(1, 0, true))
 
-    expect(afterFirst).toEqual(loading(1, 1))
-    expect(imageLoadReducer(afterFirst, { type: "attemptFailed" })).toEqual(loading(2, 2))
+    const retried = imageLoadReducer(afterFirst, { type: "retryNow" })
+    expect(retried).toEqual(loading(1, 1))
+    expect(failAndRetry(retried)).toEqual(loading(2, 2))
+  })
+
+  it("counts a failure only once while its retry is waiting", () => {
+    // onError and the per-attempt timeout can both report the same dead element.
+    const waiting = imageLoadReducer(initialImageLoadState, { type: "attemptFailed" })
+
+    expect(imageLoadReducer(waiting, { type: "attemptFailed" })).toBe(waiting)
+  })
+
+  it("ignores retryNow when no retry is scheduled", () => {
+    expect(imageLoadReducer(initialImageLoadState, { type: "retryNow" })).toBe(
+      initialImageLoadState,
+    )
   })
 
   it("gives up only once the whole budget is spent", () => {
     let state = initialImageLoadState
     for (let i = 0; i < MAX_IMAGE_ATTEMPTS - 1; i++) {
-      state = imageLoadReducer(state, { type: "attemptFailed" })
+      state = failAndRetry(state)
       expect(state.status).toBe("loading")
     }
 
@@ -52,7 +74,7 @@ describe("imageLoadReducer", () => {
   it("hands a manual retry a generation nobody has seen, even though the budget resets to 0", () => {
     let state = initialImageLoadState
     for (let i = 0; i < MAX_IMAGE_ATTEMPTS; i++) {
-      state = imageLoadReducer(state, { type: "attemptFailed" })
+      state = failAndRetry(state)
     }
     expect(state.status).toBe("failed")
 
@@ -86,7 +108,19 @@ describe("useImageLoad", () => {
     } as HTMLImageElement
   }
 
-  it("remounts the element when an attempt runs out of time", () => {
+  // Runs out the current attempt's timer and then the backoff before the next one.
+  function timeOutAttempt(failedSoFar: number) {
+    act(() => {
+      vi.advanceTimersByTime(IMAGE_TIMEOUT_MS)
+    })
+    if (failedSoFar + 1 < MAX_IMAGE_ATTEMPTS) {
+      act(() => {
+        vi.advanceTimersByTime(retryDelayMs(failedSoFar + 1))
+      })
+    }
+  }
+
+  it("remounts the element when an attempt runs out of time, after the backoff", () => {
     const { result } = renderHook(() => useImageLoad("/photo.jpg"))
     const firstKey = result.current.imgKey
     attachImage(result, { painted: false })
@@ -94,9 +128,47 @@ describe("useImageLoad", () => {
     act(() => {
       vi.advanceTimersByTime(IMAGE_TIMEOUT_MS)
     })
+    expect(result.current.imgKey).toBe(firstKey)
 
+    act(() => {
+      vi.advanceTimersByTime(retryDelayMs(1))
+    })
     expect(result.current.status).toBe("loading")
     expect(result.current.imgKey).not.toBe(firstKey)
+  })
+
+  it("never retries an errored element on the spot", () => {
+    // A 429 from the thumbnail rate limit fires onError immediately; an instant retry would spend
+    // the whole budget in milliseconds.
+    const { result } = renderHook(() => useImageLoad("/photo.jpg"))
+    const firstKey = result.current.imgKey
+    attachImage(result, { painted: false })
+
+    act(() => {
+      result.current.onError()
+    })
+    act(() => {
+      vi.advanceTimersByTime(retryDelayMs(1) - 1)
+    })
+    expect(result.current.imgKey).toBe(firstKey)
+
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(result.current.imgKey).not.toBe(firstKey)
+
+    act(() => {
+      result.current.onError()
+    })
+    act(() => {
+      vi.advanceTimersByTime(retryDelayMs(2) - 1)
+    })
+    expect(result.current.status).toBe("loading")
+    const secondKey = result.current.imgKey
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(result.current.imgKey).not.toBe(secondKey)
   })
 
   it("recovers a photo that already painted, without asking for a new element", () => {
@@ -118,14 +190,10 @@ describe("useImageLoad", () => {
     attachImage(result, { painted: false })
 
     for (let i = 0; i < MAX_IMAGE_ATTEMPTS - 1; i++) {
-      act(() => {
-        vi.advanceTimersByTime(IMAGE_TIMEOUT_MS)
-      })
+      timeOutAttempt(i)
       expect(result.current.status).toBe("loading")
     }
-    act(() => {
-      vi.advanceTimersByTime(IMAGE_TIMEOUT_MS)
-    })
+    timeOutAttempt(MAX_IMAGE_ATTEMPTS - 1)
 
     expect(result.current.status).toBe("failed")
   })
@@ -178,9 +246,7 @@ describe("useImageLoad", () => {
     const { result } = renderHook(() => useImageLoad("/photo.jpg"))
     attachImage(result, { painted: false })
     for (let i = 0; i < MAX_IMAGE_ATTEMPTS; i++) {
-      act(() => {
-        vi.advanceTimersByTime(IMAGE_TIMEOUT_MS)
-      })
+      timeOutAttempt(i)
     }
     expect(result.current.status).toBe("failed")
     const failedKey = result.current.imgKey

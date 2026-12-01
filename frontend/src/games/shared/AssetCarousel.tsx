@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { assetThumbnailUrl } from "../../api/games"
 import { AssetPhoto } from "./AssetPhoto"
-import { prefetchThumbnail } from "./thumbnailQueue"
+import { prefetchImage } from "./imageLoading"
 
 // Round-scoped photo browser: however many extra photos the round carries (each game caps this
 // itself, e.g. games/geoguessr/game.py's/games/dateguessr/game.py's MAX_EXTRA_ASSETS), main
@@ -42,7 +42,7 @@ export function AssetCarousel({
   useEffect(() => {
     assetIds.forEach((assetId, i) => {
       if (i === 0) return
-      prefetchThumbnail(assetThumbnailUrl(assetId))
+      prefetchImage(assetThumbnailUrl(assetId))
     })
   }, [assetIds])
 

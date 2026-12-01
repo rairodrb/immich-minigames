@@ -26,9 +26,11 @@ clientsClaim()
 const STATIC_CACHE = "minigames-static-v1"
 const SHELL_CACHE = "minigames-shell-v1"
 
-// Shorter than the page's own per-attempt budget (games/shared/imageLoading.ts's IMAGE_TIMEOUT_MS)
-// so a request that goes nowhere surfaces as a plain network error the <img> can react to, instead
-// of the page having to wait out its own timer for something this worker already knows is dead.
+// How long a thumbnail request may wait for the server to start answering (response headers) -
+// not for the whole download, see networkTimeoutPlugin. Shorter than the page's own per-attempt
+// budget (games/shared/imageLoading.ts's IMAGE_TIMEOUT_MS) so a request that goes nowhere surfaces
+// as a plain network error the <img> can react to, instead of the page having to wait out its own
+// timer for something this worker already knows is dead.
 const THUMBNAIL_NETWORK_TIMEOUT_MS = 6_000
 
 // A response the page can safely be handed while a copy of it is also being written to the cache.
@@ -61,10 +63,26 @@ const bufferBeforeCloningPlugin: WorkboxPlugin = {
 }
 
 // Workbox exposes networkTimeoutSeconds on NetworkFirst but not on CacheFirst, so the bound goes
-// on the request itself.
+// on the request itself. It only covers the wait for the response headers - once they arrive the
+// timer is cleared and the body downloads for as long as it takes. A deadline on the whole
+// transfer would abort a large preview that's arriving slowly but steadily, and the retry would
+// start it over from zero and hit the same deadline again, forever. `state` is Workbox's
+// per-plugin, per-request scratch object, shared by all the callbacks of one fetch.
 const networkTimeoutPlugin: WorkboxPlugin = {
-  requestWillFetch: async ({ request }) =>
-    new Request(request, { signal: AbortSignal.timeout(THUMBNAIL_NETWORK_TIMEOUT_MS) }),
+  requestWillFetch: async ({ request, state }) => {
+    const controller = new AbortController()
+    if (state) {
+      state.timer = setTimeout(() => controller.abort(), THUMBNAIL_NETWORK_TIMEOUT_MS)
+    }
+    return new Request(request, { signal: controller.signal })
+  },
+  fetchDidSucceed: async ({ response, state }) => {
+    clearTimeout(state?.timer)
+    return response
+  },
+  fetchDidFail: async ({ state }) => {
+    clearTimeout(state?.timer)
+  },
 }
 
 cleanupOutdatedCaches()
@@ -100,8 +118,10 @@ registerRoute(
   new CacheFirst({
     cacheName: API_CACHE_NAME,
     plugins: [
-      bufferBeforeCloningPlugin,
+      // Before bufferBeforeCloningPlugin: fetchDidSucceed runs in plugin order, and the timer has to
+      // be cleared before that one starts reading the body.
       networkTimeoutPlugin,
+      bufferBeforeCloningPlugin,
       // maxAgeSeconds, not StaleWhileRevalidate: the *image* behind a thumbnail id can change
       // (Immich picks a new featured face, an album cover changes, an asset gets rotated/edited),
       // so CacheFirst alone would keep serving a stale one indefinitely until the 300-entry LRU

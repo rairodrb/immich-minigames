@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 
-import { IMAGE_TIMEOUT_MS, MAX_IMAGE_ATTEMPTS } from "./imageLoading"
+import { IMAGE_TIMEOUT_MS, MAX_IMAGE_ATTEMPTS, retryDelayMs } from "./imageLoading"
 
 // Matches the browser's own per-host HTTP/1.1 concurrency limit - generous for what Immich needs
 // to serve, while still capping how many requests this app can pile onto the backend at once.
@@ -10,6 +10,11 @@ const MAX_CONCURRENT = 4
 // at all. Past it, the stale copy is still shown immediately (never a loading state for something
 // already seen this session) while a background refetch silently brings the cache up to date.
 const FRESH_MS = 30 * 60 * 1000
+
+// How many resolved thumbnails stay in memory as object URLs. Every one pins its blob until it's
+// revoked, and a PWA tab can stay open for days - past this, the least recently used one that no
+// mounted component is showing is evicted. Small avatars/cards, so this is a few MB at most.
+const MAX_CACHED = 200
 
 let active = 0
 const waiting: Array<() => void> = []
@@ -36,13 +41,39 @@ interface CacheEntry {
   fetchedAt: number
 }
 
-// Resolved entries are cached forever (module-level singleton) and object URLs are never revoked,
-// including ones replaced by a later revalidation - acceptable for this fix's scope,
-// a long-lived session growing this cache unbounded is a problem for another day.
+// LRU by insertion order: a Map iterates oldest-first, and touch() moves a url to the end.
 const cache = new Map<string, CacheEntry>()
 const inFlight = new Map<string, Promise<CacheEntry>>()
 const controllers = new Map<string, AbortController>()
 const subscribers = new Map<string, Set<(entry: CacheEntry) => void>>()
+
+function touch(url: string, entry: CacheEntry): void {
+  cache.delete(url)
+  cache.set(url, entry)
+}
+
+// Revoking an object URL that an <img> already painted doesn't take the photo off screen, but a
+// component still subscribed could re-render with it as `src` and get nothing - so entries in use
+// are never evicted, even if that means going over MAX_CACHED for a while.
+function evictOverflow(): void {
+  for (const [url, entry] of cache) {
+    if (cache.size <= MAX_CACHED) return
+    if (subscribers.has(url)) continue
+    cache.delete(url)
+    URL.revokeObjectURL(entry.objectUrl)
+  }
+}
+
+function store(url: string, entry: CacheEntry): void {
+  const previous = cache.get(url)
+  touch(url, entry)
+  notify(url, entry)
+  // A revalidation replaced it: subscribers were just handed the new one above.
+  if (previous && previous.objectUrl !== entry.objectUrl) {
+    URL.revokeObjectURL(previous.objectUrl)
+  }
+  evictOverflow()
+}
 
 async function fetchQueued(url: string, controller: AbortController): Promise<CacheEntry> {
   await acquire()
@@ -86,8 +117,7 @@ function getQueuedThumbnail(url: string): Promise<CacheEntry> {
     controllers.set(url, controller)
     promise = fetchQueued(url, controller)
       .then((entry) => {
-        cache.set(url, entry)
-        notify(url, entry)
+        store(url, entry)
         return entry
       })
       .finally(() => {
@@ -97,22 +127,6 @@ function getQueuedThumbnail(url: string): Promise<CacheEntry> {
     inFlight.set(url, promise)
   }
   return promise
-}
-
-// Fire-and-forget warm-up for a url the player hasn't navigated to yet (AssetCarousel.tsx's other
-// photos in the current round). Only the concurrency/dedup machinery below matters here, not the
-// resolved value: this primes the browser's own HTTP cache for `url` - AssetPhoto.tsx renders a
-// plain `<img src>`, never this module's cached blob, so a later real navigation there benefits
-// only if the underlying HTTP response is already cached, not from anything stored in `cache`
-// above. No subscribe() - nothing is mounted yet to notify.
-export function prefetchThumbnail(url: string): void {
-  if (cache.has(url)) {
-    return
-  }
-  getQueuedThumbnail(url).catch(() => {
-    // Not user-facing - if the player actually navigates here, useQueuedThumbnail's own fetch
-    // retries and surfaces its own failed state then.
-  })
 }
 
 // Fire-and-forget background refresh of an already-cached, stale entry. A no-op if one is already
@@ -183,9 +197,9 @@ const IDLE: QueuedThumbnail = { url: null, failed: false }
 // in directly instead of an `onError` handler.
 //
 // `failed` only goes true once the whole retry budget is spent: a fetch that fails or times out is
-// retried MAX_IMAGE_ATTEMPTS times first, silently, exactly like the <img> path in imageLoading.ts
-// (and for the same reason - the retry is usually served from a copy the browser or the service
-// worker already holds, so it costs almost nothing and resolves instantly). `retry` re-runs the
+// retried MAX_IMAGE_ATTEMPTS times first, silently, after the same backoff as the <img> path in
+// imageLoading.ts (retryDelayMs - never on the spot, so a rate-limited 429 doesn't burn the whole
+// budget in milliseconds). `retry` re-runs the
 // whole thing with a fresh budget, for a caller that offers the player a button; a caller that
 // shows only a placeholder can ignore it.
 export function useQueuedThumbnail(url: string | null): QueuedThumbnail & { retry: () => void } {
@@ -209,7 +223,9 @@ export function useQueuedThumbnail(url: string | null): QueuedThumbnail & { retr
     subscribe(url, applyEntry)
 
     const existing = cache.get(url)
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
     if (existing) {
+      touch(url, existing)
       applyEntry(existing)
       if (Date.now() - existing.fetchedAt >= FRESH_MS) {
         revalidate(url)
@@ -225,7 +241,7 @@ export function useQueuedThumbnail(url: string | null): QueuedThumbnail & { retr
           }
           spent++
           if (spent < MAX_IMAGE_ATTEMPTS) {
-            attempt()
+            retryTimer = setTimeout(attempt, retryDelayMs(spent))
           } else {
             setState({ url: null, failed: true })
           }
@@ -236,6 +252,7 @@ export function useQueuedThumbnail(url: string | null): QueuedThumbnail & { retr
 
     return () => {
       cancelled = true
+      clearTimeout(retryTimer)
       unsubscribe(url, applyEntry)
     }
   }, [url, retryNonce])
