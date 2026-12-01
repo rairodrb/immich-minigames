@@ -4,17 +4,18 @@ Routes don't catch this app's own domain exceptions (GameNotFoundError etc.) - t
 the app-level handlers registered in main.py, which is the single place mapping them to HTTP
 status codes."""
 
-import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Annotated, Any
 from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from api.admin_api import router as admin_router
 from api.admin_daily_api import router as admin_daily_router
@@ -191,16 +192,18 @@ _THUMBNAIL_MAX_AGE_SECONDS = 30 * 60
 _THUMBNAIL_STALE_WHILE_REVALIDATE_SECONDS = 24 * 60 * 60
 
 
-def _proxy_thumbnail(request: Request, fetch: Callable[[], tuple[bytes, str]]) -> Response:
+def _proxy_thumbnail(request: Request, fetch: Callable[[str | None], httpx.Response]) -> Response:
     """Runs an ImmichService thumbnail fetch and maps its httpx errors to HTTP responses - shared by
-    the person and asset thumbnail endpoints, which only differ in which fetch they call.
+    the person, asset and album thumbnail endpoints, which only differ in which fetch they call.
 
-    Adds Cache-Control/ETag so the browser (native <img> and the frontend's own fetch-based thumbnail
-    queue alike) can skip re-downloading bytes it already has The ETag is computed here from the fetched
-    bytes rather than forwarded from Immich's own response - Immich isn't confirmed to send one on these
-    endpoints, and computing it ourselves works regardless."""
+    Revalidation is delegated to Immich: the browser's If-None-Match goes through to it, and its
+    own ETag comes back unchanged (a weak validator over the file's size and mtime, so it changes
+    exactly when the served file does) - a 304 then costs a bodyless round-trip instead of a full
+    download. A 200 is streamed through rather than buffered, and the upstream response is closed
+    once the body is sent. Cache-Control is this app's own, not Immich's (which differs per
+    endpoint)."""
     try:
-        content, content_type = fetch()
+        upstream = fetch(request.headers.get("if-none-match"))
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code in (401, 403):
             # Immich rejected the request itself (bad/expired IMMICH_API_KEY) - a config problem, not
@@ -211,15 +214,34 @@ def _proxy_thumbnail(request: Request, fetch: Callable[[], tuple[bytes, str]]) -
     except httpx.RequestError as exc:
         raise HTTPException(status_code=502, detail="could not reach Immich") from exc
 
-    etag = hashlib.sha1(content).hexdigest()  # noqa: S324 - cache validator, not security-sensitive
     headers = {
         "Cache-Control": f"private, max-age={_THUMBNAIL_MAX_AGE_SECONDS}, "
         f"stale-while-revalidate={_THUMBNAIL_STALE_WHILE_REVALIDATE_SECONDS}",
-        "ETag": etag,
     }
-    if request.headers.get("if-none-match") == etag:
+    if (etag := upstream.headers.get("etag")) is not None:
+        headers["ETag"] = etag
+    if upstream.status_code == 304:
+        upstream.close()
         return Response(status_code=304, headers=headers)
-    return Response(content=content, media_type=content_type, headers=headers)
+    # iter_bytes() undoes any Content-Encoding, so the upstream length only holds without one.
+    if "content-encoding" not in upstream.headers and (length := upstream.headers.get("content-length")):
+        headers["Content-Length"] = length
+    return StreamingResponse(
+        _stream_then_close(upstream),
+        media_type=upstream.headers.get("content-type", "image/jpeg"),
+        headers=headers,
+        background=BackgroundTask(upstream.close),
+    )
+
+
+def _stream_then_close(upstream: httpx.Response) -> Iterator[bytes]:
+    # Closed both here and by the response's background task: Starlette skips the background task
+    # when the client disconnects mid-body, and this `finally` is what still releases the upstream
+    # connection then (once the abandoned generator is closed). Closing twice is a no-op.
+    try:
+        yield from upstream.iter_bytes()
+    finally:
+        upstream.close()
 
 
 @router.get("/persons/search", response_model=PersonSearchOut)
@@ -260,7 +282,7 @@ def get_person_thumbnail(
     person_id: UUID,
     immich_service: Annotated[ImmichService, Depends(get_immich_service)],
 ) -> Response:
-    return _proxy_thumbnail(request, lambda: immich_service.get_person_thumbnail(person_id))
+    return _proxy_thumbnail(request, lambda inm: immich_service.get_person_thumbnail(person_id, if_none_match=inm))
 
 
 @router.get("/assets/{asset_id}/thumbnail")
@@ -270,7 +292,7 @@ def get_asset_thumbnail(
     asset_id: UUID,
     immich_service: Annotated[ImmichService, Depends(get_immich_service)],
 ) -> Response:
-    return _proxy_thumbnail(request, lambda: immich_service.get_asset_thumbnail(asset_id))
+    return _proxy_thumbnail(request, lambda inm: immich_service.get_asset_thumbnail(asset_id, if_none_match=inm))
 
 
 @router.get("/albums/{album_id}/thumbnail")
@@ -285,4 +307,4 @@ def get_album_thumbnail(
     cover_asset_id = immich_service.get_album_cover_asset_id(album_id)
     if cover_asset_id is None:
         raise HTTPException(status_code=404, detail="album has no cover")
-    return _proxy_thumbnail(request, lambda: immich_service.get_asset_thumbnail(cover_asset_id))
+    return _proxy_thumbnail(request, lambda inm: immich_service.get_asset_thumbnail(cover_asset_id, if_none_match=inm))

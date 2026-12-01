@@ -14,6 +14,7 @@ from datetime import date
 from typing import Protocol
 from uuid import UUID
 
+import httpx
 from sqlalchemy.engine import Engine
 
 from config import Settings, get_settings
@@ -102,6 +103,12 @@ class ImmichService:
     def get_person_first_asset_date(self, person_id: UUID) -> date | None:
         return persons.get_person_first_asset_date(self._engine, person_id)
 
+    def get_birth_year_range(self) -> tuple[int, int] | None:
+        return persons.get_birth_year_range(self._engine)
+
+    def get_first_asset_year_range(self) -> tuple[int, int] | None:
+        return persons.get_first_asset_year_range(self._engine)
+
     def get_assets_together_count(self, person_a_id: UUID, person_b_id: UUID) -> int:
         return persons.get_assets_together_count(self._engine, person_a_id, person_b_id)
 
@@ -176,11 +183,13 @@ class ImmichService:
     def get_persons_present_in_album(self, album_id: UUID, person_ids: frozenset[UUID]) -> frozenset[UUID]:
         return albums.get_persons_present_in_album(self._engine, album_id, person_ids)
 
-    def get_asset_thumbnail(self, asset_id: UUID, size: str = "preview") -> tuple[bytes, str]:
-        return images.get_asset_thumbnail(self._settings, asset_id, size)
+    def get_asset_thumbnail(
+        self, asset_id: UUID, size: str = "preview", *, if_none_match: str | None = None
+    ) -> httpx.Response:
+        return images.get_asset_thumbnail(self._settings, asset_id, size, if_none_match=if_none_match)
 
-    def get_person_thumbnail(self, person_id: UUID) -> tuple[bytes, str]:
-        return images.get_person_thumbnail(self._settings, person_id)
+    def get_person_thumbnail(self, person_id: UUID, *, if_none_match: str | None = None) -> httpx.Response:
+        return images.get_person_thumbnail(self._settings, person_id, if_none_match=if_none_match)
 
 
 class ContentQueries(Protocol):
@@ -250,6 +259,10 @@ class ContentQueries(Protocol):
     ) -> bool: ...
 
     def get_person_first_asset_date(self, person_id: UUID) -> date | None: ...
+
+    def get_birth_year_range(self) -> tuple[int, int] | None: ...
+
+    def get_first_asset_year_range(self) -> tuple[int, int] | None: ...
 
     def get_assets_together_count(self, person_a_id: UUID, person_b_id: UUID) -> int: ...
 

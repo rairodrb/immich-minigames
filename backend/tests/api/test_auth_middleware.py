@@ -7,6 +7,8 @@ import re
 from collections.abc import Iterator
 from uuid import uuid4
 
+import httpx
+
 from api.deps import get_immich_service
 from main import app
 from persistence.base import get_app_engine
@@ -92,9 +94,9 @@ class _PoolProbingImmichService:
     def __init__(self) -> None:
         self.checked_out: int | None = None
 
-    def get_person_thumbnail(self, person_id):
+    def get_person_thumbnail(self, person_id, *, if_none_match=None):
         self.checked_out = get_app_engine().pool.checkedout()
-        return b"fake-jpeg-bytes", "image/jpeg"
+        return httpx.Response(200, content=b"fake-jpeg-bytes", headers={"Content-Type": "image/jpeg"})
 
 
 def test_authenticated_request_holds_no_connection_while_waiting_on_immich(logged_client):

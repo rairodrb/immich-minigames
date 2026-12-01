@@ -21,10 +21,11 @@ import random
 from collections.abc import Callable, Hashable
 from datetime import date, timedelta
 
-# "All" named+birthdated/photographed people, for a library's real min/max year (birth year or
-# first-photo year) - a family-sized library (this app's whole reason to exist, see CLAUDE.md)
-# never comes close to this, so one unbounded-in-practice query is simpler than a dedicated
-# MIN/MAX query for data get_persons already returns.
+# "All" eligible people (or assets) in the library, where a caller genuinely needs every one of them
+# rather than a random pick - photos_together's subject scan, PooledContentQueries' per-build pools.
+# A family-sized library (this app's whole reason to exist, see CLAUDE.md) never comes close to
+# this. A library-wide min/max year is *not* one of those cases: it has its own MIN/MAX queries
+# (get_birth_year_range/get_first_asset_year_range).
 LIBRARY_SAMPLE_LIMIT = 10_000
 
 

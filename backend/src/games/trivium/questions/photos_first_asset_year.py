@@ -6,23 +6,11 @@ on the real year, clamped to the range of first-photo years the library actually
 import random
 from uuid import UUID
 
-from games.trivium.questions._shared import LIBRARY_SAMPLE_LIMIT, pick_distractor_years
+from games.trivium.questions._shared import pick_distractor_years
 from games.trivium.questions.base import GeneratedQuestion, MediaSpec
 from services.immich import ContentQueries
 
 KIND = "photos_first_asset_year"
-
-
-def _first_asset_years(immich_service: ContentQueries) -> list[int]:
-    # named_only already implies at least one tagged, visible asset (get_persons requires a
-    # thumbnailPath), so get_person_first_asset_date is never None for any of these.
-    people = immich_service.get_persons(named_only=True, limit=LIBRARY_SAMPLE_LIMIT)
-    years = []
-    for p in people:
-        first_date = immich_service.get_person_first_asset_date(p.id)
-        if first_date is not None:
-            years.append(first_date.year)
-    return years
 
 
 class PhotosFirstAssetYearQuestion:
@@ -41,12 +29,12 @@ class PhotosFirstAssetYearQuestion:
         assert correct_date is not None
         correct_year = correct_date.year
 
-        years = _first_asset_years(immich_service)
+        year_range = immich_service.get_first_asset_year_range()
         # Same rationale as BirthYearQuestion's own check - a closed range of >= 4 distinct years
         # always leaves >= 3 valid distractor years besides the correct one.
-        if not years or max(years) - min(years) < 3:
+        if year_range is None or year_range[1] - year_range[0] < 3:
             return None
-        distractor_years = pick_distractor_years(correct_year, min(years), max(years))
+        distractor_years = pick_distractor_years(correct_year, *year_range)
 
         alternatives: list[int] = [*distractor_years, correct_year]
         random.shuffle(alternatives)

@@ -20,6 +20,11 @@ row, so this is a no-op.
 `birthDate` comes from the winning row when it has one, otherwise from the first row (same ranking)
 that does. `hasThumbnail` is true when *any* row in the group has a face crop: rows created by
 person sharing start with an empty thumbnailPath, and Immich serves the sharer's crop for them.
+
+Cost: the window ranks the whole `person` table (one row per person per Immich user - it grows with
+how many people are recognized, not with how many photos there are). A filter on `id` from an outer
+query (`resolved_person.c.id.in_(...)`) is still pushed down into it by Postgres, since it's on the
+partition column - a point lookup only ranks the rows of the groups it asks for.
 """
 
 from sqlalchemy import func, select

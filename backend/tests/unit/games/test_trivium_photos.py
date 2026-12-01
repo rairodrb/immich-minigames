@@ -61,6 +61,10 @@ class _FakeImmich:
     def get_person_first_asset_date(self, person_id: UUID) -> date | None:
         return self.first_asset_dates.get(person_id)
 
+    def get_first_asset_year_range(self) -> tuple[int, int] | None:
+        years = [self.first_asset_dates[p.id].year for p in self.persons if p.id in self.first_asset_dates]
+        return (min(years), max(years)) if years else None
+
 
 class TestPhotosTotalAssetsQuestionAgainstRealData:
     def test_generate_succeeds_with_the_dev_library(self, immich_service):

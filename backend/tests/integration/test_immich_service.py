@@ -211,6 +211,45 @@ class TestGetPersons:
 
         assert picks.count(highest.id) > picks.count(lowest.id)
 
+    def test_lazy_count_matches_the_aggregated_count(self, immich_service):
+        """A plain lookup counts photos only for the rows it returns, while a min_asset_count one
+        aggregates every face up front - two different queries that must agree on every count."""
+        lazy = {p.id: p.asset_count for p in immich_service.get_persons(named_only=True, limit=10_000)}
+        aggregated = {
+            p.id: p.asset_count for p in immich_service.get_persons(named_only=True, min_asset_count=0, limit=10_000)
+        }
+
+        assert lazy
+        assert lazy == aggregated
+
+    def test_point_lookup_carries_the_same_count_as_the_full_listing(self, immich_service):
+        everyone = immich_service.get_persons(named_only=True, limit=10_000)
+        sample = max(everyone, key=lambda p: p.asset_count)
+
+        [found] = immich_service.get_persons(named_only=True, ids=frozenset({sample.id}), limit=1)
+
+        assert found == sample
+
+
+class TestYearRanges:
+    def test_birth_year_range_spans_every_named_birthdate(self, immich_service):
+        years = [
+            p.birth_date.year for p in immich_service.get_persons(named_only=True, with_birthdate=True, limit=10_000)
+        ]
+
+        assert years
+        assert immich_service.get_birth_year_range() == (min(years), max(years))
+
+    def test_first_asset_year_range_matches_per_person_first_dates(self, immich_service):
+        firsts = [
+            immich_service.get_person_first_asset_date(p.id)
+            for p in immich_service.get_persons(named_only=True, limit=10_000)
+        ]
+        years = [d.year for d in firsts if d is not None]
+
+        assert years
+        assert immich_service.get_first_asset_year_range() == (min(years), max(years))
+
 
 class TestGetPersonFirstAssetDate:
     def test_returns_a_date_for_a_person_with_assets(self, immich_service):

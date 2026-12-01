@@ -32,6 +32,7 @@ class PooledContentQueries:
         self._co_occurring_cache: dict[tuple[UUID, int], list[tuple[UUID, str, int]]] = {}
         self._first_asset_date_cache: dict[UUID, date | None] = {}
         self._distinct_locations_cache: dict[LocationField, list[str]] = {}
+        self._year_range_cache: dict[str, tuple[int, int] | None] = {}
 
     def get_persons(
         self,
@@ -132,6 +133,16 @@ class PooledContentQueries:
         if person_id not in self._first_asset_date_cache:
             self._first_asset_date_cache[person_id] = self._inner.get_person_first_asset_date(person_id)
         return self._first_asset_date_cache[person_id]
+
+    def get_birth_year_range(self) -> tuple[int, int] | None:
+        if "birth" not in self._year_range_cache:
+            self._year_range_cache["birth"] = self._inner.get_birth_year_range()
+        return self._year_range_cache["birth"]
+
+    def get_first_asset_year_range(self) -> tuple[int, int] | None:
+        if "first_asset" not in self._year_range_cache:
+            self._year_range_cache["first_asset"] = self._inner.get_first_asset_year_range()
+        return self._year_range_cache["first_asset"]
 
     def get_distinct_locations(self, field: LocationField) -> list[str]:
         if field not in self._distinct_locations_cache:
