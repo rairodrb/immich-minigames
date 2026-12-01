@@ -53,6 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           !error.config?.skipAuthRedirect
         ) {
           setUser(null)
+          clearCache()
+          clearApiCache()
         }
         return Promise.reject(error)
       },
@@ -60,17 +62,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => apiClient.interceptors.response.eject(id)
   }, [])
 
+  // Both caches are cleared on every way a session can end or begin, not only on logout(): a
+  // session that just expires never goes through logout(), and the next account to log in on the
+  // same device would otherwise be served the previous one's private photos from Cache Storage
+  // (per-origin, not per-session - see pwa/clearApiCache.ts). Cleared before setUser, so the first
+  // screen of the new session doesn't start filling the cache that's about to be deleted.
   async function login(body: LoginIn) {
     const loggedInUser = await apiLogin(body)
-    setUser(loggedInUser)
     clearCache()
+    clearApiCache()
+    setUser(loggedInUser)
     return loggedInUser
   }
 
   async function register(body: RegisterIn) {
     const registeredUser = await apiRegister(body)
-    setUser(registeredUser)
     clearCache()
+    clearApiCache()
+    setUser(registeredUser)
     return registeredUser
   }
 

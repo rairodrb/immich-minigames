@@ -1,8 +1,14 @@
-"""Maps this app's domain exceptions to HTTP status codes, one row per exception type - main.py
-registers these on the FastAPI app via register_error_handlers(). Every entry here shares the same
-response shape (`_error_handler`'s `{"detail": str(exc)}`); RateLimitExceeded doesn't (it audits
-and injects rate-limit headers), so it stays a handler of its own in main.py rather than a row in
-this table."""
+"""Maps this app's domain exceptions to HTTP status codes and stable error codes, one row per
+exception type - main.py registers these on the FastAPI app via register_error_handlers(). Every
+entry here shares the same response shape (`_error_handler`'s `{"detail": str(exc), "code": ...}`);
+RateLimitExceeded doesn't (it audits and injects rate-limit headers), so it stays a handler of its
+own in main.py rather than a row in this table.
+
+`code` is what the frontend translates (its `apiErrors.<code>` i18n keys) - `detail` is English,
+written for logs and API consumers, and may carry ids or values. Codes are part of the API
+contract: rename one only together with the frontend's locale files."""
+
+from typing import NamedTuple
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -36,43 +42,49 @@ from services.notifications.endpoint_safety import PushEndpointRejectedError
 from services.notifications.sender import PushNotConfiguredError
 from services.reports_service import InvalidReportReasonError, ReportNotFoundError
 
-EXCEPTION_STATUS: dict[type[Exception], int] = {
-    UnsupportedGameError: 400,
-    NotEnoughContentError: 422,
-    DuplicateGuessError: 400,
-    InvalidGuessError: 400,
-    IncompleteGuessError: 422,
-    GameOwnershipError: 403,
-    GameNotFoundError: 404,
-    RoundNotPendingError: 409,
-    InvalidCredentialsError: 401,
-    UnauthorizedError: 401,
-    EmailAlreadyExistsError: 409,
-    UsernameAlreadyExistsError: 409,
-    UnknownGameSettingError: 400,
-    InvalidGameSettingValueError: 400,
-    DailyNotEnabledError: 404,
-    DailyAlreadyPlayedError: 409,
-    InvalidInviteError: 400,
-    InviteNotFoundError: 404,
-    JobAlreadyRunningError: 409,
-    ReportNotFoundError: 404,
-    InvalidReportReasonError: 400,
-    PushEndpointRejectedError: 400,
-    PushNotConfiguredError: 503,
-    NoPushSubscriptionsError: 404,
-    PushSendFailedError: 502,
-    PushSubscriptionOwnedByAnotherUserError: 409,
+
+class ErrorMapping(NamedTuple):
+    status: int
+    code: str
+
+
+EXCEPTION_STATUS: dict[type[Exception], ErrorMapping] = {
+    UnsupportedGameError: ErrorMapping(400, "unsupported_game"),
+    NotEnoughContentError: ErrorMapping(422, "not_enough_content"),
+    DuplicateGuessError: ErrorMapping(400, "duplicate_guess"),
+    InvalidGuessError: ErrorMapping(400, "invalid_guess"),
+    IncompleteGuessError: ErrorMapping(422, "incomplete_guess"),
+    GameOwnershipError: ErrorMapping(403, "game_not_owned"),
+    GameNotFoundError: ErrorMapping(404, "game_not_found"),
+    RoundNotPendingError: ErrorMapping(409, "round_not_pending"),
+    InvalidCredentialsError: ErrorMapping(401, "invalid_credentials"),
+    UnauthorizedError: ErrorMapping(401, "unauthorized"),
+    EmailAlreadyExistsError: ErrorMapping(409, "email_taken"),
+    UsernameAlreadyExistsError: ErrorMapping(409, "username_taken"),
+    UnknownGameSettingError: ErrorMapping(400, "unknown_game_setting"),
+    InvalidGameSettingValueError: ErrorMapping(400, "invalid_game_setting_value"),
+    DailyNotEnabledError: ErrorMapping(404, "daily_not_enabled"),
+    DailyAlreadyPlayedError: ErrorMapping(409, "daily_already_played"),
+    InvalidInviteError: ErrorMapping(400, "invalid_invite"),
+    InviteNotFoundError: ErrorMapping(404, "invite_not_found"),
+    JobAlreadyRunningError: ErrorMapping(409, "job_already_running"),
+    ReportNotFoundError: ErrorMapping(404, "report_not_found"),
+    InvalidReportReasonError: ErrorMapping(400, "invalid_report_reason"),
+    PushEndpointRejectedError: ErrorMapping(400, "push_endpoint_rejected"),
+    PushNotConfiguredError: ErrorMapping(503, "push_not_configured"),
+    NoPushSubscriptionsError: ErrorMapping(404, "no_push_subscriptions"),
+    PushSendFailedError: ErrorMapping(502, "push_send_failed"),
+    PushSubscriptionOwnedByAnotherUserError: ErrorMapping(409, "push_subscription_taken"),
 }
 
 
-def _error_handler(status_code: int):
+def _error_handler(mapping: ErrorMapping):
     async def handler(request: Request, exc: Exception) -> JSONResponse:
-        return JSONResponse(status_code=status_code, content={"detail": str(exc)})
+        return JSONResponse(status_code=mapping.status, content={"detail": str(exc), "code": mapping.code})
 
     return handler
 
 
 def register_error_handlers(app: FastAPI) -> None:
-    for exception_type, status_code in EXCEPTION_STATUS.items():
-        app.add_exception_handler(exception_type, _error_handler(status_code))
+    for exception_type, mapping in EXCEPTION_STATUS.items():
+        app.add_exception_handler(exception_type, _error_handler(mapping))

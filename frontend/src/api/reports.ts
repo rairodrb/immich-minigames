@@ -6,6 +6,7 @@ import type {
   ReportContextOut,
   ReportEntity,
 } from "./types/reports"
+import { path } from "./path"
 
 // backend/src/api/reports_api.py's create_report - 201 with no response body.
 export async function createReport(body: CreateReportIn): Promise<void> {
@@ -43,6 +44,8 @@ export async function getReportCounts(): Promise<AdminReportCountsOut> {
 }
 
 export async function updateReport(reportId: string, solved: boolean): Promise<AdminReportOut> {
-  const { data } = await apiClient.patch<AdminReportOut>(`/admin/reports/${reportId}`, { solved })
+  const { data } = await apiClient.patch<AdminReportOut>(path`/admin/reports/${reportId}`, {
+    solved,
+  })
   return data
 }

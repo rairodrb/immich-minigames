@@ -192,6 +192,7 @@ class TestAuditEvents:
             )
 
         assert response.status_code == 429
+        assert response.json()["code"] == "rate_limited"
         record = next(r for r in audit_log.records if r.event == "rate_limited")
         assert record.scope == "route"
         assert record.path == "/api/v1/auth/register"

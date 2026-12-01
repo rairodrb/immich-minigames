@@ -10,6 +10,7 @@ import type {
   UpdateDailySettingsIn,
 } from "./types/admin"
 import type { UpdateProfileIn, User } from "./types/auth"
+import { path } from "./path"
 
 // Same request shapes as api/auth.ts's self-service updateProfile/updateSkin, applied to an
 // arbitrary userId instead of the caller's own account. Backend enforces is_admin on every route
@@ -25,12 +26,14 @@ export async function listUsers(opts?: { offset?: number; limit?: number }): Pro
 }
 
 export async function updateUser(userId: string, body: UpdateProfileIn): Promise<User> {
-  const { data } = await apiClient.patch<User>(`/admin/users/${userId}`, body)
+  const { data } = await apiClient.patch<User>(path`/admin/users/${userId}`, body)
   return data
 }
 
 export async function updateUserSkin(userId: string, personId: string | null): Promise<User> {
-  const { data } = await apiClient.put<User>(`/admin/users/${userId}/skin`, { person_id: personId })
+  const { data } = await apiClient.put<User>(path`/admin/users/${userId}/skin`, {
+    person_id: personId,
+  })
   return data
 }
 
@@ -38,7 +41,9 @@ export async function updateUserSkin(userId: string, personId: string | null): P
 // createInvite below (id/token/expires_at) - the token is only ever available here, shown once via
 // ShareModal (see admin/AdminUserRow.tsx).
 export async function createPasswordReset(userId: string): Promise<CreateInviteOut> {
-  const { data } = await apiClient.post<CreateInviteOut>(`/admin/users/${userId}/password-reset`)
+  const { data } = await apiClient.post<CreateInviteOut>(
+    path`/admin/users/${userId}/password-reset`,
+  )
   return data
 }
 
@@ -59,7 +64,7 @@ export async function updateGameSettings(
   values: Record<string, number>,
 ): Promise<GameSettingsOut> {
   const { data } = await apiClient.put<GameSettingsOut>(
-    `/admin/games/${gameType}/${mode}/settings`,
+    path`/admin/games/${gameType}/${mode}/settings`,
     values,
   )
   return data
@@ -67,7 +72,7 @@ export async function updateGameSettings(
 
 export async function resetGameSettings(gameType: string, mode: string): Promise<GameSettingsOut> {
   const { data } = await apiClient.post<GameSettingsOut>(
-    `/admin/games/${gameType}/${mode}/settings/reset`,
+    path`/admin/games/${gameType}/${mode}/settings/reset`,
   )
   return data
 }
@@ -88,7 +93,10 @@ export async function updateDailySettings(
   mode: string,
   body: UpdateDailySettingsIn,
 ): Promise<DailySettingsOut> {
-  const { data } = await apiClient.put<DailySettingsOut>(`/admin/daily/${gameType}/${mode}`, body)
+  const { data } = await apiClient.put<DailySettingsOut>(
+    path`/admin/daily/${gameType}/${mode}`,
+    body,
+  )
   return data
 }
 
@@ -96,7 +104,9 @@ export async function resetDailySettings(
   gameType: string,
   mode: string,
 ): Promise<DailySettingsOut> {
-  const { data } = await apiClient.post<DailySettingsOut>(`/admin/daily/${gameType}/${mode}/reset`)
+  const { data } = await apiClient.post<DailySettingsOut>(
+    path`/admin/daily/${gameType}/${mode}/reset`,
+  )
   return data
 }
 
@@ -120,7 +130,7 @@ export async function listInvites(opts?: {
 }
 
 export async function revokeInvite(inviteId: string): Promise<void> {
-  await apiClient.delete(`/admin/invites/${inviteId}`)
+  await apiClient.delete(path`/admin/invites/${inviteId}`)
 }
 
 // backend/src/api/admin_workers_api.py. Deliberately not read through api/queryCache.ts's

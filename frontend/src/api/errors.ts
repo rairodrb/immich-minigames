@@ -1,19 +1,36 @@
 import axios from "axios"
+import i18n from "i18next"
 
-// The backend's own domain exceptions (main.py's _error_handler) always come back as
-// {"detail": "..."} - surface that message when present (e.g. "email already registered")
-// instead of a generic fallback, since it's meaningful UX on auth forms.
+// Prefix of the i18n keys for the backend's stable error codes - one per code in
+// backend/src/api/error_handlers.py's EXCEPTION_STATUS, plus "rate_limited" (main.py's 429 handler).
+const ERROR_KEY_PREFIX = "apiErrors"
+
+// The message to show for a failed request, in the UI's own language when possible: the backend
+// sends every domain error as {"detail": "...", "code": "..."}, and `code` is what gets translated
+// (`detail` is English, meant for logs). A 429 without a code (the per-email login limit) still
+// maps to the rate-limit message. Falls back to `detail` for a code this frontend has no
+// translation for (e.g. the backend gained one first), and to undefined - letting the caller show
+// its own generic text - when there's nothing usable at all.
+//
+// Uses i18next's global instance directly rather than ../i18n: that module sets the instance up
+// (and reads localStorage) as a side effect of being imported, and this one is plain API plumbing.
 export function apiErrorMessage(err: unknown): string | undefined {
-  if (axios.isAxiosError(err)) {
-    const detail = err.response?.data?.detail
-    if (typeof detail === "string") return detail
+  if (!axios.isAxiosError(err)) return undefined
+  const data: unknown = err.response?.data
+  const body = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {}
+
+  const code =
+    typeof body.code === "string" ? body.code : err.response?.status === 429 ? "rate_limited" : null
+  if (code !== null) {
+    const key = `${ERROR_KEY_PREFIX}.${code}`
+    if (i18n.exists(key)) return i18n.t(key)
   }
-  return undefined
+  return typeof body.detail === "string" ? body.detail : undefined
 }
 
 // The HTTP status of a failed request, when the failure was an HTTP response at all - for callers
 // that branch on a specific status (e.g. the daily flow treating 409 "already played" as a state,
-// not an error) rather than on the human-readable detail above.
+// not an error) rather than on the human-readable message above.
 export function apiErrorStatus(err: unknown): number | undefined {
   return axios.isAxiosError(err) ? err.response?.status : undefined
 }

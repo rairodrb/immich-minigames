@@ -511,5 +511,34 @@
       "asset_date": "Falsches Datum",
       "asset_face_mismatch": "Gesicht passt nicht zu dieser Person"
     }
+  },
+  "apiErrors": {
+    "unsupported_game": "Dieses Spiel oder dieser Modus ist nicht verfügbar.",
+    "not_enough_content": "In Immich gibt es noch nicht genug Fotos oder Personen für dieses Spiel.",
+    "duplicate_guess": "Das hast du schon versucht.",
+    "invalid_guess": "Das ist keine gültige Antwort.",
+    "incomplete_guess": "Fülle alle verdeckten Gesichter aus, bevor du absendest.",
+    "game_not_owned": "Dieses Spiel gehört zu einem anderen Konto.",
+    "game_not_found": "Dieses Spiel existiert nicht.",
+    "round_not_pending": "Diese Runde wurde bereits beantwortet.",
+    "invalid_credentials": "E-Mail oder Passwort ist falsch.",
+    "unauthorized": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
+    "email_taken": "Diese E-Mail ist bereits registriert.",
+    "username_taken": "Dieser Benutzername ist bereits vergeben.",
+    "unknown_game_setting": "Diese Einstellung gibt es für dieses Spiel nicht.",
+    "invalid_game_setting_value": "Dieser Wert ist für diese Einstellung nicht erlaubt.",
+    "daily_not_enabled": "Dieses Spiel gehört nicht zu den heutigen Tagesrätseln.",
+    "daily_already_played": "Du hast die heutige Herausforderung bereits gespielt.",
+    "invalid_invite": "Der Einladungscode ist ungültig, bereits verwendet oder abgelaufen.",
+    "invite_not_found": "Diese Einladung existiert nicht oder wurde bereits verwendet.",
+    "job_already_running": "Eine Aufgabe dieser Art läuft bereits.",
+    "report_not_found": "Diese Meldung existiert nicht.",
+    "invalid_report_reason": "Dieser Grund trifft auf dieses Element nicht zu.",
+    "push_endpoint_rejected": "Der Push-Dienst dieses Geräts wird nicht unterstützt.",
+    "push_not_configured": "Benachrichtigungen sind auf diesem Server nicht eingerichtet.",
+    "no_push_subscriptions": "Auf keinem Gerät sind Benachrichtigungen aktiviert.",
+    "push_send_failed": "Die Benachrichtigung konnte nicht gesendet werden.",
+    "push_subscription_taken": "Dieses Gerät erhält bereits Benachrichtigungen für ein anderes Konto.",
+    "rate_limited": "Zu viele Versuche. Warte eine Minute und versuche es erneut."
   }
 }

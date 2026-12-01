@@ -511,5 +511,34 @@
       "asset_date": "Fecha mal ingresada",
       "asset_face_mismatch": "La cara no corresponde a esta persona"
     }
+  },
+  "apiErrors": {
+    "unsupported_game": "Este juego o modo no está disponible.",
+    "not_enough_content": "Todavía no hay suficientes fotos o personas en Immich para este juego.",
+    "duplicate_guess": "Ya probaste esa opción.",
+    "invalid_guess": "Esa no es una respuesta válida.",
+    "incomplete_guess": "Completa todas las caras ocultas antes de enviar.",
+    "game_not_owned": "Esta partida pertenece a otra cuenta.",
+    "game_not_found": "Esta partida no existe.",
+    "round_not_pending": "Esta ronda ya fue respondida.",
+    "invalid_credentials": "Correo o contraseña incorrectos.",
+    "unauthorized": "Tu sesión terminó. Vuelve a iniciar sesión.",
+    "email_taken": "Ese correo ya está registrado.",
+    "username_taken": "Ese nombre de usuario ya está en uso.",
+    "unknown_game_setting": "Ese ajuste no existe para este juego.",
+    "invalid_game_setting_value": "Ese valor no está permitido para este ajuste.",
+    "daily_not_enabled": "Este juego no es parte de los diarios de hoy.",
+    "daily_already_played": "Ya jugaste el desafío de hoy.",
+    "invalid_invite": "El código de invitación no es válido, ya se usó o expiró.",
+    "invite_not_found": "Esa invitación no existe o ya se usó.",
+    "job_already_running": "Ya hay una tarea de este tipo en ejecución.",
+    "report_not_found": "Ese reporte no existe.",
+    "invalid_report_reason": "Ese motivo no aplica a este elemento.",
+    "push_endpoint_rejected": "El servicio de notificaciones de este dispositivo no es compatible.",
+    "push_not_configured": "Las notificaciones no están configuradas en este servidor.",
+    "no_push_subscriptions": "Ningún dispositivo tiene las notificaciones activadas.",
+    "push_send_failed": "No se pudo enviar la notificación.",
+    "push_subscription_taken": "Este dispositivo ya recibe notificaciones de otra cuenta.",
+    "rate_limited": "Demasiados intentos. Espera un minuto y vuelve a intentarlo."
   }
 }

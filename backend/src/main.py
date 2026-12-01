@@ -78,7 +78,9 @@ app.add_middleware(RequestLogMiddleware)
 
 async def _rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
     audit("rate_limited", path=request.url.path, scope="route", key=session_or_ip_key(request))
-    response = JSONResponse(status_code=429, content={"detail": f"rate limit exceeded: {exc.detail}"})
+    response = JSONResponse(
+        status_code=429, content={"detail": f"rate limit exceeded: {exc.detail}", "code": "rate_limited"}
+    )
     return limiter._inject_headers(response, request.state.view_rate_limit)
 
 
