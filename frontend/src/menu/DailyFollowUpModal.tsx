@@ -7,6 +7,7 @@ import { useLiveQuery } from "../api/queryCache"
 import type { DailyModeStatusOut, DailyStatusOut } from "../api/types/daily"
 import { Button } from "../games/shared/Button"
 import { ShareModal } from "../games/shared/ShareModal"
+import { useBackdropDismiss } from "../games/shared/useBackdropDismiss"
 import { DAILY_STATUS_KEY } from "../games/shared/useGameSession"
 import { pendingDailyModes } from "./dailyFollowUp"
 import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
@@ -20,6 +21,7 @@ import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
 // that was just finished is already in there (useGameSession's optimistic markDailyFinished), and
 // useLiveQuery revalidates on mount anyway, so a mode played in another tab lands too.
 export function DailyFollowUpModal({ onClose }: { onClose: () => void }) {
+  const backdrop = useBackdropDismiss(onClose)
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { state } = useLiveQuery<DailyStatusOut>(DAILY_STATUS_KEY, getDailyStatus)
@@ -71,7 +73,7 @@ export function DailyFollowUpModal({ onClose }: { onClose: () => void }) {
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-6 animate-[modal-backdrop-in_200ms_ease-out]"
-      onClick={onClose}
+      {...backdrop}
     >
       <div
         className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line-soft bg-surface p-6 shadow-card animate-[modal-card-in_260ms_ease-out]"

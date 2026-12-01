@@ -193,9 +193,16 @@ describe("sharing and caching", () => {
     first.unmount()
 
     vi.setSystemTime(new Date(START.getTime() + FRESH_MS - 1))
-    const second = env.renderHook(() => env.useQueuedThumbnail("a"))
+    const states: (string | null)[] = []
+    const second = env.renderHook(() => {
+      const state = env.useQueuedThumbnail("a")
+      states.push(state.url)
+      return state
+    })
 
     expect(second.result.current.url).toBe("blob:1")
+    // Already there on the very first render - no placeholder frame before the effect runs.
+    expect(states[0]).toBe("blob:1")
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
@@ -223,7 +230,7 @@ describe("sharing and caching", () => {
     })
 
     expect(second.result.current.url).toBe("blob:2") // swapped once the new copy landed
-    expect(states.filter((url) => url === null)).toHaveLength(1) // only the pre-effect first render
+    expect(states).not.toContain(null) // not even on the first render, before the effect ran
   })
 
   it("does not schedule a second revalidation while one is already running", async () => {

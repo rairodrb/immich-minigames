@@ -75,7 +75,7 @@ function modeStatus(overrides: Partial<DailyModeStatusOut> = {}): DailyModeStatu
 }
 
 function dailyStatus(modes: DailyModeStatusOut[]): DailyStatusOut {
-  return { resets_at: "2026-08-14T00:00:00Z", server_now: "2026-08-13T10:00:00Z", modes }
+  return { resets_at: "2026-08-14T00:00:00Z", server_now: "2026-08-13T10:00:00Z", modes, received_at: 0 }
 }
 
 function conflictError(): AxiosError {

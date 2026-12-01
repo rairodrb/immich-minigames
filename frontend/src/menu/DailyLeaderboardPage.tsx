@@ -4,7 +4,7 @@ import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-
 
 import { getDailyLeaderboard } from "../api/daily"
 import { personThumbnailUrl } from "../api/games"
-import type { DailyLeaderboardEntryOut } from "../api/types/leaderboard"
+import type { DailyLeaderboardOut } from "../api/types/leaderboard"
 import { useAuth } from "../auth/useAuth"
 import { GAME_CATALOG } from "../games/catalog"
 import { BackButton } from "../games/shared/BackButton"
@@ -18,10 +18,6 @@ function toLocalIso(d: Date): string {
   const month = String(d.getMonth() + 1).padStart(2, "0")
   const day = String(d.getDate()).padStart(2, "0")
   return `${year}-${month}-${day}`
-}
-
-function todayIso(): string {
-  return toLocalIso(new Date())
 }
 
 function shiftDate(iso: string, days: number): string {
@@ -41,8 +37,12 @@ export function DailyLeaderboardPage() {
   const { gameType, mode } = useParams<{ gameType: string; mode: string }>()
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
-  const date = searchParams.get("date") || todayIso()
-  const [entries, setEntries] = useState<DailyLeaderboardEntryOut[] | null>(null)
+  // No ?date means "today" - and only the server knows which day that is (its daily reset follows
+  // its own zone, not the browser's), so the request leaves it out and the response says which day
+  // it answered for.
+  const urlDate = searchParams.get("date")
+  const [board, setBoard] = useState<DailyLeaderboardOut | null>(null)
+  const [failed, setFailed] = useState(false)
 
   const game = GAME_CATALOG.find((g) => g.gameType === gameType)
   const catalogMode = game?.modes.find((m) => m.mode === mode)
@@ -52,28 +52,42 @@ export function DailyLeaderboardPage() {
     DAILY_CATEGORY,
     gameType ?? "",
     mode ?? "",
-    date === todayIso() ? "" : `?date=${date}`,
+    urlDate ? `?date=${urlDate}` : "",
   )
 
   useEffect(() => {
     if (!gameType || !mode) return
     let cancelled = false
-    setEntries(null)
-    getDailyLeaderboard(gameType, mode, date)
-      .then(({ entries }) => {
-        if (!cancelled) setEntries(entries)
+    setBoard(null)
+    setFailed(false)
+    getDailyLeaderboard(gameType, mode, urlDate ?? undefined)
+      .then((response) => {
+        if (!cancelled) setBoard(response)
       })
       .catch(() => {
-        if (!cancelled) setEntries([])
+        if (!cancelled) setFailed(true)
       })
     return () => {
       cancelled = true
     }
-  }, [gameType, mode, date])
+  }, [gameType, mode, urlDate])
 
   if (!catalogMode || !game || !gameType || !mode) return <Navigate to="/" replace />
 
-  const isToday = date >= todayIso()
+  const date = board?.date ?? urlDate
+  // Until the response says otherwise, a board with no ?date is today's.
+  const isToday = board ? board.date >= board.today : urlDate === null
+  const entries = board?.entries ?? (failed ? [] : null)
+
+  // Back to today drops the param instead of spelling out the date, so the URL keeps meaning
+  // "whatever today is" (and today's board keeps its streaks).
+  function goTo(target: string) {
+    if (board && target >= board.today) {
+      setSearchParams({})
+    } else {
+      setSearchParams({ date: target })
+    }
+  }
 
   return (
     <div className="flex min-h-screen flex-col items-center gap-6 bg-app-bg px-6 py-10">
@@ -92,11 +106,12 @@ export function DailyLeaderboardPage() {
         <CycleNav
           prevLabel={t("daily.leaderboard.previousDay")}
           nextLabel={t("daily.leaderboard.nextDay")}
-          onPrev={() => setSearchParams({ date: shiftDate(date, -1) })}
-          onNext={() => setSearchParams({ date: shiftDate(date, 1) })}
-          nextDisabled={isToday}
+          onPrev={() => date && goTo(shiftDate(date, -1))}
+          onNext={() => date && goTo(shiftDate(date, 1))}
+          prevDisabled={!date}
+          nextDisabled={isToday || !board}
         >
-          <span className="font-mono text-sm font-semibold text-ink">{date}</span>
+          <span className="font-mono text-sm font-semibold text-ink">{date ?? "\u00a0"}</span>
         </CycleNav>
       </div>
 

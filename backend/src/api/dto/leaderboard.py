@@ -54,8 +54,13 @@ class DailyLeaderboardEntryOut(LeaderboardEntryOut):
 
 class DailyLeaderboardOut(BaseModel):
     date: date
+    # The app's current day (src/clock.py), whatever `date` was asked for - the client can't derive
+    # it from its own clock, which may sit in another zone than the server's daily reset.
+    today: date
     entries: list[DailyLeaderboardEntryOut]
 
     @classmethod
-    def from_entries(cls, challenge_date: date, entries: list[DailyLeaderboardEntry]) -> "DailyLeaderboardOut":
-        return cls(date=challenge_date, entries=[DailyLeaderboardEntryOut.from_entry(e) for e in entries])
+    def from_entries(
+        cls, challenge_date: date, today: date, entries: list[DailyLeaderboardEntry]
+    ) -> "DailyLeaderboardOut":
+        return cls(date=challenge_date, today=today, entries=[DailyLeaderboardEntryOut.from_entry(e) for e in entries])

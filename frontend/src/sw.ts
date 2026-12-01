@@ -74,7 +74,15 @@ const networkTimeoutPlugin: WorkboxPlugin = {
     if (state) {
       state.timer = setTimeout(() => controller.abort(), THUMBNAIL_NETWORK_TIMEOUT_MS)
     }
-    return new Request(request, { signal: controller.signal })
+    // Combined with the request's own signal, not in place of it: that one aborts when the page
+    // drops the <img> that asked for this, and replacing it would keep downloading (and counting
+    // against the backend's thumbnail rate limit) a photo nobody is waiting for anymore. Older
+    // browsers without AbortSignal.any just keep the timeout alone, as before.
+    const signal =
+      typeof AbortSignal.any === "function"
+        ? AbortSignal.any([request.signal, controller.signal])
+        : controller.signal
+    return new Request(request, { signal })
   },
   fetchDidSucceed: async ({ response, state }) => {
     clearTimeout(state?.timer)

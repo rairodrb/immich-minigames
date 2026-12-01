@@ -6,6 +6,7 @@ import { getRecentGames } from "../api/games"
 import type { RecentGameOut } from "../api/types/common"
 import { findCatalogMode, GAME_CATALOG } from "../games/catalog"
 import { Button } from "../games/shared/Button"
+import { useBackdropDismiss } from "../games/shared/useBackdropDismiss"
 
 type LoadState =
   { status: "loading" } | { status: "error" } | { status: "ready"; games: RecentGameOut[] }
@@ -20,6 +21,7 @@ interface RecentGamesModalProps {
 // ConfirmExitModal.tsx's overlay/card pattern; loading/error/ready state machine modeled on
 // games/rounds/RoundsPage.tsx.
 export function RecentGamesModal({ onClose }: RecentGamesModalProps) {
+  const backdrop = useBackdropDismiss(onClose)
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [state, setState] = useState<LoadState>({ status: "loading" })
@@ -46,7 +48,7 @@ export function RecentGamesModal({ onClose }: RecentGamesModalProps) {
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-6"
-      onClick={onClose}
+      {...backdrop}
     >
       <div
         className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line-soft bg-surface p-6 shadow-card"

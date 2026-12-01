@@ -11,6 +11,7 @@ import { Button } from "./Button"
 import { PersonAvatar } from "./PersonAvatar"
 import { REASONS_FOR_KIND, reasonLabelKey } from "./reportReasons"
 import { Spinner } from "./Spinner"
+import { useBackdropDismiss } from "./useBackdropDismiss"
 
 const NOTE_MAX_LENGTH = 200
 
@@ -128,6 +129,7 @@ function ContextPanel({ kind, id, context }: { kind: ReportEntity; id: string; c
 // top of the whole page. Neither ShareModal nor ConfirmExitModal ever opens from inside a
 // z-indexed ancestor, so they don't need this.
 export function ReportModal({ kind, id, onClose }: ReportModalProps) {
+  const backdrop = useBackdropDismiss(onClose)
   const { t } = useTranslation()
   const [selected, setSelected] = useState<Set<ReportReason>>(new Set())
   const [note, setNote] = useState("")
@@ -183,7 +185,7 @@ export function ReportModal({ kind, id, onClose }: ReportModalProps) {
     <div
       data-report-modal
       className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-6"
-      onClick={onClose}
+      {...backdrop}
     >
       <div
         className="w-full max-w-sm rounded-2xl border border-line-soft bg-surface p-6 shadow-card"

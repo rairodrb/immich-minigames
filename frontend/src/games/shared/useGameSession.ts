@@ -22,7 +22,7 @@ export const DAILY_STATUS_KEY = "daily-status"
 // `!daily` before looking at it.
 const INACTIVE_DAILY_STATUS_KEY = "daily-status:inactive"
 async function emptyDailyStatus(): Promise<DailyStatusOut> {
-  return { resets_at: "", server_now: "", modes: [] }
+  return { resets_at: "", server_now: "", modes: [], received_at: 0 }
 }
 
 interface SessionState {

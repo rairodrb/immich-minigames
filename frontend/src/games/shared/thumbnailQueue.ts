@@ -203,7 +203,13 @@ const IDLE: QueuedThumbnail = { url: null, failed: false }
 // whole thing with a fresh budget, for a caller that offers the player a button; a caller that
 // shows only a placeholder can ignore it.
 export function useQueuedThumbnail(url: string | null): QueuedThumbnail & { retry: () => void } {
-  const [state, setState] = useState<QueuedThumbnail>(IDLE)
+  // Seeded from the cache, not IDLE: a component mounting for a photo already shown this session
+  // (MoreOrLess's candidate becoming the next reference, say) would otherwise paint one frame of
+  // its placeholder before the effect below hands it the very same cached copy.
+  const [state, setState] = useState<QueuedThumbnail>(() => {
+    const cached = url ? cache.get(url) : undefined
+    return cached ? { url: cached.objectUrl, failed: false } : IDLE
+  })
   // Bumped by `retry` to re-run the effect below with a clean slate. A new `url` does that on its
   // own, so this only ever exists for a manual retry of the same one.
   const [retryNonce, setRetryNonce] = useState(0)

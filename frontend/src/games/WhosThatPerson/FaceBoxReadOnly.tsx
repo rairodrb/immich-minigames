@@ -1,6 +1,6 @@
-import { personThumbnailUrl } from "../../api/games"
 import type { HiddenFaceOut } from "../../api/types/whosThatPerson"
 import { boxStyle } from "./faceBoxMath"
+import { GuessedFace } from "./GuessedFace"
 
 export type FaceBoxMode = "yourAnswer" | "real"
 
@@ -31,16 +31,14 @@ export function FaceBoxReadOnly({ face, mode, growthFactor }: FaceBoxReadOnlyPro
         <div className={`h-full w-full overflow-hidden rounded-md border-2 ${borderClass}`}>
           {/* "Real" leaves this empty - the real, uncensored photo is already showing through
               underneath, nothing left to reveal. */}
-          {yourAnswer &&
-            (face.guess_person_id ? (
-              <img
-                src={personThumbnailUrl(face.guess_person_id)}
-                alt=""
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="h-full w-full bg-blackout" />
-            ))}
+          {/* Blacked out underneath the guessed face too, like the live game's box: while it
+              loads (or if it never does) the real face behind must not show through as "your
+              answer". */}
+          {yourAnswer && (
+            <div className="h-full w-full bg-blackout">
+              {face.guess_person_id && <GuessedFace personId={face.guess_person_id} />}
+            </div>
+          )}
         </div>
 
         {label && (

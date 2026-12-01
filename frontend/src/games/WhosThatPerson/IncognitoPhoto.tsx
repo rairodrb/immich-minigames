@@ -2,12 +2,13 @@ import type { CSSProperties } from "react"
 import { useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
-import { assetThumbnailUrl, personThumbnailUrl } from "../../api/games"
+import { assetThumbnailUrl } from "../../api/games"
 import type { HiddenFaceOut } from "../../api/types/whosThatPerson"
 import { AssetPhoto } from "../shared/AssetPhoto"
 import type { RoundPhase } from "../shared/useRoundGame"
 import { boxStyle } from "./faceBoxMath"
 import { FaceGuessPopover } from "./FaceGuessPopover"
+import { GuessedFace } from "./GuessedFace"
 
 interface IncognitoPhotoProps {
   assetId: string
@@ -150,13 +151,7 @@ function FaceBox({
           <div
             className={`h-full w-full bg-blackout transition-opacity duration-700 ease-out ${revealed ? "opacity-0" : "opacity-100"}`}
           >
-            {guessedPersonId && (
-              <img
-                src={personThumbnailUrl(guessedPersonId)}
-                alt=""
-                className="h-full w-full object-cover"
-              />
-            )}
+            {guessedPersonId && <GuessedFace personId={guessedPersonId} />}
           </div>
         </button>
 

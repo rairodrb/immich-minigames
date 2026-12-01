@@ -8,8 +8,8 @@ import { path } from "./path"
 // branching to note here anymore.
 
 export async function getDailyStatus(): Promise<DailyStatusOut> {
-  const { data } = await apiClient.get<DailyStatusOut>("/daily")
-  return data
+  const { data } = await apiClient.get<Omit<DailyStatusOut, "received_at">>("/daily")
+  return { ...data, received_at: Date.now() }
 }
 
 export async function createDailyGame(gameType: string, mode: string): Promise<GameOut> {

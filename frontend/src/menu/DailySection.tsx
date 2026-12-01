@@ -158,13 +158,10 @@ export function DailySection() {
           </svg>
           <h2 className="text-3xl font-bold text-ink md:text-4xl">{t("daily.title")}</h2>
         </button>
-        {/* Keyed by resets_at so a day rollover's re-fetch remounts the countdown - its offset/
-            fired refs are fixed at mount, so without the remount it would stay frozen at 00:00:00
-            even though the cards themselves already switched to the new day. */}
         <DailyCountdown
-          key={status.resets_at}
           resetsAt={status.resets_at}
           serverNow={status.server_now}
+          receivedAt={status.received_at}
           onExpire={refresh}
         />
         {allFinished && (

@@ -406,6 +406,7 @@ describe("finishing a game", () => {
     env.getDailyStatus.mockResolvedValue({
       resets_at: "",
       server_now: "",
+      received_at: 0,
       modes: [
         { game_type: GAME_TYPE, mode: MODE, status: "not_played", game_id: null, score: null },
       ],

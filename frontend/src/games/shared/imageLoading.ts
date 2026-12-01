@@ -52,8 +52,12 @@ export interface ImageLoadState {
 }
 
 export type ImageLoadAction =
-  // A new photo, or a manual retry: start over with a full budget.
+  // A manual retry: start over with a full budget, on a brand-new element.
   | { type: "reset" }
+  // The photo itself changed: start over with a full budget, but leave `generation` alone - the
+  // new src already changes imgKey, so bumping it too would mount a second element (and start a
+  // second download) for the same new photo.
+  | { type: "srcChanged" }
   | { type: "loaded" }
   // The <img> fired onError, or this attempt ran out of time. Both mean "this element is not going
   // to paint", and both spend one attempt from the same budget.
@@ -74,8 +78,8 @@ export const initialImageLoadState: ImageLoadState = {
 export function imageLoadReducer(state: ImageLoadState, action: ImageLoadAction): ImageLoadState {
   switch (action.type) {
     case "reset":
-      // Idempotent on a state that's already a fresh first attempt - the mount-time reset below
-      // must not bump `generation` and remount the very element whose request just started.
+      // Idempotent on a state that's already a fresh first attempt - there's nothing to retry yet,
+      // and bumping `generation` would remount the very element whose request just started.
       if (state.status === "loading" && state.attempt === 0) return state
       return {
         status: "loading",
@@ -83,6 +87,10 @@ export function imageLoadReducer(state: ImageLoadState, action: ImageLoadAction)
         generation: state.generation + 1,
         retryScheduled: false,
       }
+    case "srcChanged":
+      // Fires on mount too, where the state is already a fresh first attempt.
+      if (state.status === "loading" && state.attempt === 0 && !state.retryScheduled) return state
+      return { ...state, status: "loading", attempt: 0, retryScheduled: false }
     case "loaded":
       return { ...state, status: "loaded", retryScheduled: false }
     case "attemptFailed": {
@@ -143,7 +151,7 @@ export function useImageLoad(src: string): ImageLoad {
   // already showing it. Blindly resetting to "loading" here is what used to strand an
   // already-decoded cached photo behind a permanent spinner.
   useEffect(() => {
-    dispatch(isPainted(imgRef.current) ? { type: "loaded" } : { type: "reset" })
+    dispatch(isPainted(imgRef.current) ? { type: "loaded" } : { type: "srcChanged" })
   }, [src])
 
   // One timer per attempt - `generation` is a dependency so every retry gets its own fresh budget,

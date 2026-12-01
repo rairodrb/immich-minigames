@@ -25,10 +25,22 @@ function failAndRetry(state: ImageLoadState): ImageLoadState {
 }
 
 describe("imageLoadReducer", () => {
-  it("leaves a fresh first attempt untouched on reset", () => {
-    // The mount-time reset lands here, and must not bump `generation` - that would remount the
-    // very element whose request has just started.
+  it("leaves a fresh first attempt untouched on reset or srcChanged", () => {
+    // The mount-time srcChanged lands here, and must not bump `generation` - that would remount
+    // the very element whose request has just started.
     expect(imageLoadReducer(initialImageLoadState, { type: "reset" })).toBe(initialImageLoadState)
+    expect(imageLoadReducer(initialImageLoadState, { type: "srcChanged" })).toBe(
+      initialImageLoadState,
+    )
+  })
+
+  it("starts a new src over with a full budget but without asking for another element", () => {
+    // The new src already changes imgKey; a generation bump on top would mount a second element.
+    const loaded: ImageLoadState = { ...loading(1, 3), status: "loaded" }
+    expect(imageLoadReducer(loaded, { type: "srcChanged" })).toEqual(loading(0, 3))
+    const failed: ImageLoadState = { ...loading(2, 4), status: "failed" }
+    expect(imageLoadReducer(failed, { type: "srcChanged" })).toEqual(loading(0, 4))
+    expect(imageLoadReducer(loading(1, 2, true), { type: "srcChanged" })).toEqual(loading(0, 2))
   })
 
   it("spends one attempt per failure, but asks for a new element only once the backoff is over", () => {
@@ -236,10 +248,13 @@ describe("useImageLoad", () => {
     })
     attachImage(result, { painted: false })
 
+    const generationBefore = result.current.imgKey.split("#")[1]
+
     rerender({ src: "/two.jpg" })
 
     expect(result.current.status).toBe("loading")
-    expect(result.current.imgKey).toContain("/two.jpg")
+    // Exactly one element for the new photo: the src change alone moves the key.
+    expect(result.current.imgKey).toBe(`/two.jpg#${generationBefore}`)
   })
 
   it("retry() puts a failed photo back to loading on a brand-new element", () => {

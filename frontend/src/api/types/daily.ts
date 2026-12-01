@@ -17,4 +17,9 @@ export interface DailyStatusOut {
   resets_at: string
   server_now: string
   modes: DailyModeStatusOut[]
+  // Client-only, not part of the backend's response: the local Date.now() at which this response
+  // arrived (stamped by api/daily.ts's getDailyStatus). A cached status can be minutes old by the
+  // time something reads it, so server_now alone would put the countdown that far behind - this
+  // is what lets it subtract that age back out.
+  received_at: number
 }
