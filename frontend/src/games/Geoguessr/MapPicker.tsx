@@ -189,30 +189,43 @@ export function MapPicker({
     guessMarkerRef.current.setLngLat([pin.lng, pin.lat]).addTo(map)
   }, [pin, resolved])
 
+  // Only the dashed line needs the style - markers are plain DOM and the camera works from the
+  // moment the map exists, so both happen right away. Clearing the previous round's reveal must
+  // never wait on anything: it used to sit behind the same "style loaded" gate as the line, and
+  // isStyleLoaded() is false while *any* tile is still loading (right after the reveal's own
+  // fitBounds zoom, typically), so the red pin and line could carry over into the next round.
+  // Removing the line is safe at any point: getLayer/getSource are plain lookups, and a layer
+  // can't exist before the style has loaded.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
 
-    function apply() {
-      if (!actual) {
-        actualMarkerRef.current?.remove()
-        actualMarkerRef.current = null
-        removeRevealLine(map!)
-        return
-      }
-      if (!actualMarkerRef.current) {
-        actualMarkerRef.current = new Marker({ color: ACTUAL_MARKER_COLOR })
-      }
-      actualMarkerRef.current.setLngLat([actual.lng, actual.lat]).addTo(map!)
-
-      if (pin) {
-        setRevealLine(map!, pin, actual)
-        fitToBounds(map!, pin, actual)
-      }
+    if (!actual) {
+      actualMarkerRef.current?.remove()
+      actualMarkerRef.current = null
+      removeRevealLine(map)
+      return
     }
+    if (!actualMarkerRef.current) {
+      actualMarkerRef.current = new Marker({ color: ACTUAL_MARKER_COLOR })
+    }
+    actualMarkerRef.current.setLngLat([actual.lng, actual.lat]).addTo(map)
 
-    if (map.isStyleLoaded()) apply()
-    else map.once("load", apply)
+    if (!pin) return
+    fitToBounds(map, pin, actual)
+
+    const drawLine = () => setRevealLine(map, pin, actual)
+    if (map.isStyleLoaded()) {
+      drawLine()
+      return
+    }
+    // "idle" rather than "load": "load" fires once in the map's lifetime, so a later round that
+    // finds tiles still loading would wait on it forever. "idle" fires every time the map settles.
+    // Unsubscribed on cleanup so a line queued for this round can't be drawn during the next one.
+    map.once("idle", drawLine)
+    return () => {
+      map.off("idle", drawLine)
+    }
   }, [actual, pin, resolved])
 
   function handleMouseEnter() {
