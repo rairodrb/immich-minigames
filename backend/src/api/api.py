@@ -168,7 +168,7 @@ def play_round(
 ) -> PlayRoundOut:
     # game_id already fixes this round's game/mode - looked up first so the guess body only ever
     # needs to hold the guess itself, not also restate a game_type the client could get wrong.
-    existing_game = games_service.get_game(game_id, user)
+    existing_game = games_service.load_for_play(game_id, user)
     try:
         guess = parse_guess(existing_game.current_round, body)
     except ValidationError as exc:

@@ -76,11 +76,6 @@ class TestPlayRound:
         domain_game = games_service.get_game(game["id"], _owning_user(db_session, game["id"]))
         first_round = domain_game.current_round
         correct_slot = first_round.correct_slot
-        # _load_game reads the row with SELECT ... FOR UPDATE - this inspection-only read would
-        # otherwise hold that lock for the rest of the test (games_service here shares db_session,
-        # only closed at teardown) and deadlock against the HTTP call below, which loads the same
-        # game_id through its own request-scoped session.
-        db_session.rollback()
 
         response = _play(logged_client, game["id"], round_id, correct_slot)
 
@@ -105,7 +100,6 @@ class TestPlayRound:
         domain_game = games_service.get_game(game["id"], _owning_user(db_session, game["id"]))
         first_round = domain_game.current_round
         accepted = set(first_round.accepted_slots(TOLERANCE_DAYS))
-        db_session.rollback()
 
         if accepted == {0, 1}:
             # Both slots of a board-of-1 game are only ever both accepted when the drawn card ties

@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 
 from games.base import BaseGame
 from games.registry import GAMES
+from persistence.games import GameModel
 from persistence.games_repository import GameRepository
 from persistence.users import UserModel
 from services.errors import (
@@ -46,23 +47,28 @@ class GamesService:
         return game
 
     def get_game(self, game_id: UUID, user: UserModel) -> BaseGame:
-        return self._load_game(game_id, user)
+        """A game to show, not to play - no row lock, no reports query (see GameFactory.from_row's
+        for_play). Playing one goes through load_for_play instead."""
+        game_row = _owned(self._repository.get(game_id), game_id, user)
+        return self._factory.from_row(game_row, for_play=False)
 
     def get_current_game(self, game_type: str, mode: str, user_id: UUID) -> BaseGame | None:
         """Idle-screen "Continuar" lookup."""
         if (game_type, mode) not in GAMES:
             raise UnsupportedGameError(f"unsupported game/mode: {game_type}/{mode}")
         game_row = self._repository.get_active(game_type, mode, user_id)
-        return self._factory.from_row(game_row) if game_row is not None else None
+        # Only ever serialized - "Continuar" then plays it through POST .../rounds, which reloads
+        # it with load_for_play.
+        return self._factory.from_row(game_row, for_play=False) if game_row is not None else None
 
     def play_round(self, game_id: UUID, user: UserModel, round_id: UUID, guess: Any) -> BaseGame:
         """Plays the given round and returns the game with its updated state (the answered round
         is still in game.rounds, and game.current_round is the new pending round, if any)."""
-        game = self._load_game(game_id, user)
+        game = self.load_for_play(game_id, user)
         return self.play_loaded_round(game, round_id, guess)
 
     def play_loaded_round(self, game: BaseGame, round_id: UUID, guess: Any) -> BaseGame:
-        """Same as play_round but on an already-loaded game (e.g. one just returned by get_game),
+        """Same as play_round but on an already-loaded game (one just returned by load_for_play),
         avoiding a second DB read and rebuilding every round via from_payload a second time."""
         if game.finished or game.current_round.id != round_id:
             raise RoundNotPendingError(f"round {round_id} is not the current pending round of game {game.id}")
@@ -75,10 +81,16 @@ class GamesService:
         self._repository.save_played_round(game, answered_round)
         return game
 
-    def _load_game(self, game_id: UUID, user: UserModel) -> BaseGame:
-        game_row = self._repository.get_for_update(game_id)
-        if game_row is None:
-            raise GameNotFoundError(f"game {game_id} not found")
-        if user.id != game_row.user_id:
-            raise GameOwnershipError(f"game {game_id} does not belong to this user")
+    def load_for_play(self, game_id: UUID, user: UserModel) -> BaseGame:
+        """The game row locked FOR UPDATE until this request's transaction ends, rebuilt with
+        everything playing a round needs - the only load play_loaded_round accepts."""
+        game_row = _owned(self._repository.get_for_update(game_id), game_id, user)
         return self._factory.from_row(game_row)
+
+
+def _owned(game_row: GameModel | None, game_id: UUID, user: UserModel) -> GameModel:
+    if game_row is None:
+        raise GameNotFoundError(f"game {game_id} not found")
+    if user.id != game_row.user_id:
+        raise GameOwnershipError(f"game {game_id} does not belong to this user")
+    return game_row

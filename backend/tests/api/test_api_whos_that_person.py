@@ -92,11 +92,6 @@ class TestPlayRound:
         domain_game = games_service.get_game(game["id"], _owning_user(db_session, game["id"]))
         first_round = domain_game.current_round
         guesses = {face.face_id: face.person_id for face in first_round.faces}
-        # _load_game reads the row with SELECT ... FOR UPDATE - this inspection-only read would
-        # otherwise hold that lock for the rest of the test (games_service here shares db_session,
-        # only closed at teardown) and deadlock against the HTTP call below, which loads the same
-        # game_id through its own request-scoped session.
-        db_session.rollback()
 
         response = _play(logged_client, game["id"], round_id, guesses)
 
@@ -122,7 +117,6 @@ class TestPlayRound:
         domain_game = games_service.get_game(game["id"], _owning_user(db_session, game["id"]))
         first_round = domain_game.current_round
         guesses = {face.face_id: uuid4() for face in first_round.faces}
-        db_session.rollback()  # release the FOR UPDATE lock - see the comment above for why
 
         response = _play(logged_client, game["id"], round_id, guesses)
 
@@ -142,7 +136,6 @@ class TestPlayRound:
         round_id = game["rounds"][0]["id"]
         domain_game = games_service.get_game(game["id"], _owning_user(db_session, game["id"]))
         [first_face, *_] = domain_game.current_round.faces
-        db_session.rollback()  # release the FOR UPDATE lock - see the comment above for why
 
         response = _play(logged_client, game["id"], round_id, {first_face.face_id: first_face.person_id})
 

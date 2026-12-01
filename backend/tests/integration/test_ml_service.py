@@ -199,6 +199,39 @@ class TestForceRecompute:
         assert embedding.tolist() == pytest.approx(sentinel)
 
 
+class TestImmichConnectionCheckouts:
+    """A recompute runs several Immich queries (fingerprint, watermark, vectors) - all on one
+    pooled connection, not a checkout (plus pool_pre_ping round-trip) per query."""
+
+    @staticmethod
+    def _count_checkouts(immich_engine, compute) -> int:
+        checkouts = []
+
+        def on_checkout(*_args):
+            checkouts.append(1)
+
+        sa.event.listen(immich_engine, "checkout", on_checkout)
+        try:
+            compute()
+        finally:
+            sa.event.remove(immich_engine, "checkout", on_checkout)
+        return len(checkouts)
+
+    def test_forced_person_recompute_uses_one_immich_connection(self, immich_service, ml_service, immich_engine):
+        person = TestPersonEmbeddingCache._pick_person_with_faces(immich_service)
+
+        count = self._count_checkouts(immich_engine, lambda: ml_service.compute_person_embedding(person.id, force=True))
+
+        assert count == 1
+
+    def test_forced_album_recompute_uses_one_immich_connection(self, immich_service, ml_service, immich_engine):
+        [album] = immich_service.get_albums(min_asset_count=1, limit=1)
+
+        count = self._count_checkouts(immich_engine, lambda: ml_service.compute_album_embedding(album.id, force=True))
+
+        assert count == 1
+
+
 # stale_person_ids/stale_album_ids - the two-query-plus-diff staleness check, exercised against
 # real dev data rather than mocks since its whole point is to match get_persons(named_only=True)'s
 # own eligibility filter exactly.

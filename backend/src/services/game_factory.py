@@ -38,17 +38,25 @@ class GameFactory:
         # keep working without threading a new required argument through.
         self._reports_service = reports_service or ReportsService(session)
 
-    def kwargs_for(self, spec: GameSpec, game_type: str, mode: str) -> dict[str, Any]:
+    def kwargs_for(self, spec: GameSpec, game_type: str, mode: str, *, filter_reports: bool = True) -> dict[str, Any]:
         """Constructor/`start()` kwargs every game needs, plus whichever extra ones a specific game
         class needs beyond that. Centralizing the "which game needs what" knowledge here means a
         new game with its own extra dependency only ever needs one line added in this one method,
         not a change spread across every call site that builds a game. `game_type`/`mode` are plain
         strs (not derived from `game_class`) since not every concrete game class exposes them -
-        callers already have the (game_type, mode) key that picked this spec in scope."""
+        callers already have the (game_type, mode) key that picked this spec in scope.
+
+        `filter_reports=False` hands the game the unfiltered ImmichService: reports only matter for
+        picking *new* content, so a game rebuilt just to be shown (from_row's for_play=False)
+        skips that query."""
         # Wrapped once, up front - filter_for() returns self._immich_service unchanged when no open
         # report applies to this (game_type, mode), so the common case costs one query and nothing
         # else. See services/reports_service.py.
-        content_source = self._reports_service.filter_for(self._immich_service, game_type, mode)
+        content_source = (
+            self._reports_service.filter_for(self._immich_service, game_type, mode)
+            if filter_reports
+            else self._immich_service
+        )
         kwargs: dict[str, Any] = {
             "settings": self._game_settings_service.get_settings(game_type, mode),
         }
@@ -106,10 +114,11 @@ class GameFactory:
         game.daily_challenge_date = challenge.challenge_date
         return game
 
-    def from_row(self, game_row: GameModel) -> BaseGame:
+    def from_row(self, game_row: GameModel, *, for_play: bool = True) -> BaseGame:
         """Reconstructs a BaseGame from an already-fetched GameModel row - shared by every caller
         that loads a game back from the DB (a locked load right before playing a round, the idle
-        screen's "Continuar" lookup, ...)."""
+        screen's "Continuar" lookup, ...). `for_play=False` is for a game that will only be
+        serialized, never played: see kwargs_for's `filter_reports`."""
         spec = GAMES[(game_row.game_type, game_row.mode)]
         rounds = [
             spec.round_class.from_payload(
@@ -143,5 +152,5 @@ class GameFactory:
             rounds=rounds,
             score=game_row.score,
             finished=game_row.finished,
-            **self.kwargs_for(spec, game_row.game_type, game_row.mode),
+            **self.kwargs_for(spec, game_row.game_type, game_row.mode, filter_reports=for_play),
         )

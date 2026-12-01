@@ -28,12 +28,16 @@ class GameRepository:
         # instance already loaded earlier in the request.
         self._loaded_rows: dict[UUID, GameModel] = {}
 
+    def get(self, game_id: UUID) -> GameModel | None:
+        """Plain read, for showing a game - no lock, and not registered for save_played_round: a
+        game loaded this way is never played (playing always goes through get_for_update)."""
+        return self._session.get(GameModel, game_id)
+
     def get_for_update(self, game_id: UUID) -> GameModel | None:
-        # SELECT ... FOR UPDATE - this is the single load point for both viewing a game and
-        # loading it right before playing a round, so locking it here closes the race where two
-        # simultaneous plays of the same round both pass play_loaded_round's current_round.id check
-        # and both score. Everything happens in one transaction per request (api/deps.py's
-        # get_db_session), so the lock is held for at most one request.
+        # SELECT ... FOR UPDATE - the load right before playing a round, so locking it here closes
+        # the race where two simultaneous plays of the same round both pass play_loaded_round's
+        # current_round.id check and both score. Everything happens in one transaction per request
+        # (api/deps.py's get_db_session), so the lock is held for at most one request.
         game_row = self._session.get(GameModel, game_id, with_for_update=True)
         if game_row is not None:
             self._loaded_rows[game_row.id] = game_row

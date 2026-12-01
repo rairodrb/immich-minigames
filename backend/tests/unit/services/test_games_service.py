@@ -3,6 +3,7 @@ import uuid
 
 import pytest
 from conftest import mint_invite_code
+from sqlalchemy import text
 
 from persistence.base import get_session_factory
 from persistence.games import GameModel
@@ -154,6 +155,47 @@ class TestGetGame:
         with pytest.raises(GameNotFoundError):
             games_service.get_game(uuid.uuid4(), user)
 
+    def test_does_not_lock_the_game_row(self, games_service, auth_service):
+        # A game opened just to be shown (e.g. the rounds review) must not hold FOR UPDATE until
+        # the request ends - another request playing the same game would queue behind it.
+        user = _register_user(auth_service)
+        game = games_service.create_game(game_type="more-or-less", mode="personAssets", user_id=user.id)
+
+        games_service.get_game(game.id, user)  # this session's transaction stays open
+
+        session_b = get_session_factory()()
+        try:
+            # Fails fast (LockNotAvailable) instead of hanging the suite if get_game ever locks.
+            session_b.execute(text("SET lock_timeout = '1s'"))
+            assert GameRepository(session_b).get_for_update(game.id) is not None
+        finally:
+            session_b.rollback()
+            session_b.close()
+
+    def test_does_not_query_reports(self, db_session, immich_service, ml_service, auth_service):
+        # Reports only filter what *new* rounds may pick - a game rebuilt only to be shown skips it.
+        user = _register_user(auth_service)
+
+        class _CountingReports:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def filter_for(self, immich_service, game_type, mode):
+                self.calls += 1
+                return immich_service
+
+        reports = _CountingReports()
+        factory = GameFactory(db_session, immich_service, ml_service, GameSettingsService(db_session), reports)
+        service = GamesService(GameRepository(db_session), factory)
+        game = service.create_game(game_type="more-or-less", mode="personAssets", user_id=user.id)
+        assert reports.calls == 1  # creating one does filter
+
+        service.get_game(game.id, user)
+        assert reports.calls == 1
+
+        service.load_for_play(game.id, user)
+        assert reports.calls == 2
+
 
 class TestPlayRound:
     def test_correct_guess_persists_the_new_round(self, games_service, auth_service):
@@ -199,7 +241,7 @@ class TestPlayRoundConcurrency:
     ):
         # Two independent sessions, exactly like two real concurrent HTTP requests would get
         # (api/deps.py's get_db_session hands out a fresh Session per request): without the FOR
-        # UPDATE lock in _load_game, both could pass play_loaded_round's current_round.id check
+        # UPDATE lock in load_for_play, both could pass play_loaded_round's current_round.id check
         # and both score.
         user = _register_user(auth_service)
         game = games_service.create_game(game_type="more-or-less", mode="personAssets", user_id=user.id)
@@ -214,7 +256,7 @@ class TestPlayRoundConcurrency:
 
             # Load (and lock) the row via the service under test, but don't commit yet - simulates
             # request A having read the game and being about to play it.
-            loaded_a = games_service._load_game(game.id, user)
+            loaded_a = games_service.load_for_play(game.id, user)
 
             b_result = {}
 

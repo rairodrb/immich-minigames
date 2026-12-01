@@ -17,7 +17,7 @@ import numpy as np
 import sqlalchemy as sa
 from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.engine import Engine, Row
+from sqlalchemy.engine import Connection, Engine, Row
 
 from perf import timed
 from persistence.base import get_app_engine
@@ -191,25 +191,27 @@ class MLService:
         self._stale_cache: dict[tuple[str, bool], _CachedStaleIds] = {}
         self._stale_cache_lock = threading.Lock()
 
-    def _watermark(self) -> datetime:
-        with self._engine.connect() as conn:
-            return conn.execute(_NOW_QUERY).scalar_one()
+    @staticmethod
+    def _watermark(conn: Connection) -> datetime:
+        # now() is the start of the *transaction*, and `conn` is shared with the fingerprint query
+        # that already opened one - ending it first keeps this the instant it's taken, as the
+        # cache's ordering guarantee needs (persistence/ml_cache.py). Read-only, nothing to lose.
+        conn.rollback()
+        return conn.execute(_NOW_QUERY).scalar_one()
 
-    def _person_face_count(self, person_id: UUID) -> int:
+    def _person_face_count(self, conn: Connection, person_id: UUID) -> int:
         """The freshness fingerprint: how many visible, non-deleted faces this person currently
         has in Immich."""
-        with self._engine.connect() as conn:
-            return conn.execute(_FACE_COUNT_QUERY, {"person_id": str(person_id)}).scalar_one()
+        return conn.execute(_FACE_COUNT_QUERY, {"person_id": str(person_id)}).scalar_one()
 
-    def _person_intact_count(self, person_id: UUID, watermark: datetime) -> int:
+    def _person_intact_count(self, conn: Connection, person_id: UUID, watermark: datetime) -> int:
         """How many of this person's currently visible faces already existed (by `updatedAt`) as
         of `watermark` - i.e. weren't added or edited since a cached average computed as of that
         same watermark. Used only to decide whether that cached average can be trusted as the
         incremental update's starting point (see _try_incremental_person_update)."""
-        with self._engine.connect() as conn:
-            return conn.execute(
-                _PERSON_INTACT_COUNT_QUERY, {"person_id": str(person_id), "watermark": watermark}
-            ).scalar_one()
+        return conn.execute(
+            _PERSON_INTACT_COUNT_QUERY, {"person_id": str(person_id), "watermark": watermark}
+        ).scalar_one()
 
     def _read_person_cache_row(self, person_id: UUID) -> Row | None:
         with self._app_engine.connect() as conn:
@@ -222,20 +224,21 @@ class MLService:
                 ).where(_CACHE_TABLE.c.person_id == person_id)
             ).first()
 
-    def _compute_person_embedding_vector(self, person_id: UUID) -> tuple[list[float], int] | None:
+    def _compute_person_embedding_vector(self, conn: Connection, person_id: UUID) -> tuple[list[float], int] | None:
         """The actual pgvector average over Immich's `face_search` rows - the expensive part that
         the cache exists to avoid paying on every guess - plus how many rows it was averaged over
         (see _AVG_EMBEDDING_QUERY's own comment for why that can differ from the face count).
         None when none of this person's visible faces has a `face_search` row yet (e.g. Immich-ML
         hasn't processed them) - nothing to average, mirroring
         _compute_album_embedding_vector's own smart_search gap."""
-        with self._engine.connect() as conn:
-            row = conn.execute(_AVG_EMBEDDING_QUERY, {"person_id": str(person_id)}).one()
+        row = conn.execute(_AVG_EMBEDDING_QUERY, {"person_id": str(person_id)}).one()
         if row.avg_embedding is None:
             return None
         return _parse_vector_text(row.avg_embedding), row.embedding_count
 
-    def _try_incremental_person_update(self, person_id: UUID, cached: Row) -> tuple[list[float], int] | None:
+    def _try_incremental_person_update(
+        self, conn: Connection, person_id: UUID, cached: Row
+    ) -> tuple[list[float], int] | None:
         """Folds faces added since `cached`'s own watermark into its average instead of
         recomputing from scratch over every visible face again - mathematically exact when it
         applies (see merge_weighted_average). None whenever the guard doesn't pass: the cached row
@@ -246,14 +249,13 @@ class MLService:
         just not free."""
         if cached.embedding_count is None:
             return None
-        intact_count = self._person_intact_count(person_id, cached.computed_at)
+        intact_count = self._person_intact_count(conn, person_id, cached.computed_at)
         if intact_count != cached.embedding_count:
             return None
 
-        with self._engine.connect() as conn:
-            new = conn.execute(
-                _PERSON_NEW_AVG_EMBEDDING_QUERY, {"person_id": str(person_id), "watermark": cached.computed_at}
-            ).one()
+        new = conn.execute(
+            _PERSON_NEW_AVG_EMBEDDING_QUERY, {"person_id": str(person_id), "watermark": cached.computed_at}
+        ).one()
         if new.avg_embedding is None:
             # Some face was added/edited (updatedAt > watermark), but none of them has a
             # face_search row yet - the cached average is still exactly right as-is, just needs
@@ -300,48 +302,52 @@ class MLService:
         full recompute - the admin "reprocess all" path, reached via compute_person_embedding
         below, and the only way to fix a merge/split that left the count unchanged (see
         stale_person_ids' own docstring)."""
-        current_count = self._person_face_count(person_id)
+        # One Immich connection for every Immich query below (fingerprint, watermark, vectors)
+        # instead of a checkout - and a pre-ping - per query. This app's own cache table keeps
+        # its own short checkouts, so none is held while the pgvector average runs.
+        with self._engine.connect() as conn:
+            current_count = self._person_face_count(conn, person_id)
 
-        if current_count == 0:
-            self._clear_person_cache(person_id)
-            return None
+            if current_count == 0:
+                self._clear_person_cache(person_id)
+                return None
 
-        cached = None if force else self._read_person_cache_row(person_id)
-        if cached is not None and cached.face_count == current_count:
-            return np.array(cached.embedding, dtype=np.float32)
+            cached = None if force else self._read_person_cache_row(person_id)
+            if cached is not None and cached.face_count == current_count:
+                return np.array(cached.embedding, dtype=np.float32)
 
-        # Taken now, before reading any vector below, regardless of which path this ends up
-        # taking - see persistence/ml_cache.py's docstring for why the ordering matters.
-        watermark = self._watermark()
-        incremental = None if cached is None else self._try_incremental_person_update(person_id, cached)
-        mode = "incremental" if incremental is not None else "full"
+            # Taken now, before reading any vector below, regardless of which path this ends up
+            # taking - see persistence/ml_cache.py's docstring for why the ordering matters.
+            watermark = self._watermark(conn)
+            incremental = None if cached is None else self._try_incremental_person_update(conn, person_id, cached)
+            mode = "incremental" if incremental is not None else "full"
 
-        # INFO, not DEBUG: a recompute (cache miss or stale, or a forced reprocess) is rare and
-        # intrinsically interesting on a live instance - a hit is the common case and stays
-        # unlogged. `mode` distinguishes the incremental fast path from a full recompute, so it's
-        # visible from the logs alone whether the guard is actually paying off in practice.
-        with timed(
-            "ml.recompute_embedding",
-            level=logging.INFO,
-            entity="person",
-            id=str(person_id),
-            face_count=current_count,
-            mode=mode,
-        ):
-            if incremental is not None:
-                embedding, embedding_count = incremental
-            else:
-                result = self._compute_person_embedding_vector(person_id)
-                if result is None:
-                    # Every visible face lacks a face_search row (Immich-ML hasn't processed them
-                    # yet) - nothing to average, so this behaves like the "no faces at all" case
-                    # above rather than crashing on a NULL avg() or caching a stale/garbage vector.
-                    self._clear_person_cache(person_id)
-                    return None
-                embedding, embedding_count = result
-            self._save_person_embedding(person_id, embedding, current_count, embedding_count, watermark)
+            # INFO, not DEBUG: a recompute (cache miss or stale, or a forced reprocess) is rare and
+            # intrinsically interesting on a live instance - a hit is the common case and stays
+            # unlogged. `mode` distinguishes the incremental fast path from a full recompute, so it's
+            # visible from the logs alone whether the guard is actually paying off in practice.
+            with timed(
+                "ml.recompute_embedding",
+                level=logging.INFO,
+                entity="person",
+                id=str(person_id),
+                face_count=current_count,
+                mode=mode,
+            ):
+                if incremental is not None:
+                    embedding, embedding_count = incremental
+                else:
+                    result = self._compute_person_embedding_vector(conn, person_id)
+                    if result is None:
+                        # Every visible face lacks a face_search row (Immich-ML hasn't processed them
+                        # yet) - nothing to average, so this behaves like the "no faces at all" case
+                        # above rather than crashing on a NULL avg() or caching a stale/garbage vector.
+                        self._clear_person_cache(person_id)
+                        return None
+                    embedding, embedding_count = result
+                self._save_person_embedding(person_id, embedding, current_count, embedding_count, watermark)
 
-        return np.array(embedding, dtype=np.float32)
+            return np.array(embedding, dtype=np.float32)
 
     def compute_person_embedding(self, person_id: UUID, *, force: bool = False) -> np.ndarray | None:
         """Public entry point for the admin embedding worker to (re)compute one person's cached
@@ -422,20 +428,16 @@ class MLService:
         )
         return StaleIds(ids=stale, all_ids=frozenset(current_counts), total=len(current_counts))
 
-    def _album_asset_count(self, album_id: UUID) -> int:
+    def _album_asset_count(self, conn: Connection, album_id: UUID) -> int:
         """The freshness fingerprint: raw `album_asset` row count, not the eligibility-filtered
         count used elsewhere (see _ALBUM_ASSET_COUNT_QUERY's own comment)."""
-        with self._engine.connect() as conn:
-            return conn.execute(_ALBUM_ASSET_COUNT_QUERY, {"album_id": str(album_id)}).scalar_one()
+        return conn.execute(_ALBUM_ASSET_COUNT_QUERY, {"album_id": str(album_id)}).scalar_one()
 
-    def _album_intact_count(self, album_id: UUID, watermark: datetime) -> int:
+    def _album_intact_count(self, conn: Connection, album_id: UUID, watermark: datetime) -> int:
         """How many of this album's current `album_asset` rows already existed (by `updatedAt`)
         as of `watermark` - the album counterpart of _person_intact_count, same deliberately
         non-eligibility-filtered scope as _album_asset_count/_ALBUM_INTACT_COUNT_QUERY."""
-        with self._engine.connect() as conn:
-            return conn.execute(
-                _ALBUM_INTACT_COUNT_QUERY, {"album_id": str(album_id), "watermark": watermark}
-            ).scalar_one()
+        return conn.execute(_ALBUM_INTACT_COUNT_QUERY, {"album_id": str(album_id), "watermark": watermark}).scalar_one()
 
     def _read_album_cache_row(self, album_id: UUID) -> Row | None:
         with self._app_engine.connect() as conn:
@@ -448,17 +450,18 @@ class MLService:
                 ).where(_ALBUM_CACHE_TABLE.c.album_id == album_id)
             ).first()
 
-    def _compute_album_embedding_vector(self, album_id: UUID) -> tuple[list[float], int] | None:
+    def _compute_album_embedding_vector(self, conn: Connection, album_id: UUID) -> tuple[list[float], int] | None:
         """The actual CLIP average over Immich's `smart_search` rows, plus how many rows it was
         averaged over (see _ALBUM_AVG_EMBEDDING_QUERY's own comment). None when every asset in the
         album is either ineligible or has no `smart_search` row yet - nothing to average."""
-        with self._engine.connect() as conn:
-            row = conn.execute(_ALBUM_AVG_EMBEDDING_QUERY, {"album_id": str(album_id)}).one()
+        row = conn.execute(_ALBUM_AVG_EMBEDDING_QUERY, {"album_id": str(album_id)}).one()
         if row.avg_embedding is None:
             return None
         return _parse_vector_text(row.avg_embedding), row.embedding_count
 
-    def _try_incremental_album_update(self, album_id: UUID, cached: Row) -> tuple[list[float], int] | None:
+    def _try_incremental_album_update(
+        self, conn: Connection, album_id: UUID, cached: Row
+    ) -> tuple[list[float], int] | None:
         """Album counterpart of _try_incremental_person_update - see that method's docstring for
         the guard logic, identical here. Doesn't do anything about an asset that became ineligible
         (archived/deleted) without touching album_asset - neither this nor the plain fingerprint
@@ -466,14 +469,13 @@ class MLService:
         docstring in persistence/ml_cache.py); "reprocess all" is still the only fix for it."""
         if cached.embedding_count is None:
             return None
-        intact_count = self._album_intact_count(album_id, cached.computed_at)
+        intact_count = self._album_intact_count(conn, album_id, cached.computed_at)
         if intact_count != cached.embedding_count:
             return None
 
-        with self._engine.connect() as conn:
-            new = conn.execute(
-                _ALBUM_NEW_AVG_EMBEDDING_QUERY, {"album_id": str(album_id), "watermark": cached.computed_at}
-            ).one()
+        new = conn.execute(
+            _ALBUM_NEW_AVG_EMBEDDING_QUERY, {"album_id": str(album_id), "watermark": cached.computed_at}
+        ).one()
         if new.avg_embedding is None:
             return list(cached.embedding), cached.embedding_count
 
@@ -515,47 +517,49 @@ class MLService:
         average, and any stale cache row is deleted rather than left behind). `force=True` skips
         the freshness check *and* the incremental path below, and always does a full recompute -
         the admin "reprocess all" path, reached via compute_album_embedding below."""
-        current_count = self._album_asset_count(album_id)
+        # One Immich connection throughout - see _get_person_embedding.
+        with self._engine.connect() as conn:
+            current_count = self._album_asset_count(conn, album_id)
 
-        if current_count == 0:
-            self._clear_album_cache(album_id)
-            return None
+            if current_count == 0:
+                self._clear_album_cache(album_id)
+                return None
 
-        cached = None if force else self._read_album_cache_row(album_id)
-        if cached is not None and cached.asset_count == current_count:
-            return np.array(cached.embedding, dtype=np.float32)
+            cached = None if force else self._read_album_cache_row(album_id)
+            if cached is not None and cached.asset_count == current_count:
+                return np.array(cached.embedding, dtype=np.float32)
 
-        watermark = self._watermark()
-        incremental = None if cached is None else self._try_incremental_album_update(album_id, cached)
-        mode = "incremental" if incremental is not None else "full"
+            watermark = self._watermark(conn)
+            incremental = None if cached is None else self._try_incremental_album_update(conn, album_id, cached)
+            mode = "incremental" if incremental is not None else "full"
 
-        # INFO, not DEBUG: a recompute (cache miss or stale, or a forced reprocess) is rare and
-        # intrinsically interesting on a live instance - a hit is the common case and stays
-        # unlogged. `mode` distinguishes the incremental fast path from a full recompute, so it's
-        # visible from the logs alone whether the guard is actually paying off in practice.
-        with timed(
-            "ml.recompute_embedding",
-            level=logging.INFO,
-            entity="album",
-            id=str(album_id),
-            asset_count=current_count,
-            mode=mode,
-        ):
-            if incremental is not None:
-                embedding, embedding_count = incremental
-            else:
-                result = self._compute_album_embedding_vector(album_id)
-                if result is None:
-                    # Every asset in the album is either ineligible (soft-deleted/archived/hidden) or
-                    # has no smart_search row yet (e.g. Immich-ML hasn't processed it) - nothing to
-                    # average, so this behaves like the "no assets at all" case above rather than
-                    # caching a vector.
-                    self._clear_album_cache(album_id)
-                    return None
-                embedding, embedding_count = result
-            self._save_album_embedding(album_id, embedding, current_count, embedding_count, watermark)
+            # INFO, not DEBUG: a recompute (cache miss or stale, or a forced reprocess) is rare and
+            # intrinsically interesting on a live instance - a hit is the common case and stays
+            # unlogged. `mode` distinguishes the incremental fast path from a full recompute, so it's
+            # visible from the logs alone whether the guard is actually paying off in practice.
+            with timed(
+                "ml.recompute_embedding",
+                level=logging.INFO,
+                entity="album",
+                id=str(album_id),
+                asset_count=current_count,
+                mode=mode,
+            ):
+                if incremental is not None:
+                    embedding, embedding_count = incremental
+                else:
+                    result = self._compute_album_embedding_vector(conn, album_id)
+                    if result is None:
+                        # Every asset in the album is either ineligible (soft-deleted/archived/hidden) or
+                        # has no smart_search row yet (e.g. Immich-ML hasn't processed it) - nothing to
+                        # average, so this behaves like the "no assets at all" case above rather than
+                        # caching a vector.
+                        self._clear_album_cache(album_id)
+                        return None
+                    embedding, embedding_count = result
+                self._save_album_embedding(album_id, embedding, current_count, embedding_count, watermark)
 
-        return np.array(embedding, dtype=np.float32)
+            return np.array(embedding, dtype=np.float32)
 
     def compute_album_embedding(self, album_id: UUID, *, force: bool = False) -> np.ndarray | None:
         """Public entry point for the admin embedding worker to (re)compute one album's cached
