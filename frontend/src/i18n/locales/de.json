@@ -10,6 +10,7 @@
   "settings": {
     "title": "Einstellungen",
     "language": "Sprache",
+    "languageError": "Diese Sprache konnte nicht geladen werden - prüfe deine Verbindung",
     "theme": "Design",
     "themeOptions": {
       "light": "Hell",

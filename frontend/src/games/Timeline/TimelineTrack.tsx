@@ -108,7 +108,11 @@ export function TimelineTrack({
         const gapWidthClass =
           hideNeutralGaps && !highlighted ? GAP_NEUTRAL_WIDTH_CLASS : GAP_FULL_WIDTH_CLASS[cardSize]
         return (
-          <div key={`slot-${gapIndex}`} className="flex flex-none items-center">
+          // Keyed by the card the slot carries, not by its index: inserting a card shifts every
+          // later index by one, and an index key would hand each of those slots a different card,
+          // remounting all of them. The last slot (a gap with no card after it) is the only one
+          // without an asset.
+          <div key={cards[gapIndex]?.assetId ?? "slot-end"} className="flex flex-none items-center">
             <div
               ref={(el) => setRef("gap", gapIndex, el)}
               className={`flex flex-none items-center justify-center ${GAP_HEIGHT_CLASS[cardSize]} ${gapWidthClass}`}

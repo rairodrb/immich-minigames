@@ -121,6 +121,8 @@ export interface PlayRoundOut {
   // The just-answered round, with its answer now revealed.
   answered_round: RoundOut
   next_round: RoundOut | null
+  // Same as GameOut.reveal, set on the guess that finishes a Persondle/Albumdle game.
+  reveal?: PersondleRevealOut | AlbumdleRevealOut | null
 }
 
 // Profile "Ver juegos" modal - mirrors backend/src/api/dto/common.py's

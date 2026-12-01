@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
-import { albumThumbnailUrl, getGame, playRound } from "../../api/games"
+import { albumThumbnailUrl, playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
 import type { GameOut, RoundOut } from "../../api/types/common"
 import type { AlbumdleRevealOut, AlbumdleRoundOut } from "../../api/types/immichdle"
@@ -49,7 +49,6 @@ export function AlbumdleGame({ coverUrl, hasRoundsView, daily = false }: GameCom
   const [history, setHistory] = useState<AlbumdleRoundOut[]>([])
   const [animatingRoundId, setAnimatingRoundId] = useState<string | null>(null)
   const [rowAnimationDone, setRowAnimationDone] = useState(false)
-  const [targetFetchDone, setTargetFetchDone] = useState(true)
   // Stable reference across renders that don't change history - AlbumSearchInput's debounced
   // search effect depends on excludeIds by reference (same contract as PersonSearchInput's).
   const guessedIds = useMemo(() => new Set(history.map((r) => r.guess_album_id!)), [history])
@@ -73,7 +72,6 @@ export function AlbumdleGame({ coverUrl, hasRoundsView, daily = false }: GameCom
     setHistory([...answered].reverse())
     setAnimatingRoundId(null)
     setRowAnimationDone(false)
-    setTargetFetchDone(true)
     return true
   }
 
@@ -126,7 +124,17 @@ export function AlbumdleGame({ coverUrl, hasRoundsView, daily = false }: GameCom
         setHistory((h) => [answeredRound, ...h])
         setGame((g) =>
           g
-            ? { ...g, score: result.score, finished: result.finished, won: result.correct === true }
+            ? {
+                ...g,
+                score: result.score,
+                finished: result.finished,
+                won: result.correct === true,
+                // Only set on the guess that finished the game - nothing to reveal before that.
+                ...(isAlbumdleReveal(result.reveal) && {
+                  targetName: result.reveal.album_name,
+                  targetAlbumId: result.reveal.album_id,
+                }),
+              }
             : g,
         )
         setPendingRoundId(result.next_round ? result.next_round.id : null)
@@ -137,29 +145,6 @@ export function AlbumdleGame({ coverUrl, hasRoundsView, daily = false }: GameCom
 
         setAnimatingRoundId(answeredRound.id)
         setRowAnimationDone(false)
-
-        if (result.finished) {
-          setTargetFetchDone(false)
-          getGame(game.id)
-            .then((finalState) => {
-              if (!isCurrent(token)) return
-              setGame((g) =>
-                g
-                  ? {
-                      ...g,
-                      targetName: isAlbumdleReveal(finalState.reveal) ? finalState.reveal.album_name : null,
-                      targetAlbumId: isAlbumdleReveal(finalState.reveal) ? finalState.reveal.album_id : null,
-                    }
-                  : g,
-              )
-              setTargetFetchDone(true)
-            })
-            .catch(() => {
-              if (isCurrent(token)) setScreen("error")
-            })
-        } else {
-          setTargetFetchDone(true)
-        }
       } catch {
         if (isCurrent(token)) setScreen("error")
       } finally {
@@ -169,10 +154,10 @@ export function AlbumdleGame({ coverUrl, hasRoundsView, daily = false }: GameCom
   }
 
   useEffect(() => {
-    if (!animatingRoundId || !rowAnimationDone || !targetFetchDone) return
+    if (!animatingRoundId || !rowAnimationDone) return
     setAnimatingRoundId(null)
     if (game?.finished) setScreen("finished")
-  }, [animatingRoundId, rowAnimationDone, targetFetchDone, game?.finished, setScreen])
+  }, [animatingRoundId, rowAnimationDone, game?.finished, setScreen])
 
   // Daily's "already played today" check (useGameSession's idle effect) resolves async -
   // hasCurrentGame stays null until it does, so this avoids a beat of the idle/start screen before

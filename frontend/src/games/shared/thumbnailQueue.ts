@@ -183,6 +183,12 @@ interface QueuedThumbnail {
 
 const IDLE: QueuedThumbnail = { url: null, failed: false }
 
+// What a url can show before its own effect has run: the cached copy if there is one.
+function fromCache(src: string | null): QueuedThumbnail {
+  const cached = src ? cache.get(src) : undefined
+  return cached ? { url: cached.objectUrl, failed: false } : IDLE
+}
+
 // Fetches `url` through the dedupe+concurrency queue above instead of letting an `<img src>` hit
 // the network directly - that's the only way a fixed concurrency cap can actually apply, since a
 // plain `<img>` fires its request immediately, with no chance for a semaphore to hold it back.
@@ -206,16 +212,21 @@ export function useQueuedThumbnail(url: string | null): QueuedThumbnail & { retr
   // Seeded from the cache, not IDLE: a component mounting for a photo already shown this session
   // (MoreOrLess's candidate becoming the next reference, say) would otherwise paint one frame of
   // its placeholder before the effect below hands it the very same cached copy.
-  const [state, setState] = useState<QueuedThumbnail>(() => {
-    const cached = url ? cache.get(url) : undefined
-    return cached ? { url: cached.objectUrl, failed: false } : IDLE
-  })
+  //
+  // `forUrl` records which url the state belongs to. When `url` changes on a mounted component,
+  // the render before the effect below catches up would otherwise still show the *previous* url's
+  // image (a Trivium round's face, under the next round's question) - a mismatch is read as the
+  // new url's cached copy or a placeholder instead.
+  const [state, setState] = useState<QueuedThumbnail & { forUrl: string | null }>(() => ({
+    ...fromCache(url),
+    forUrl: url,
+  }))
   // Bumped by `retry` to re-run the effect below with a clean slate. A new `url` does that on its
   // own, so this only ever exists for a manual retry of the same one.
   const [retryNonce, setRetryNonce] = useState(0)
 
   useEffect(() => {
-    setState(IDLE)
+    setState({ ...IDLE, forUrl: url })
     if (!url) {
       return
     }
@@ -223,7 +234,7 @@ export function useQueuedThumbnail(url: string | null): QueuedThumbnail & { retr
     let cancelled = false
     const applyEntry = (entry: CacheEntry) => {
       if (!cancelled) {
-        setState({ url: entry.objectUrl, failed: false })
+        setState({ url: entry.objectUrl, failed: false, forUrl: url })
       }
     }
     subscribe(url, applyEntry)
@@ -249,7 +260,7 @@ export function useQueuedThumbnail(url: string | null): QueuedThumbnail & { retr
           if (spent < MAX_IMAGE_ATTEMPTS) {
             retryTimer = setTimeout(attempt, retryDelayMs(spent))
           } else {
-            setState({ url: null, failed: true })
+            setState({ url: null, failed: true, forUrl: url })
           }
         })
       }
@@ -265,5 +276,6 @@ export function useQueuedThumbnail(url: string | null): QueuedThumbnail & { retr
 
   const retry = useCallback(() => setRetryNonce((nonce) => nonce + 1), [])
 
-  return { ...state, retry }
+  const current = state.forUrl === url ? state : fromCache(url)
+  return { url: current.url, failed: current.failed, retry }
 }

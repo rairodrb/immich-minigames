@@ -80,10 +80,24 @@ export function AdminWorkersSection() {
 
   const running = isJobRunning(status?.job ?? null)
 
+  // Each poll waits for the previous one to come back before scheduling the next - a fixed
+  // setInterval would fire again while a slow request is still out, and the two could land out of
+  // order, the older status overwriting the newer.
   useEffect(() => {
     if (!running) return
-    const interval = setInterval(refresh, 1000)
-    return () => clearInterval(interval)
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const poll = () => {
+      timer = setTimeout(async () => {
+        await refresh()
+        if (!cancelled) poll()
+      }, 1000)
+    }
+    poll()
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [running, refresh])
 
   async function handleStart(entity: EmbeddingEntity, scope: EmbeddingScope) {

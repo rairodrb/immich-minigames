@@ -206,6 +206,31 @@ describe("sharing and caching", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  it("never shows the previous url's image once the url changes", async () => {
+    const env = await freshEnv()
+    const states: (string | null)[] = []
+    const hook = env.renderHook(
+      ({ url }: { url: string }) => {
+        const state = env.useQueuedThumbnail(url)
+        states.push(state.url)
+        return state
+      },
+      { initialProps: { url: "a" } },
+    )
+    await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await env.act(async () => {
+      settleFor("a")
+    })
+    expect(hook.result.current.url).toBe("blob:1")
+
+    states.length = 0
+    hook.rerender({ url: "b" })
+
+    // Not even the render before the effect catches up: "b" isn't cached, so a placeholder.
+    expect(states[0]).toBeNull()
+    expect(states).not.toContain("blob:1")
+  })
+
   it("shows a stale entry immediately and refreshes it behind the player's back", async () => {
     const env = await freshEnv()
     const first = env.renderHook(() => env.useQueuedThumbnail("a"))

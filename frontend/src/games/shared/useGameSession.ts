@@ -136,21 +136,31 @@ export function useGameSession({
   // that state can now change for reasons other than this effect re-running (another mounted
   // consumer's revalidate(), or this hook's own markDailyFinished() below) - the `screen !== "idle"`
   // guard is what keeps those from interfering with an active/just-finished game.
+  //
+  // The effect depends on these plain values, not on the state object: its identity changes on
+  // mount (the cached copy) and again when the revalidation lands, even when this mode's status and
+  // game didn't change at all - and each re-run would cancel the in-flight getGame and start
+  // another one.
+  const dailyState = dailyStatusQuery.state
+  const dailyValue = dailyState.status === "loading" ? undefined : dailyState.value
+  const dailyFailed = dailyState.status === "error" && dailyState.value === undefined
+  const dailyLoaded = dailyValue !== undefined
+  const dailyModeStatus = dailyValue?.modes.find((m) => m.game_type === gameType && m.mode === mode)
+  const dailyModeStatusValue = dailyModeStatus?.status
+  const dailyModeGameId = dailyModeStatus?.game_id ?? null
+
   useEffect(() => {
     if (screen !== "idle" || !daily) return
 
-    if (dailyStatusQuery.state.status === "error" && dailyStatusQuery.state.value === undefined) {
+    if (dailyFailed) {
       setHasCurrentGame(false)
       return
     }
-    const status =
-      dailyStatusQuery.state.status === "loading" ? undefined : dailyStatusQuery.state.value
-    if (!status) return
+    if (!dailyLoaded) return
 
-    const modeStatus = status.modes.find((m) => m.game_type === gameType && m.mode === mode)
-    dailyGameIdRef.current = modeStatus?.game_id ?? null
+    dailyGameIdRef.current = dailyModeGameId
 
-    if (modeStatus?.status === "finished" && modeStatus.game_id) {
+    if (dailyModeStatusValue === "finished" && dailyModeGameId) {
       // hasCurrentGame stays null (not false) until this resolves - every game component's own
       // `if (daily && hasCurrentGame === null) return <blank>` guard is what's keeping the screen
       // blank right now, and setting it false early would release that guard while screen is still
@@ -158,7 +168,7 @@ export function useGameSession({
       // "finished". Setting it together with the screen transition (both branches below) means the
       // guard only lifts once there's something real to show.
       let cancelled = false
-      getGame(modeStatus.game_id)
+      getGame(dailyModeGameId)
         .then((g) => {
           if (cancelled) return
           setScreen(hydrateFinishedDailyRef.current(g) ? "finished" : "error", false)
@@ -171,8 +181,8 @@ export function useGameSession({
         cancelled = true
       }
     }
-    setHasCurrentGame(modeStatus?.status === "in_progress")
-  }, [screen, daily, gameType, mode, dailyStatusQuery.state])
+    setHasCurrentGame(dailyModeStatusValue === "in_progress")
+  }, [screen, daily, dailyFailed, dailyLoaded, dailyModeStatusValue, dailyModeGameId])
 
   // Non-daily "has an active game" check - unaffected by the cache migration above.
   useEffect(() => {
@@ -261,7 +271,9 @@ export function useGameSession({
     // The idle effect above only re-derives from dailyStatusQuery.state, it doesn't itself fetch -
     // without this explicit revalidate, returning to idle would keep showing whatever "daily-status"
     // last resolved to instead of re-checking (e.g. after a finished/in-progress game was abandoned).
-    if (daily) revalidate(DAILY_STATUS_KEY, getDailyStatus)
+    // A failure needs no handling of its own: the idle screen just keeps the last cached status.
+    // Only the rejection has to be caught, or it surfaces as an unhandled promise rejection.
+    if (daily) revalidate(DAILY_STATUS_KEY, getDailyStatus).catch(() => {})
   }
 
   // For when the player's own action just finished today's daily (the round hook/game component

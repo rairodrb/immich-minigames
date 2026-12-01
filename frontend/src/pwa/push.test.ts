@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import { urlBase64ToUint8Array } from "./push"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { getPushSupport, subscribePush, urlBase64ToUint8Array } from "./push"
 
 describe("urlBase64ToUint8Array", () => {
   it("decodes a base64url string with no padding needed", () => {
@@ -30,5 +30,34 @@ describe("urlBase64ToUint8Array", () => {
       .replace(/=+$/, "")
 
     expect(Array.from(urlBase64ToUint8Array(base64Url))).toEqual(Array.from(original))
+  })
+})
+
+describe("getPushSupport", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("reports no push support, rather than throwing, when Notification is missing", () => {
+    vi.stubGlobal("navigator", { serviceWorker: {} })
+    vi.stubGlobal("window", { PushManager: class {} })
+    expect(getPushSupport()).toBe("no-push-manager")
+  })
+})
+
+describe("subscribePush", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it("fails instead of waiting forever when no service worker ever becomes ready", async () => {
+    vi.useFakeTimers()
+    // What a failed registration looks like from here: `ready` simply never settles.
+    vi.stubGlobal("navigator", { serviceWorker: { ready: new Promise(() => {}) } })
+    const subscribing = subscribePush("aGk")
+    const assertion = expect(subscribing).rejects.toThrow()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await assertion
   })
 })

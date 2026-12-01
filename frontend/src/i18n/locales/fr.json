@@ -10,6 +10,7 @@
   "settings": {
     "title": "Paramètres",
     "language": "Langue",
+    "languageError": "Impossible de charger cette langue - vérifiez votre connexion",
     "theme": "Thème",
     "themeOptions": {
       "light": "Clair",

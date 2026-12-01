@@ -10,6 +10,7 @@
   "settings": {
     "title": "Settings",
     "language": "Language",
+    "languageError": "Couldn't load that language - check your connection",
     "theme": "Theme",
     "themeOptions": {
       "light": "Light",

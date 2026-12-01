@@ -16,4 +16,10 @@
         : "light"
       : preference
   document.documentElement.classList.add(resolved)
+  // The browser picks a theme-color by the *system* scheme (their media queries), so both get the
+  // chosen theme's color - otherwise a dark app on a light system gets a white status bar. Keep the
+  // two colors in sync with THEME_COLORS in src/theme/ThemeProvider.tsx.
+  var color = resolved === "dark" ? "#1d1f23" : "#ffffff"
+  var metas = document.querySelectorAll('meta[name="theme-color"]')
+  for (var i = 0; i < metas.length; i++) metas[i].setAttribute("content", color)
 })()

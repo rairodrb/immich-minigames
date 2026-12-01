@@ -178,6 +178,32 @@ describe("the daily idle check", () => {
     expect(result.current.hasCurrentGame).toBe(false)
   })
 
+  it("asks for a finished daily only once while its status revalidates", async () => {
+    // Opening it from the menu: the status is already cached, and its revalidation lands - with
+    // the very same content - while the game is still being fetched. That must not cancel the
+    // fetch in flight and start another.
+    const env = await freshEnv()
+    const finished = dailyStatus([modeStatus({ status: "finished", game_id: "g9", score: 42 })])
+    env.queryCache.setCached(env.DAILY_STATUS_KEY, finished)
+    const revalidation = deferred<DailyStatusOut>()
+    env.getDailyStatus.mockReturnValue(revalidation.promise)
+    const game = deferred<GameOut>()
+    env.getGame.mockReturnValue(game.promise)
+
+    const { result } = env.renderHook(() => env.useGameSession(config({ daily: true })))
+    await env.act(async () => {
+      revalidation.resolve({ ...finished, received_at: 1 })
+      await flush()
+    })
+    await env.act(async () => {
+      game.resolve(gameOut({ id: "g9", finished: true, score: 42 }))
+      await flush()
+    })
+
+    expect(result.current.screen).toBe("finished")
+    expect(env.getGame).toHaveBeenCalledTimes(1)
+  })
+
   it("never releases the blank guard before the finished screen is ready", async () => {
     // The stutter documented at useGameSession.ts's finished-daily branch: hasCurrentGame must go
     // null -> false in the same dispatch as the screen change, never while the screen is still idle,

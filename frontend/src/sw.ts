@@ -100,8 +100,13 @@ precacheAndRoute(self.__WB_MANIFEST)
 // vite dev server's history fallback), so all navigations are pinned to one cache entry instead of
 // one per visited path - otherwise a path visited only once online would 404 offline even though
 // every other path already has a usable shell cached.
+//
+// Not every navigation is to the app, though: "open image in new tab" on a thumbnail navigates to
+// /api/v1/..., and the same on a static file (the logo, say) to that file. /api/ is left out of the
+// route entirely, and anything else only replaces the cached shell when it really is HTML - one
+// stray JPEG stored under that fixed key would otherwise *be* the app on the next offline start.
 registerRoute(
-  ({ request }) => request.mode === "navigate",
+  ({ request, url }) => request.mode === "navigate" && !url.pathname.startsWith("/api/"),
   new NetworkFirst({
     cacheName: SHELL_CACHE,
     // Without this, opening the app on a bad connection waits on the network before it will fall
@@ -111,6 +116,10 @@ registerRoute(
     plugins: [
       {
         cacheKeyWillBeUsed: async () => `${self.location.origin}/index.html`,
+        cacheWillUpdate: async ({ response }) =>
+          response.ok && (response.headers.get("content-type") ?? "").includes("text/html")
+            ? response
+            : null,
       },
     ],
   }),

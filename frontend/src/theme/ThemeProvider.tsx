@@ -17,10 +17,18 @@ function resolveFromSystem(): ResolvedTheme {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
 }
 
+// The status bar color for each theme (AppHeader's bg-surface) - same values as index.html's
+// theme-color metas and public/theme-init.js, which sets them before first paint.
+const THEME_COLORS: Record<ResolvedTheme, string> = { light: "#ffffff", dark: "#1d1f23" }
+
 function applyResolvedClass(resolved: ResolvedTheme) {
   const root = document.documentElement
   root.classList.remove("light", "dark")
   root.classList.add(resolved)
+  // Both metas, whichever one the system scheme selects: the app's own choice wins over it.
+  document
+    .querySelectorAll('meta[name="theme-color"]')
+    .forEach((meta) => meta.setAttribute("content", THEME_COLORS[resolved]))
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

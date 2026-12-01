@@ -127,6 +127,13 @@ _REVEAL_BUILDERS: dict[type[BaseGame], Callable[[BaseGame], BaseModel]] = {
 }
 
 
+def reveal_for(game: BaseGame) -> PersondleRevealOut | AlbumdleRevealOut | None:
+    """The finished game's reveal, or None - while still in progress (revealing it would be a
+    straight cheat) or for a game with nothing to reveal."""
+    build_reveal = _REVEAL_BUILDERS.get(type(game))
+    return build_reveal(game) if build_reveal is not None and game.finished else None
+
+
 def round_out_from_round(
     round_: BaseRound,
 ) -> (
@@ -184,8 +191,7 @@ class GameOut(BaseModel):
 
     @classmethod
     def from_game(cls, game: BaseGame) -> "GameOut":
-        build_reveal = _REVEAL_BUILDERS.get(type(game))
-        reveal = build_reveal(game) if build_reveal is not None and game.finished else None
+        reveal = reveal_for(game)
 
         return cls(
             id=game.id,
@@ -259,6 +265,9 @@ class PlayRoundOut(BaseModel):
     # follow-up GET /games/{id} just to read the revealed fields.
     answered_round: RoundOut
     next_round: RoundOut | None
+    # Same as GameOut.reveal, filled in on the guess that finishes the game - so the frontend can
+    # show who/what the target was straight from this response, with no follow-up GET.
+    reveal: PersondleRevealOut | AlbumdleRevealOut | None = None
 
     @classmethod
     def from_answered(cls, game: BaseGame, answered_round: BaseRound) -> "PlayRoundOut":
@@ -271,4 +280,5 @@ class PlayRoundOut(BaseModel):
             finished=game.finished,
             answered_round=round_out_from_round(answered_round),
             next_round=next_round,
+            reveal=reveal_for(game),
         )

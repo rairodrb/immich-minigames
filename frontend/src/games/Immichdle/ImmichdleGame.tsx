@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
-import { getGame, personThumbnailUrl, playRound } from "../../api/games"
+import { personThumbnailUrl, playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
 import type { GameOut, RoundOut } from "../../api/types/common"
 import type { ImmichdleRoundOut, PersondleRevealOut } from "../../api/types/immichdle"
@@ -53,11 +53,9 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
   const [history, setHistory] = useState<ImmichdleRoundOut[]>([])
   // The guess-reveal sequence. `animatingRoundId` is the row
   // GuessTable/AnimatedGuessRow is currently running its own entrance/reveal timers for; the effect
-  // below only advances past it once that row reports done *and* (only relevant when this was the
-  // game's last guess) the target-person fetch below has also resolved - whichever finishes last.
+  // below only advances past it once that row reports done.
   const [animatingRoundId, setAnimatingRoundId] = useState<string | null>(null)
   const [rowAnimationDone, setRowAnimationDone] = useState(false)
-  const [targetFetchDone, setTargetFetchDone] = useState(true)
   // Stable reference across renders that don't change history - PersonSearchInput's debounced
   // search effect depends on excludeIds by reference (see its own docstring, and the other
   // consumers - EditProfilePage/AdminUserRow/FaceGuessPopover - that already follow this
@@ -88,7 +86,6 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
     setHistory([...answered].reverse())
     setAnimatingRoundId(null)
     setRowAnimationDone(false)
-    setTargetFetchDone(true)
     return true
   }
 
@@ -141,7 +138,17 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
         setHistory((h) => [answeredRound, ...h])
         setGame((g) =>
           g
-            ? { ...g, score: result.score, finished: result.finished, won: result.correct === true }
+            ? {
+                ...g,
+                score: result.score,
+                finished: result.finished,
+                won: result.correct === true,
+                // Only set on the guess that finished the game - nothing to reveal before that.
+                ...(isPersondleReveal(result.reveal) && {
+                  targetName: result.reveal.person_name,
+                  targetPersonId: result.reveal.person_id,
+                }),
+              }
             : g,
         )
         setPendingRoundId(result.next_round ? result.next_round.id : null)
@@ -154,33 +161,6 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
         // watcher effect below advances the screen once it reports done.
         setAnimatingRoundId(answeredRound.id)
         setRowAnimationDone(false)
-
-        // The target-person fetch runs in parallel with that animation instead of blocking before
-        // it (so the row doesn't sit frozen waiting on the network) - only relevant when this guess
-        // just finished the game; otherwise there's nothing to fetch and the row alone gates the
-        // watcher effect below.
-        if (result.finished) {
-          setTargetFetchDone(false)
-          getGame(game.id)
-            .then((finalState) => {
-              if (!isCurrent(token)) return
-              setGame((g) =>
-                g
-                  ? {
-                      ...g,
-                      targetName: isPersondleReveal(finalState.reveal) ? finalState.reveal.person_name : null,
-                      targetPersonId: isPersondleReveal(finalState.reveal) ? finalState.reveal.person_id : null,
-                    }
-                  : g,
-              )
-              setTargetFetchDone(true)
-            })
-            .catch(() => {
-              if (isCurrent(token)) setScreen("error")
-            })
-        } else {
-          setTargetFetchDone(true)
-        }
       } catch {
         if (isCurrent(token)) setScreen("error")
       } finally {
@@ -189,14 +169,13 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
     })
   }
 
-  // Advances past the guess-reveal sequence once both the row's own animation and (only when this
-  // guess finished the game) the target fetch above have resolved - whichever finishes last is what
-  // actually triggers this, without branching on win/lose.
+  // Advances past the guess-reveal sequence once the row's own animation is done - the target, when
+  // this guess finished the game, already came with the guess's own response.
   useEffect(() => {
-    if (!animatingRoundId || !rowAnimationDone || !targetFetchDone) return
+    if (!animatingRoundId || !rowAnimationDone) return
     setAnimatingRoundId(null)
     if (game?.finished) setScreen("finished")
-  }, [animatingRoundId, rowAnimationDone, targetFetchDone, game?.finished, setScreen])
+  }, [animatingRoundId, rowAnimationDone, game?.finished, setScreen])
 
   // Daily's "already played today" check (useGameSession's idle effect) resolves async -
   // hasCurrentGame stays null until it does, so this avoids a beat of the idle/start screen before

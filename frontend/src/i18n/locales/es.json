@@ -10,6 +10,7 @@
   "settings": {
     "title": "Ajustes",
     "language": "Idioma",
+    "languageError": "No se pudo cargar ese idioma - revisa tu conexión",
     "theme": "Tema",
     "themeOptions": {
       "light": "Claro",

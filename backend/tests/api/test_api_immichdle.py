@@ -48,17 +48,24 @@ def _first_wrong_guess(logged_client, immich_service) -> tuple[str, object, str]
     pytest.fail("could not find a wrong guess across the whole named-people pool")
 
 
-def _play_until_finished(logged_client, immich_service) -> str:
+def _play_results_until_finished(logged_client, immich_service) -> tuple[str, list[dict]]:
     game = _create_game(logged_client)
     candidates = immich_service.get_persons(named_only=True, limit=100)
     game_id = game["id"]
     round_id = game["rounds"][0]["id"]
+    results = []
     for candidate in candidates:
         result = _play(logged_client, game_id, round_id, candidate.id).json()
+        results.append(result)
         if result["finished"]:
-            return game_id
+            return game_id, results
         round_id = result["next_round"]["id"]
     pytest.fail("game never finished after guessing every named person")
+
+
+def _play_until_finished(logged_client, immich_service) -> str:
+    game_id, _ = _play_results_until_finished(logged_client, immich_service)
+    return game_id
 
 
 class TestCreateGame:
@@ -142,6 +149,17 @@ class TestPlayRound:
         response = _play(logged_client, game["id"], str(uuid4()), uuid4())
 
         assert response.status_code == 409
+
+    def test_the_finishing_guess_carries_the_reveal(self, logged_client, immich_service):
+        # Comes with the guess that ends the game, so the frontend needs no follow-up GET to show
+        # the target - and with no earlier guess, which would give it away.
+        game_id, results = _play_results_until_finished(logged_client, immich_service)
+        state = logged_client.get(f"/api/v1/games/{game_id}").json()
+
+        *earlier, finishing = results
+        assert all(result["reveal"] is None for result in earlier)
+        assert finishing["reveal"] == state["reveal"]
+        assert finishing["reveal"]["person_id"] is not None
 
     def test_target_is_revealed_only_once_the_game_is_finished(self, logged_client, immich_service):
         game_id = _play_until_finished(logged_client, immich_service)

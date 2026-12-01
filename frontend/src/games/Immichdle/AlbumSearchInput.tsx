@@ -66,6 +66,11 @@ export function AlbumSearchInput({
   // Consecutive loadMore() calls (any trigger) that added zero visible rows - see
   // EMPTY_PAGE_STREAK_LIMIT above. Reset on every new search and whenever a page does add rows.
   const emptyPageStreakRef = useRef(0)
+  // The delayed close after a blur (it waits so a click on a result lands first). Cleared on
+  // re-focus - otherwise blurring and quickly focusing again closes the list under the cursor - and
+  // on unmount.
+  const blurCloseTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(blurCloseTimerRef.current), [])
 
   useEffect(() => {
     const trimmed = query.trim()
@@ -73,6 +78,9 @@ export function AlbumSearchInput({
     emptyPageStreakRef.current = 0
     setSelectedIndex(-1)
     if (!trimmed) {
+      // Invalidates a search still in flight too, or its response would fill the list back in
+      // right after it was cleared.
+      requestTokenRef.current++
       setResults([])
       setHasMore(false)
       setLoading(false)
@@ -235,8 +243,13 @@ export function AlbumSearchInput({
         // PersonSearchInput's own autoFocus.
         autoFocus
         onChange={(e) => setQuery(e.target.value)}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onFocus={() => {
+          clearTimeout(blurCloseTimerRef.current)
+          setOpen(true)
+        }}
+        onBlur={() => {
+          blurCloseTimerRef.current = setTimeout(() => setOpen(false), 150)
+        }}
         onKeyDown={handleInputKeyDown}
         placeholder={t("immichdle.album.searchPlaceholder")}
         role="combobox"
