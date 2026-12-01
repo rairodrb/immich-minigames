@@ -122,7 +122,7 @@ async function failAttempt(
   })
   if (failedSoFar + 1 < MAX_IMAGE_ATTEMPTS) {
     await env.act(async () => {
-      vi.advanceTimersByTime(RETRY_DELAYS_MS[failedSoFar])
+      vi.advanceTimersByTime(RETRY_DELAYS_MS[failedSoFar]!)
     })
   }
 }
@@ -327,7 +327,7 @@ describe("failures", () => {
         pendingFor("a").respondWith({ ok: false, status: 429 })
       })
       await env.act(async () => {
-        vi.advanceTimersByTime(RETRY_DELAYS_MS[i] - 1)
+        vi.advanceTimersByTime(RETRY_DELAYS_MS[i]! - 1)
       })
       expect(fetchMock).toHaveBeenCalledTimes(i + 1)
 
@@ -348,7 +348,7 @@ describe("failures", () => {
 
     unmount()
     await env.act(async () => {
-      vi.advanceTimersByTime(RETRY_DELAYS_MS[0])
+      vi.advanceTimersByTime(RETRY_DELAYS_MS[0]!)
     })
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -460,7 +460,7 @@ describe("aborting", () => {
     const env = await freshEnv()
     const first = env.renderHook(() => env.useQueuedThumbnail("a"))
     await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-    const signal = pending[0].signal
+    const signal = pending[0]!.signal
 
     let second!: ReturnType<typeof env.renderHook>
     env.act(() => {
@@ -481,7 +481,7 @@ describe("aborting", () => {
     const env = await freshEnv()
     const first = env.renderHook(() => env.useQueuedThumbnail("a"))
     await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-    const signal = pending[0].signal
+    const signal = pending[0]!.signal
 
     first.unmount()
     await env.act(async () => {})

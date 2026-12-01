@@ -102,8 +102,8 @@ class InviteService:
         self._session.flush()
 
     def list_invites(self, kind: str, *, offset: int = 0, limit: int = 5) -> list[InviteModel]:
-        # Paginated (roadmap infinite-scroll UI, see api/admin_invites_api.py) - offset/limit, same
-        # convention as AuthService.list_users/ImmichService.search_persons.
+        # Paginated (the admin page's infinite-scroll list, see api/admin_invites_api.py) -
+        # offset/limit, same convention as AuthService.list_users/ImmichService.search_persons.
         stmt = (
             sa.select(InviteModel)
             .where(InviteModel.kind == kind)

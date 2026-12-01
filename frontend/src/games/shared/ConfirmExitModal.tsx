@@ -18,6 +18,7 @@ export function ConfirmExitModal({ onConfirm, onCancel }: ConfirmExitModalProps)
     >
       <div
         className="w-full max-w-sm rounded-2xl border border-line-soft bg-surface p-6 text-center shadow-card"
+        role="presentation"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-bold text-ink">{t("common.exitConfirm.title")}</h2>

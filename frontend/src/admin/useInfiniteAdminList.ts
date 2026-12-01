@@ -84,7 +84,7 @@ export function useInfiniteAdminList<T>(
   // case for either caller.
   useEffect(() => {
     void fetchAndSet(0, "replace")
-    // oxlint-disable-next-line
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [])
 
   // A page of pageSize short rows often doesn't overflow the scroll container at all, so onScroll

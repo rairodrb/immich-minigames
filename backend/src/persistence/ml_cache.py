@@ -94,7 +94,7 @@ class PersonFaceEmbeddingCacheModel(Base):
 class AlbumEmbeddingCacheModel(Base):
     """Cached per-album representative CLIP embedding - the average `smart_search` embedding across
     an album's currently eligible assets (see services/ml_service.py's `_get_album_embedding`),
-    powering Albumdle's similarity clue (roadmap #14). Lives in this app's own database for the
+    powering Albumdle's similarity clue. Lives in this app's own database for the
     same reason `PersonFaceEmbeddingCacheModel` does (see this module's docstring) - Immich's
     database is read-only for this app's DB role, so a cache this app writes to has nowhere to go
     but here, even though the embeddings it's computed from are read from Immich's `smart_search`

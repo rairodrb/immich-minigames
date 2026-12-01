@@ -62,8 +62,8 @@ export function AssetPhoto({
   const [scale, setScale] = useState(1)
   const [translate, setTranslate] = useState<Point>({ x: 0, y: 0 })
 
-  // Resets any pan/zoom left over from the previous photo (confirmed by the owner: Trivium's
-  // location photo kept a pinch-zoom applied across rounds) for a caller that doesn't key this
+  // Resets any pan/zoom left over from the previous photo (otherwise e.g. Trivium's location
+  // photo keeps a pinch-zoom applied across rounds) for a caller that doesn't key this
   // component by src (AssetCarousel.tsx does; WhosThatPersonGame's IncognitoPhoto doesn't) and so
   // keeps this same node across a round change. A caller that *does* key by src never sees this
   // fire on a photo change at all - the whole component remounts, already starting fresh - so it's
@@ -76,7 +76,7 @@ export function AssetPhoto({
 
   useEffect(() => {
     onReadyChange?.(status !== "loading")
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [status])
 
   // Natural (source) image size and the container's own rendered size - both needed to compute

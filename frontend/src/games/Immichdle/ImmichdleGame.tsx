@@ -20,10 +20,9 @@ const MODE = Mode.Person
 
 // This component only ever creates/plays "immichdle" games in the "person" mode, so a mismatched
 // game_type/mode here means the backend returned something unexpected - the error screen (via
-// useGameSession's applyGame contract), not a thrown exception (D-4: this used to throw via an
-// assertImmichdle, the odd one out next to every other game's type-guard convention). The `mode`
-// check (not just game_type) is required now that Albumdle (roadmap #14) shares the same
-// game_type with a differently-shaped round - see api/types/immichdle.ts's mode field.
+// useGameSession's applyGame contract), not a thrown exception - the same type-guard convention
+// every other game uses. The `mode` check (not just game_type) is required because Albumdle shares
+// the same game_type with a differently-shaped round - see api/types/immichdle.ts's mode field.
 function isImmichdleRound(round: RoundOut): round is ImmichdleRoundOut {
   return round.game_type === GameType.Immichdle && round.mode === Mode.Person
 }
@@ -72,8 +71,8 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
   function applyGame(g: GameOut, _isResume: boolean): boolean {
     const answered = g.rounds.slice(0, -1)
     if (!answered.every(isImmichdleRound)) return false
-    const pending = g.rounds[g.rounds.length - 1]
-    if (!isImmichdleRound(pending)) return false
+    const pending = g.rounds.at(-1)
+    if (!pending || !isImmichdleRound(pending)) return false
     setGame({
       id: g.id,
       score: g.score,
@@ -90,8 +89,8 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
   }
 
   function hydrateFinishedDaily(g: GameOut): boolean {
-    const lastRound = g.rounds[g.rounds.length - 1]
-    if (!isImmichdleRound(lastRound)) return false
+    const lastRound = g.rounds.at(-1)
+    if (!lastRound || !isImmichdleRound(lastRound)) return false
     setGame({
       id: g.id,
       score: g.score,
@@ -252,7 +251,7 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
             (up to the outer max-w-5xl), matching the rest of the app's cards rather than smashdle's
             own full-bleed layout. max-w-5xl (not -4xl) is deliberate: GuessTable's own natural
             desktop width (PERSON_COL + 6*CLUE_COL = 224+672 = 896px, plus its border) lands right at
-            -4xl's 896px cap, so it used to clip by a couple pixels and trigger an unnecessary
+            -4xl's 896px cap, so at -4xl it clips by a couple pixels and triggers an unnecessary
             horizontal scrollbar on desktop even though the table visually "fits". */}
         <div className="w-full md:max-w-md">
           <PersonSearchInput

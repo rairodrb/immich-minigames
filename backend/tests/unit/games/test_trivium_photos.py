@@ -184,7 +184,7 @@ class TestPhotosTogetherQuestionEdgeCases:
         assert question.alternatives[question.correct_index]["person_id"] == str(a.id)
 
     def test_candidates_are_a_random_four_not_always_the_top_four(self):
-        # Confirmed by the owner: the correct answer shouldn't always be whoever has the single
+        # The correct answer shouldn't always be whoever has the single
         # highest co-occurrence with the subject - 8 people with strictly distinct counts (so
         # every possible group of 4 still has a valid unique max) makes it easy to tell whether
         # the same literal top-4 set is being reused every time.

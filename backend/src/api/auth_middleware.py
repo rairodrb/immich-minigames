@@ -49,9 +49,9 @@ def _unauthorized(detail: str) -> JSONResponse:
 def _authenticate(token: str) -> tuple[Session, UserModel]:
     # Runs off the event loop (see the run_in_threadpool call below) - session creation and the
     # token lookup both do blocking I/O (a DB connection checkout can itself block on the pool),
-    # and this middleware runs for every request on a single-worker event loop. Doing this inline
-    # in an `async def` used to mean a slow/exhausted pool froze the *entire* backend - every other
-    # request, DB-bound or not - for up to the pool checkout timeout, not just this one.
+    # and this middleware runs for every request on a single-worker event loop. Done inline in an
+    # `async def`, a slow/exhausted pool would freeze the *entire* backend - every other request,
+    # DB-bound or not - for up to the pool checkout timeout, not just this one.
     session = get_session_factory()()
     try:
         # Reused as-is, not reimplemented - already has the iat vs password_changed_at

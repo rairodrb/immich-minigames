@@ -110,10 +110,10 @@ describe("buildTicks", () => {
         ).length,
     )
     for (let i = 1; i < counts.length; i++) {
-      expect(counts[i]).toBeLessThanOrEqual(counts[i - 1])
+      expect(counts[i]).toBeLessThanOrEqual(counts[i - 1]!)
     }
     // Sanity floor/ceiling, so a change that flattens every count to 0 still fails the test above.
-    expect(counts[0]).toBeGreaterThan(counts[counts.length - 1])
+    expect(counts[0]).toBeGreaterThan(counts[counts.length - 1]!)
     expect(counts[counts.length - 1]).toBeGreaterThan(0)
   })
 })

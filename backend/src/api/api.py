@@ -253,7 +253,7 @@ def search_persons(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=50)] = 3,
 ) -> PersonSearchOut:
-    # Reusable across features (not just Immichdle's guess input, see games/immichdle.py) - a
+    # Reusable across features (not just Immichdle's guess input, see games/immichdle/persondle.py) - a
     # single-letter query is enough, matching is word-prefix (not substring), and results page in
     # small batches (default 3) for infinite-scroll UIs. See ImmichService.search_persons.
     persons = immich_service.search_persons(query, offset=offset, limit=limit)
@@ -269,7 +269,7 @@ def search_albums(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=50)] = 3,
 ) -> AlbumSearchOut:
-    # Albumdle's guess-input autocomplete (roadmap #14) - mirrors search_persons above exactly.
+    # Albumdle's guess-input autocomplete - mirrors search_persons above exactly.
     # See ImmichService.search_albums.
     albums = immich_service.search_albums(query, offset=offset, limit=limit)
     return AlbumSearchOut.from_albums(albums)

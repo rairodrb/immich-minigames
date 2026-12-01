@@ -68,7 +68,7 @@ export async function getLeaderboard(
 
 // One endpoint for every game's guess - which body shape is valid is fixed by the game's type/mode
 // server-side (see backend/src/api/dto/common.py's parse_guess), so callers just pass the body for
-// their game. Replaces the former per-game playRound/playGeoguessrRound/playDateguessrRound trio.
+// their game.
 export async function playRound(
   gameId: string,
   roundId: string,
@@ -94,7 +94,7 @@ export async function searchPersons(
 }
 
 // Word-prefix match on album names - see backend/src/services/immich/albums.py's search_albums.
-// Albumdle's guess-input autocomplete (roadmap #14) - mirrors searchPersons above exactly.
+// Albumdle's guess-input autocomplete - mirrors searchPersons above exactly.
 export async function searchAlbums(
   query: string,
   opts?: { offset?: number; limit?: number },

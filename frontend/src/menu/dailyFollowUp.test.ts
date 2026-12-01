@@ -57,8 +57,8 @@ describe("pendingDailyModes", () => {
   it("resolves each pending mode's catalog entry", () => {
     const [pending] = pendingDailyModes(status([modeStatus()]), catalog)
 
-    expect(pending.game.gameTitleKey).toBe("moreOrLess.title")
-    expect(pending.mode.modeTitleKey).toBe("moreOrLess.modes.personAssets")
+    expect(pending!.game.gameTitleKey).toBe("moreOrLess.title")
+    expect(pending!.mode.modeTitleKey).toBe("moreOrLess.modes.personAssets")
   })
 
   it("drops a rotation mode this build's catalog doesn't know", () => {

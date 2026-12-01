@@ -1,4 +1,4 @@
-// Roadmap point E - main menu personal-best badge (see menu/ModeCard.tsx) - mirrors backend/src/
+// Main menu personal-best badge (see menu/ModeCard.tsx) - mirrors backend/src/
 // api/dto/records.py.
 
 export interface GameRecordOut {

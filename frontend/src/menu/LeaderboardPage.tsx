@@ -18,8 +18,8 @@ type LoadState =
   | { status: "error"; error: unknown }
   | { status: "ready"; entries: LeaderboardEntryOut[] }
 
-// Roadmap point F - top 15 per (gameType, mode), reached from that mode's idle/finished screens
-// (see games/shared/GameScreens.tsx). The [‹] game [›] / [‹] mode [›] header (roadmap point k)
+// Top 15 per (gameType, mode), reached from that mode's idle/finished screens
+// (see games/shared/GameScreens.tsx). The [‹] game [›] / [‹] mode [›] header
 // walks every board in the app from here, daily ones included - see menu/leaderboardNav.ts.
 export function LeaderboardPage() {
   const { t } = useTranslation()

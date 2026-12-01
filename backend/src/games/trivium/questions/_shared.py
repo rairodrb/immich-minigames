@@ -5,17 +5,16 @@ just drawn one level narrower here since these all belong to the same game. See
 games/trivium/questions/base.py's QuestionType for the contract every type still implements on its
 own - nothing here decides *whether* a type can generate, only helps once it's decided to.
 
-Noise magnitude is deliberately graduated by how specific the question is (confirmed by the
-owner): birthday_year (year only) varies the widest, since that's the only field it has to work
-with; birthday_day_month (day+month, no year) needs both of those fields to actually move, not
-just the day; birthday_full_date (day+month+year) is the most specific, so its year noise stays
-within +/-1 of the real one - but that bound is deliberately spread across the 3 distractors via
-an explicit weighted pattern (_pick_year_offsets below) rather than left to fall out of the
-day/month noise search, specifically so the year alone is never a reliable tell: sometimes every
-distractor keeps the real year, sometimes one or two of them differ by a year, and sometimes all
-three do - that last pattern makes the *real* answer's year the one that stands out, which the old
-search-driven approach could never produce (confirmed by the owner as the actual gap being
-closed)."""
+Noise magnitude is deliberately graduated by how specific the question is: birthday_year (year only)
+varies the widest, since that's the only field it has to work with; birthday_day_month (day+month,
+no year) needs both of those fields to actually move, not just the day; birthday_full_date
+(day+month+year) is the most specific, so its year noise stays within +/-1 of the real one - but
+that bound is deliberately spread across the 3 distractors via an explicit weighted pattern
+(_pick_year_offsets below) rather than left to fall out of the day/month noise search, specifically
+so the year alone is never a reliable tell: sometimes every distractor keeps the real year,
+sometimes one or two of them differ by a year, and sometimes all three do - that last pattern makes
+the *real* answer's year the one that stands out, which a plain noise search over day/month/year
+would never produce."""
 
 import random
 from collections.abc import Callable, Hashable
@@ -121,11 +120,10 @@ def pick_day_month_distractors(correct: date) -> list[date]:
 
 def _pick_year_offsets() -> list[int]:
     """One year offset (-1, 0, or +1, relative to the real year) per distractor - 4 equally-weighted
-    patterns, confirmed by the owner: every distractor keeps the real year (no signal at all);
-    exactly one differs; one keeps it while the other two split +1/-1; or all three differ. That
-    last pattern is the one the old year-clamped search could never produce - with every
-    distractor off-year, the *real* answer's year becomes the single one that stands out, instead
-    of the year always being a free tell against whichever distractor happened to drift."""
+    patterns: every distractor keeps the real year (no signal at all); exactly one differs; one keeps
+    it while the other two split +1/-1; or all three differ. That last pattern matters most - with
+    every distractor off-year, the *real* answer's year becomes the single one that stands out, so
+    the year is never a reliable tell against whichever distractor happened to drift."""
     pattern = random.choice(("none_off", "one_off", "two_off", "all_off"))
     if pattern == "none_off":
         offsets = [0, 0, 0]

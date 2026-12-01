@@ -83,7 +83,7 @@ export function RoundsPage() {
   // (MoreOrLess, Immichdle).
   if (catalogMode.roundsLayout === "fullscreen") {
     return (
-      // catalog.ts's roundsComponent is lazy-loaded (B-1) - this Suspense covers its chunk download.
+      // catalog.ts's roundsComponent is lazy-loaded - this Suspense covers its chunk download.
       <Suspense fallback={<div className="min-h-dvh bg-app-bg" />}>
         <RoundsComponent game={state.game} onBack={onBack} />
       </Suspense>

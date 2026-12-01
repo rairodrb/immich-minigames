@@ -39,8 +39,8 @@ describe("TriviumBoard", () => {
     renderBoard({ revealedWordCount: 1 })
     const spans = screen.getByTestId("trivium-question").querySelectorAll("span")
     expect(spans).toHaveLength(words.length)
-    expect(spans[0].className).toContain("opacity-100")
-    expect(spans[spans.length - 1].className).toContain("opacity-0")
+    expect(spans[0]!.className).toContain("opacity-100")
+    expect(spans[spans.length - 1]!.className).toContain("opacity-0")
   })
 
   it("shows every word when no reveal count is given (the rounds review)", () => {

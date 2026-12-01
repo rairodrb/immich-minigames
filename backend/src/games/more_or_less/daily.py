@@ -17,8 +17,8 @@ from services.ml_service import MLService
 
 class _BufferedProvider(CandidateProvider):
     """Wraps a live CandidateProvider with an in-memory buffer, so build_spec's ~chain_length
-    create_next_round() calls (each one a sample() call) don't each cost a fresh ORDER BY random()
-    scan. Keeps its own running copy of every distinct entity seen (`_pool`): once a query comes
+    create_next_round() calls (each one a sample() call) don't each cost a fresh random-sampling
+    query. Keeps its own running copy of every distinct entity seen (`_pool`): once a query comes
     back with nothing new, the pool is treated as exhausted and every later refill is served by
     re-filtering that copy in memory - the same "repeats are fine once the pool runs out" tolerance
     create_next_round already has for a live game, just without re-querying to discover it every

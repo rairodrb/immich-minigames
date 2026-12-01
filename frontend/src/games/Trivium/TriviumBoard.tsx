@@ -37,8 +37,8 @@ const SLIDE_TRANSITION_MS = 450
 // One whole viewport down clears the bottom edge whatever the block's own height.
 const SLIDE_START = "100dvh"
 
-// Fluid rather than one jump at `md`. The floor stays close to the flat 20px a phone used to get:
-// readability isn't what should give on a tight screen, the media is.
+// Fluid rather than one jump at `md`. The floor stays around 20px on a phone: readability isn't what
+// should give on a tight screen, the media is.
 const QUESTION_FONT_SIZE = "clamp(1.1rem, min(5vw, 6dvh), 1.75rem)"
 
 // The screen layout shared by the live game (TriviumGame.tsx) and the finished-game review
@@ -68,7 +68,7 @@ export function TriviumBoard({
 
   return (
     // The top padding is the band GuardedBackButton/ScoreBadge float in: the card starts below them
-    // rather than running up behind them (the owner preferred it that way). gap-4 is the minimum
+    // rather than running up behind them, so nothing overlaps the question. gap-4 is the minimum
     // space between the card and the timer bar once everything is packed tight.
     <div className="flex h-dvh flex-col gap-4 overflow-hidden bg-app-bg px-4 pt-16 pb-4 sm:px-6 sm:pt-20 sm:pb-6 md:px-10 md:pt-24 md:pb-10 short-wide:pt-20 short-wide:pb-3">
       {overlay}

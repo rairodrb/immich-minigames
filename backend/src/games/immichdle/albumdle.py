@@ -1,5 +1,5 @@
 """
-Albumdle (roadmap #14) - Immichdle's second mode. An album is secretly chosen as the target. The
+Albumdle - Immichdle's second mode. An album is secretly chosen as the target. The
 player guesses other albums (by id, searched by name) - each guess reveals comparative clues about
 how it relates to the target: FirstAssetDate, AssetCount, CommonNames, Similarity (averaged CLIP
 embedding, see services/ml_service.py's album_similarity), UniqueFaceCount (distinct named people
@@ -120,8 +120,8 @@ class AlbumClues(DictCodec):
 def _pick_dominant_persons(
     counts: list[tuple[UUID, str, int]], immich_service: ContentQueries
 ) -> list[tuple[UUID, str]]:
-    """The named person(s) appearing in the most of an album's assets (roadmap #14's "cara que más
-    se repite"). `counts` is already ordered by distinct_asset_count desc (see
+    """The named person(s) appearing in the most of an album's assets (the "most repeated face"
+    clue). `counts` is already ordered by distinct_asset_count desc (see
     services/immich/albums.py's get_album_named_face_counts) - ties (more than one person at the
     max count) are broken by each tied person's *global* asset_count (their total tagged-photo
     count across the whole library, not just this album) descending, then name ascending. Returns

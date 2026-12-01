@@ -38,6 +38,7 @@ export function ShareModal({ text, onClose }: ShareModalProps) {
     >
       <div
         className="w-full max-w-md rounded-2xl border border-line-soft bg-surface p-6 shadow-card animate-[modal-card-in_260ms_ease-out]"
+        role="presentation"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-bold text-ink">{t("daily.share.button")}</h2>

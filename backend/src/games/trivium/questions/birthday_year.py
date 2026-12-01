@@ -44,6 +44,6 @@ class BirthYearQuestion:
             params={"person_id": str(subject.id), "person_name": subject.name},
             alternatives=alternatives,
             correct_index=alternatives.index(correct_year),
-            # Confirmed by the owner: show the subject's face here too, not just the name.
+            # Show the subject's face too, not just the name.
             media=MediaSpec(kind="person_thumbnail", person_id=subject.id),
         )

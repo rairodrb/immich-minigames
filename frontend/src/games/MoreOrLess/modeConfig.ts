@@ -29,14 +29,14 @@ export interface ModeConfig {
   // Which wire guess ("more"/"less" - see round.py docstring, always this pair regardless of mode)
   // the primary (colored, up-arrow, left) button sends; the secondary (down-arrow, right) button
   // always sends the other one - see CandidateCard.tsx. Count modes keep the intuitive "more" on
-  // the up-arrow button; personBirthDate puts "less" (born before -> more age) there instead, on
-  // the owner's request, so the up-arrow slot still reads as "more" in the age sense.
+  // the up-arrow button; personBirthDate puts "less" (born before -> more age) there instead, so
+  // the up-arrow slot still reads as "more" in the age sense.
   primaryGuess: MoreOrLessGuess
   primaryLabelKey: string
   secondaryLabelKey: string
 }
 
-export const MODE_CONFIG: Record<string, ModeConfig> = {
+export const MODE_CONFIG = {
   [Mode.PersonAssets]: {
     thumbnailUrl: personThumbnailUrl,
     modeTitleKey: "moreOrLess.modes.personAssets",
@@ -73,4 +73,10 @@ export const MODE_CONFIG: Record<string, ModeConfig> = {
     primaryLabelKey: "moreOrLess.guessBefore",
     secondaryLabelKey: "moreOrLess.guessAfter",
   },
+} satisfies Record<string, ModeConfig>
+
+// GameRoute only renders a MoreOrLess screen for a mode that resolved in the catalog, so `mode`
+// is always one of MODE_CONFIG's keys in practice; PersonAssets is just a defensive default.
+export function modeConfigFor(mode: string): ModeConfig {
+  return (MODE_CONFIG as Record<string, ModeConfig | undefined>)[mode] ?? MODE_CONFIG[Mode.PersonAssets]
 }

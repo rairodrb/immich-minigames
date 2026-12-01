@@ -25,7 +25,7 @@ export async function getReportContext(
   return data
 }
 
-// backend/src/api/admin_reports_api.py. Paginated (roadmap infinite-scroll UI, see
+// backend/src/api/admin_reports_api.py. Paginated (infinite-scroll list, see
 // admin/useInfiniteAdminList.ts) - same offset/limit convention as api/admin.ts's listInvites.
 export async function listReports(
   entityType: ReportEntity,

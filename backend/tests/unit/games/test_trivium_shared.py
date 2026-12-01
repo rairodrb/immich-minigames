@@ -70,7 +70,7 @@ class TestPickDayMonthDistractors:
             assert (correct.month, correct.day) not in keys
 
     def test_the_month_actually_varies_too_not_just_the_day(self):
-        # Confirmed by the owner: this type has no year to vary, so both fields it does have
+        # This type has no year to vary, so both fields it does have
         # (day and month) should move - a too-narrow window would rarely, if ever, cross into a
         # different month.
         correct = date(2001, 6, 15)
@@ -128,7 +128,7 @@ class TestPickFullDateDistractors:
         assert months_seen != {correct.month}
 
     def test_the_year_sometimes_differs_but_never_by_more_than_one(self):
-        # Confirmed by the owner: this is the most specific of the three birthday_* types, so its
+        # This is the most specific of the three birthday_* types, so its
         # year noise is the tightest (+/-1) - unlike birthday_year's own wider spread.
         correct = date(2001, 6, 15)
         years_seen = set()

@@ -66,10 +66,9 @@ def get_ml_service() -> MLService:
     return MLService()
 
 
-# Here (not private to a future api/admin_workers_api.py) so main.py's lifespan can also depend on
-# it (to cancel + join on shutdown) without importing an api/*_api.py router module for it. Reuses
-# get_ml_service()'s single memoized instance (see EmbeddingJobRunner's own docstring for why a
-# second, unmemoized MLService() here would mean a second pair of connection pools).
+# Here (not private to api/admin_workers_api.py) so main.py's lifespan can also depend on it (to
+# cancel + join on shutdown) without importing an api/*_api.py router module for it. Reuses
+# get_ml_service()'s single memoized instance (see EmbeddingJobRunner's own docstring for why).
 @lru_cache(maxsize=1)
 def get_embedding_job_runner() -> EmbeddingJobRunner:
     return EmbeddingJobRunner(get_ml_service())

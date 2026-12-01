@@ -60,8 +60,8 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
   const [viewingAssetId, setViewingAssetId] = useState<string | null>(null)
 
   // Reveal fly-in animation: the big card animates toward the track slot the player guessed, its
-  // offset measured for real via getBoundingClientRect (never a fixed pixel constant - the same
-  // limitation ROADMAP.md documents for MoreOrLess's slide). flyReady gates the CSS transition so
+  // offset measured for real via getBoundingClientRect (never a fixed pixel constant, which
+  // would only hold at one screen size - same as MoreOrLess's slide). flyReady gates the CSS transition so
   // the very first paint after measuring still shows the identity transform, then a rAF flips it to
   // the computed target - transitionEnabled/revealDone mirror MoreOrLessGame.tsx's own
   // transitionEnabled toggle so resetting for the next round never itself animates.
@@ -270,7 +270,7 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
     <div className="relative h-dvh w-full overflow-hidden bg-app-bg">
       {/* Fullscreen photo while guessing - same "fixed inset-0 down to the controls below it"
           sizing Geoguessr/Dateguessr use for their own AssetCarousel, not a small boxed-in card
-          (the roadmap's own complaint: it should look like a photo here, not a cropped card). Once
+          (it should look like a photo here, not a cropped card). Once
           submitted (phase leaves "guessing"), it "becomes a card" - rounded corners + a
           correct/wrong ring appear, and the same element scales/translates itself down into its
           track slot via bigCardTransform below - the DOM box itself never changes size, only its

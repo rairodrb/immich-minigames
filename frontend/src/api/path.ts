@@ -8,13 +8,13 @@
 // segment that is just "." or ".." - URL parsing treats those (even percent-encoded) as "this
 // directory"/"go up one", so they're refused outright, along with an empty segment.
 export function path(strings: TemplateStringsArray, ...segments: Array<string | number>): string {
-  let out = strings[0]
+  let out = strings[0] ?? ""
   segments.forEach((segment, i) => {
     const value = String(segment)
     if (value === "" || value === "." || value === "..") {
       throw new Error(`invalid path segment: ${JSON.stringify(value)}`)
     }
-    out += encodeURIComponent(value) + strings[i + 1]
+    out += encodeURIComponent(value) + (strings[i + 1] ?? "")
   })
   return out
 }

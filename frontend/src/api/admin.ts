@@ -16,7 +16,7 @@ import { path } from "./path"
 // arbitrary userId instead of the caller's own account. Backend enforces is_admin on every route
 // here (see backend/src/api/admin_api.py).
 
-// Paginated (roadmap infinite-scroll UI, see admin/useInfiniteAdminList.ts) - same offset/limit
+// Paginated (infinite-scroll lists, see admin/useInfiniteAdminList.ts) - same offset/limit
 // convention as api/games.ts's searchPersons.
 export async function listUsers(opts?: { offset?: number; limit?: number }): Promise<User[]> {
   const { data } = await apiClient.get<User[]>("/admin/users", {
@@ -117,7 +117,7 @@ export async function createInvite(): Promise<CreateInviteOut> {
   return data
 }
 
-// Paginated (roadmap infinite-scroll UI, see admin/useInfiniteAdminList.ts) - same offset/limit
+// Paginated (infinite-scroll lists, see admin/useInfiniteAdminList.ts) - same offset/limit
 // convention as api/games.ts's searchPersons.
 export async function listInvites(opts?: {
   offset?: number

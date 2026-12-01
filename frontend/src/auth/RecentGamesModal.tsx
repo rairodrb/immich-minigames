@@ -55,6 +55,7 @@ export function RecentGamesModal({ onClose }: RecentGamesModalProps) {
     >
       <div
         className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line-soft bg-surface p-6 shadow-card"
+        role="presentation"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-bold text-ink">{t("auth.profile.recentGames.title")}</h2>

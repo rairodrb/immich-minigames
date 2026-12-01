@@ -3,7 +3,8 @@
   "plugins": [
     "react",
     "typescript",
-    "oxc"
+    "oxc",
+    "jsx-a11y"
   ],
   "rules": {
     "react/rules-of-hooks": "error",

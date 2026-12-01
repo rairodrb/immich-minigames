@@ -1,5 +1,5 @@
-"""In-memory background runner for the admin embedding-cache worker (roadmap #15's "process
-missing"/"reprocess all" buttons). One job at a time, state held in a plain Python object - no
+"""In-memory background runner for the admin embedding-cache worker (the admin page's
+"process missing"/"reprocess all" buttons). One job at a time, state held in a plain Python object - no
 persistence, no Redis, no task queue: a single uvicorn worker is the deployment target, the job is
 idempotent/re-runnable, and losing progress on a restart is an accepted tradeoff for not adding
 infrastructure for a job an admin clicks a button for by hand.
@@ -61,10 +61,9 @@ class EmbeddingJobState:
 
 class EmbeddingJobRunner:
     """Single-job-at-a-time registry. Takes an MLService instance rather than constructing its
-    own: MLService holds two connection pools (persistence/base.py's get_app_engine /
-    persistence/immich_db.py's get_immich_engine are NOT memoized themselves - a bare `MLService()`
-    here would open a second pair of pools alongside the one the rest of the app already shares
-    via api/deps.py's get_ml_service()), so the caller is expected to pass that same instance."""
+    own: a finished job calls invalidate_stale_cache() on it, and that cache is per instance - only
+    the process-wide one games read from (api/deps.py's get_ml_service()) would see the
+    invalidation, so the caller is expected to pass that same instance."""
 
     def __init__(self, ml_service: MLService) -> None:
         self._ml_service = ml_service
@@ -194,8 +193,8 @@ class EmbeddingJobRunner:
             )
 
     def cancel(self) -> None:
-        """No-op if nothing is running - DELETE /admin/workers/embeddings (a future phase) can
-        call this unconditionally without checking state first."""
+        """No-op if nothing is running - DELETE /admin/workers/embeddings and the shutdown
+        lifespan call this unconditionally without checking state first."""
         with self._lock:
             if self._state is None or self._state.status != "running":
                 return

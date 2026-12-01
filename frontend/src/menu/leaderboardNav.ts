@@ -101,20 +101,23 @@ export function resolveNav(
   dailySearch: string,
 ): LeaderboardNav | null {
   const categoryIndex = categories.findIndex((c) => c.id === categoryId)
-  if (categoryIndex < 0) return null
   const category = categories[categoryIndex]
+  if (!category) return null
   const modeIndex = category.targets.findIndex((t) => sameTarget(t, current))
   if (modeIndex < 0) return null
 
   const categoryAt = (delta: number) => {
     const next = categories[cycleIndex(categories.length, categoryIndex, delta)]
-    // Crossing categories always lands on the destination's first mode.
-    return leaderboardHref(next.id, next.targets[0], next.id === DAILY_CATEGORY ? dailySearch : "")
+    // Crossing categories always lands on the destination's first mode. A category with no modes
+    // has nowhere to land, so the arrow stays on the current board.
+    const firstTarget = next?.targets[0]
+    if (!next || !firstTarget) return leaderboardHref(category.id, current, dailySearch)
+    return leaderboardHref(next.id, firstTarget, next.id === DAILY_CATEGORY ? dailySearch : "")
   }
   const modeAt = (delta: number) =>
     leaderboardHref(
       category.id,
-      category.targets[cycleIndex(category.targets.length, modeIndex, delta)],
+      category.targets[cycleIndex(category.targets.length, modeIndex, delta)] ?? current,
       dailySearch,
     )
 

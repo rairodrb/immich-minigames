@@ -40,7 +40,7 @@ export function ImmichdleRounds({ game }: RoundsComponentProps) {
 
   return (
     // max-w-5xl, not -4xl - this table's own natural desktop width (with the target row's actions
-    // column) is wider than -4xl's 896px cap, which used to force an unnecessary horizontal
+    // column) is wider than -4xl's 896px cap, which would force an unnecessary horizontal
     // scrollbar (see the same fix/reasoning in ImmichdleGame.tsx).
     <div className="mx-auto w-full max-w-5xl">
       <GuessTable history={history} target={target} />

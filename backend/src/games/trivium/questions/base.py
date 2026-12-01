@@ -15,9 +15,10 @@ MediaKind = Literal["none", "asset", "person_thumbnail", "person_thumbnails"]
 @dataclass(frozen=True)
 class MediaSpec:
     """What (if anything) a round needs rendered alongside its question - none, a single asset, a
-    single person thumbnail, or several person thumbnails. Only "none" is ever produced by the
-    question type implemented so far (birthday_year); the other kinds exist so a future question
-    type (an asset-based one, a face<->name one) doesn't need a payload shape change."""
+    single person thumbnail, or several person thumbnails. No question type produces
+    "person_thumbnails" yet (mixed_name_to_face shows its faces through the alternatives, not the
+    media); it's kept so a type that needs several faces on the question card itself doesn't need
+    a payload shape change."""
 
     kind: MediaKind = "none"
     asset_id: UUID | None = None

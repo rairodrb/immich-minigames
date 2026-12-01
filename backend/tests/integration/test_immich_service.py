@@ -72,7 +72,7 @@ class TestGetAssets:
         assert matches == []
 
     def test_random_true_returns_no_duplicates(self, immich_service):
-        # sample_by_id_pivot (services/immich/_random.py, B-1) answers with two disjoint queries
+        # sample_by_id_pivot (services/immich/_random.py) answers with two disjoint queries
         # (id >= pivot, then id < pivot to wrap around) - this is the sanity check that they never
         # overlap.
         assets = immich_service.get_assets(randomize=True, limit=50)

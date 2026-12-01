@@ -55,8 +55,8 @@ function LanguageSelector() {
         i18n.changeLanguage(lang)
         // Keeps push notification copy (composed server-side, see api/dto/notifications.py's
         // SetLanguageIn) in sync with the UI language - best-effort: the interface's own language
-        // switch can't depend on this backend call succeeding, and the worst case is just today's
-        // pre-existing gap (push stays in the old language until this succeeds).
+        // switch can't depend on this backend call succeeding, and the worst case is that push stays
+        // in the previous language until a later change gets through.
         setNotificationLanguage(lang).catch(() => {})
       },
       () => setLoadFailed(true),
@@ -101,8 +101,8 @@ export function SettingCard({ label, children }: { label: string; children: Reac
   )
 }
 
-// Standalone settings page (roadmap #g) - language/theme controls moved here out of
-// menu/UserMenu.tsx's popover, which now just links to this page. Same page shell as
+// Standalone settings page - language/theme controls live here rather than in
+// menu/UserMenu.tsx's popover, which just links to this page. Same page shell as
 // admin/AdminPage.tsx (sticky header + back link, max-w-3xl main) so it reads as a peer page.
 export function SettingsPage() {
   const { t } = useTranslation()

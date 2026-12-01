@@ -15,8 +15,8 @@ KIND = "photos_together"
 Candidate = tuple[UUID, str, int]  # (person_id, person_name, co-occurrence count)
 
 # How many of the subject's co-occurring people to sample candidate groups of 4 from - a pool to
-# pick a *random* 4 out of, not a fixed top-4 (confirmed by the owner: the correct answer
-# shouldn't always be whoever has the single highest count with the subject). How many distinct
+# pick a *random* 4 out of, not a fixed top-4, so the correct answer isn't always whoever has the
+# single highest count with the subject. How many distinct
 # groups to try before giving up on this subject.
 _CANDIDATE_POOL_LIMIT = 20
 _MAX_ATTEMPTS = 20

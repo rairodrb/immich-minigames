@@ -106,7 +106,7 @@ def get_persons(
             stmt = stmt.having(asset_count >= min_asset_count)
         if randomize and asset_count_weight:
             # Weighted random pick (Efraimidis-Spirakis: order by random()^(1/weight) desc)
-            # instead of a plain ORDER BY random() - see games/immichdle.py's
+            # instead of a plain ORDER BY random() - see games/immichdle/persondle.py's
             # ASSET_COUNT_WEIGHT_EXPONENT for the admin-configurable exponent this implements.
             # greatest(..., 1) avoids a division by zero for a person with 0 tagged assets.
             weight = func.pow(func.greatest(asset_count_agg, 1), asset_count_weight)

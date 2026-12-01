@@ -33,7 +33,7 @@ function formatDate(value: string, language: string): string {
 
 const PERSONS_PREVIEW_COUNT = 1
 
-// One name per line (confirmed by the owner - stacked, not comma-joined on one line); collapsed to
+// One name per line (stacked, not comma-joined on one line, so each name scans on its own); collapsed to
 // just PERSONS_PREVIEW_COUNT by default, "show N more" expands the rest in place instead of
 // truncating with an ellipsis - a name list is exactly the kind of content a player would want to
 // actually read (e.g. to recognize whose face is mislabeled), not just know exists.
@@ -189,6 +189,7 @@ export function ReportModal({ kind, id, onClose }: ReportModalProps) {
     >
       <div
         className="w-full max-w-sm rounded-2xl border border-line-soft bg-surface p-6 shadow-card"
+        role="presentation"
         onClick={(e) => e.stopPropagation()}
       >
         {sent ? (

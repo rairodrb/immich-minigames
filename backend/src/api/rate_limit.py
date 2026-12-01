@@ -44,7 +44,7 @@ def session_or_ip_key(request: Request) -> str:
 
 limiter = Limiter(key_func=session_or_ip_key, storage_uri=get_settings().rate_limit_storage_uri)
 
-# create_game and play_round both run the same ORDER BY random() asset/person query per call (see
+# create_game and play_round both run a random asset/person sampling query per call (see
 # ImmichService) - play_round via BaseGame.create_next_round when starting the next round.
 GAME_ACTION_LIMIT = "30/minute"
 # /persons/search - ILIKE + translate() over the full `person` table.

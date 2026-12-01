@@ -35,10 +35,9 @@ function SkinAvatar({ personId }: { personId: string }) {
   return <img src={url} alt="" className="h-full w-full rounded-full object-cover" />
 }
 
-// Replaces AppHeader's old inline "Log in"/username link with a circular trigger that opens a
-// popover holding the account-adjacent nav links (profile, settings, admin panel) - language/theme
-// moved out to their own settings page (roadmap #g), reached via the "Settings" row here rather
-// than living inline in this popover.
+// AppHeader's circular account trigger, opening a popover with the account-adjacent nav links
+// (profile, settings, admin panel). Language/theme live on their own settings page, reached via the
+// "Settings" row here rather than inline in this popover.
 export function UserMenu() {
   const { t } = useTranslation()
   const { user } = useAuth()

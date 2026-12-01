@@ -227,7 +227,8 @@ export function AlbumSearchInput({
       if (selectedIndex < 0) {
         setSelectedIndex(0)
       } else {
-        pick(results[selectedIndex].id)
+        const selected = results[selectedIndex]
+        if (selected) pick(selected.id)
       }
     }
   }
@@ -262,8 +263,8 @@ export function AlbumSearchInput({
         type="text"
         value={query}
         disabled={disabled}
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate, same rationale as
-        // PersonSearchInput's own autoFocus.
+        // Deliberate, same rationale as PersonSearchInput's own autoFocus.
+        // oxlint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
         onChange={(e) => setQuery(e.target.value)}
         onFocus={() => {
@@ -291,6 +292,8 @@ export function AlbumSearchInput({
           ref={resultsBoxRef}
           onScroll={handleResultsScroll}
           id="album-search-results"
+          // A native <datalist>/<select> can't render rich rows; this is the ARIA combobox pattern.
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
           role="listbox"
           className="absolute top-full z-40 mt-2 max-h-[180px] w-full overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface shadow-card md:max-h-[228px]"
         >
@@ -317,6 +320,7 @@ export function AlbumSearchInput({
                   key={album.id}
                   type="button"
                   data-index={index}
+                  // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
                   role="option"
                   aria-selected={index === selectedIndex}
                   onMouseDown={(e) => e.preventDefault()}

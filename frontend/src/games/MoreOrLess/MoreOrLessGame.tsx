@@ -14,7 +14,7 @@ import { ScoreBadge } from "../shared/ScoreBadge"
 import { useGameSession } from "../shared/useGameSession"
 import type { CandidatePhase } from "./CandidateCard"
 import { CandidateCard } from "./CandidateCard"
-import { MODE_CONFIG } from "./modeConfig"
+import { modeConfigFor } from "./modeConfig"
 import { PersonCard } from "./PersonCard"
 
 const GAME_TYPE = GameType.MoreOrLess
@@ -35,8 +35,8 @@ type PersonRef = { id: string; name: string }
 
 // This component only ever creates/plays "more-or-less" games (see GAME_TYPE/MODE above), so a
 // mismatched game_type here means the backend returned something unexpected - the error screen
-// (via useGameSession's applyGame contract), not a thrown exception (D-4: this used to throw via
-// an assertMoreOrLess, the odd one out next to every other game's type-guard convention).
+// (via useGameSession's applyGame contract), not a thrown exception - the same type-guard
+// convention every other game uses.
 function isMoreOrLessRound(round: RoundOut): round is MoreOrLessRoundOut {
   return round.game_type === GameType.MoreOrLess
 }
@@ -46,10 +46,8 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
   const navigate = useNavigate()
   const backToMenu = () => navigate("/")
 
-  // GameRoute only renders this component for a mode that resolved in the catalog, so `mode` is
-  // always one of MODE_CONFIG's keys here; the PersonAssets fallback is just a defensive default.
   const { mode = Mode.PersonAssets } = useParams<{ mode: string }>()
-  const config = MODE_CONFIG[mode] ?? MODE_CONFIG[Mode.PersonAssets]
+  const config = modeConfigFor(mode)
   const thumbnailUrl = config.thumbnailUrl
 
   const [game, setGame] = useState<GameOut | null>(null)
@@ -81,8 +79,8 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
   // getCurrentGame) - both hand off a GameOut whose last round is the current pending one. isResume
   // is unused: nothing here differs between a fresh game and a resumed one.
   function applyGame(g: GameOut, _isResume: boolean): boolean {
-    const round = g.rounds[g.rounds.length - 1]
-    if (!isMoreOrLessRound(round)) return false
+    const round = g.rounds.at(-1)
+    if (!round || !isMoreOrLessRound(round)) return false
     setGame(g)
     setReference({
       id: round.reference_id,

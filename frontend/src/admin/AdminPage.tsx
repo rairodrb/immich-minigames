@@ -36,7 +36,7 @@ export function AdminPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
 
-  // No "logged in?" check here (unlike pre-F3) - RequireAuth (App.tsx) already guarantees a
+  // No "logged in?" check here - RequireAuth (App.tsx) already guarantees a
   // session before this page mounts. is_admin is a different concern (authorization, not
   // authentication) RequireAuth doesn't - and shouldn't - handle, so this check stays.
   if (!user) return null

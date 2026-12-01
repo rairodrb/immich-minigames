@@ -1,6 +1,6 @@
 """
 Based on the *dle games (Wordle). Shared engine both Immichdle modes plug into - persondle.py
-(guess the mystery person) and albumdle.py (guess the mystery album, roadmap #14). Unlike
+(guess the mystery person) and albumdle.py (guess the mystery album). Unlike
 MoreOrLess's modes (which share one fully generic MoreOrLessGame/MoreOrLessRound because every
 mode compares one generic `value`), persondle's and albumdle's clue systems are NOT generically
 shareable - albumdle's dominant-face clue has no persondle equivalent at all - so only what's

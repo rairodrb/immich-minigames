@@ -79,7 +79,7 @@ export function TriviumOption({ state, disabled, onClick, photoUrl, hideCaption,
       disabled={disabled}
       // Height follows the screen's height, not a fixed size per breakpoint: a tall screen gets
       // generous tap targets, a short one gives that height back to the round's media, which is
-      // the only other thing competing for it (a fixed md:min-h-28 used to leave a location photo
+      // the only other thing competing for it (a fixed md:min-h-28 would leave a location photo
       // ~100px tall on a 1280x720 laptop). The floor is a comfortable 48px tap target.
       className={`flex min-h-[clamp(3rem,8dvh,6rem)] w-full items-center justify-center rounded-2xl border px-3 py-2 font-bold break-words transition-colors disabled:cursor-not-allowed sm:px-5 sm:py-3 md:rounded-3xl md:px-8 short-wide:px-4 short-wide:py-2 ${STATE_CLASS[state]}`}
       style={{ fontSize: LABEL_FONT_SIZE }}

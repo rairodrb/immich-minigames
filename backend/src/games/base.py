@@ -77,7 +77,7 @@ class BaseGame(ABC):
         self.score = score
         self.finished = finished
         # This game_type's live admin-configurable values (services/game_settings_service.py),
-        # injected by GamesService. Read fresh on every request (see GamesService._game_kwargs),
+        # injected by GameFactory. Read fresh on every request (see GameFactory.kwargs_for),
         # never snapshotted onto a round, so a change takes effect on the very next round played
         # rather than only on new games.
         self._settings: Mapping[str, float] = settings or {}

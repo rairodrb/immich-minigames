@@ -39,7 +39,7 @@ export function AdminReportsList({ entityType }: AdminReportsListProps) {
     reload()
     // reload isn't stable across renders (see useInfiniteAdminList.ts); only `solved` changing
     // should retrigger this, same reasoning as that hook's own mount-only effect.
-    // oxlint-disable-next-line
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [solved])
 
   function handleResolved(updated: AdminReportOut) {

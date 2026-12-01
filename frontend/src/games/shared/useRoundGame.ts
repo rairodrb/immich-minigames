@@ -85,8 +85,8 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
   // construction for a fresh game, and true for an unfinished one per games/base.py's play_round,
   // which always appends a fresh pending round unless the game just finished).
   function applyGame(g: GameOut, isResume: boolean): boolean {
-    const currentRound = g.rounds[g.rounds.length - 1]
-    if (!isRound(currentRound)) return false
+    const currentRound = g.rounds.at(-1)
+    if (!currentRound || !isRound(currentRound)) return false
     setGame({
       id: g.id,
       score: g.score,

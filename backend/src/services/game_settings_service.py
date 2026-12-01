@@ -45,8 +45,8 @@ class GameSettingsService:
 
     def get_settings(self, game_type: str, mode: str) -> dict[str, float]:
         """Effective values for this (game_type, mode) - every spec's default, overridden by
-        whatever's persisted. Called by GamesService on every game start/load
-        (services/games_service.py's _game_kwargs), deliberately re-read live every time rather
+        whatever's persisted. Called on every game start/load
+        (services/game_factory.py's GameFactory.kwargs_for), deliberately re-read live every time rather
         than cached, so an admin change takes effect on the very next round played, not just new
         games."""
         defaults = {spec.key: spec.default for spec in self.get_specs(game_type, mode)}

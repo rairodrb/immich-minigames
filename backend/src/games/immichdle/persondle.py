@@ -280,8 +280,8 @@ class PersondleGame(BaseImmichdleGame):
         )
 
     def _resolve_and_score_guess(self, guess: UUID) -> tuple[PersonSnapshot, PersonClues]:
-        # Four queries timed individually at DEBUG to find out which one actually dominates a
-        # big-person guess (roadmap #15's homelab-crash diagnosis).
+        # Four queries timed individually at DEBUG, so a slow guess on a person with many photos
+        # can be traced to the query that dominates it.
         with timed("persondle.get_persons", person_id=str(guess)):
             matches = self._immich_service.get_persons(named_only=True, ids=frozenset({guess}), limit=1)
         if not matches:

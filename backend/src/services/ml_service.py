@@ -148,7 +148,7 @@ _ALBUM_INTACT_COUNT_QUERY = text("""
 
 # Element-wise average over every eligible asset's CLIP embedding (Immich's `smart_search` table -
 # semantic/text-search embeddings, distinct from `face_search`) for this album - powers Albumdle's
-# similarity clue (roadmap #14). Joins through `asset` and applies the standard eligibility filter
+# similarity clue. Joins through `asset` and applies the standard eligibility filter
 # because `album_asset` rows outlive Immich's soft-delete (deletedAt/status live on `asset`, not
 # `album_asset`) - see docs/ARCHITECTURE/IMMICH.md's "standard eligibility filter". `smart_search`
 # isn't declared as a Core Table() for the same reason `face_search` isn't (see

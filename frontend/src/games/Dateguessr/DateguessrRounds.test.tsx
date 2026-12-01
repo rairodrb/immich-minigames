@@ -7,10 +7,10 @@ import type { GameOut } from "../../api/types/common"
 import type { DateguessrRoundOut } from "../../api/types/dateguessr"
 import { DateguessrRounds } from "./DateguessrRounds"
 
-// Regression coverage for docs/TODO's "report the photo you're actually looking at" fix -
-// AssetCarousel is now controlled (see its own docstring), and this is the component that used to
-// always pass round.asset_ids[0] to ImmichLink/ReportMenuItem regardless of which photo the
-// carousel was showing. Stubbed out entirely (not just their network calls) - this test only cares
+// Regression coverage for "report the photo you're actually looking at" - AssetCarousel is
+// controlled (see its own docstring), and this is the component that used to always pass
+// round.asset_ids[0] to ImmichLink/ReportMenuItem regardless of which photo the carousel was
+// showing. Stubbed out entirely (not just their network calls) - this test only cares
 // which `id` reaches them, not their own rendering/fetch/modal behavior.
 vi.mock("../shared/ImmichLink", () => ({
   ImmichLink: ({ id }: { id: string }) => <div data-testid="immich-link-id">{id}</div>,

@@ -216,10 +216,10 @@ describe("reload", () => {
     const [resolveStaleLoadMore, resolveReload] = resolvers
 
     await act(async () => {
-      resolveReload(["fresh-0", "fresh-1"])
+      resolveReload!(["fresh-0", "fresh-1"])
     })
     await act(async () => {
-      resolveStaleLoadMore(["stale-2", "stale-3"])
+      resolveStaleLoadMore!(["stale-2", "stale-3"])
     })
 
     expect(result.current.items).toEqual(["fresh-0", "fresh-1"])

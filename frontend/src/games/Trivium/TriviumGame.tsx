@@ -65,7 +65,7 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
 
   // GameRoute only renders this component for a mode that resolved in the catalog, so `mode` is
   // always one of MODE_TITLE_KEYS' keys here; the Birthday fallback is just a defensive default
-  // (same convention as MoreOrLessGame's own mode param).
+  // (same convention as MoreOrLess's modeConfigFor).
   const { mode = Mode.Birthday } = useParams<{ mode: string }>()
 
   const [revealStage, setRevealStage] = useState<RevealStage>("revealing")
@@ -144,7 +144,7 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
 
   // The 4 alternatives' own photos, for photos_total_assets/photos_together (every other kind has
   // none, so this is 4 nulls - useQueuedThumbnail(null) is a no-op). Computed here (not down by
-  // the render, where it used to live) and subscribed via a fixed 4 calls - not a variable-length
+  // the render) and subscribed via a fixed 4 calls - not a variable-length
   // loop, which Hooks can't do - so these start loading in the background as early as the round
   // itself is known, giving them the whole revealing+holding stretch to resolve instead of only
   // starting once the alternatives are about to appear.
@@ -175,7 +175,7 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
     setRevealedWordCount(0)
     setHoldElapsed(false)
     setAlternativesShownAt(null)
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [round?.id, mediaLoaded])
 
   // Reveals one more word at a time, then hands off to "holding" once every word is visible.
@@ -202,8 +202,8 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
   }, [revealStage])
 
   // Slides the alternatives up (see the render below) and starts the answer timer, once both the
-  // hold has elapsed and every alternative's own photo has loaded - confirmed by the owner:
-  // nothing about a round should still be loading once the countdown starts.
+  // hold has elapsed and every alternative's own photo has loaded: nothing about a round should
+  // still be loading once the countdown starts.
   useEffect(() => {
     if (revealStage !== "holding" || !holdElapsed || !alternativesMediaLoaded) return
     setAlternativesShownAt(performance.now())
@@ -225,7 +225,7 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
       submitGuess({ alternative: null, elapsed_ms: answerTimeMs })
     }, remaining)
     return () => clearTimeout(timer)
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [timerRunning, alternativesShownAt, answerTimeMs])
 
   function handlePick(index: number) {
@@ -240,7 +240,7 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
   // screen flips to "finished".
   if (daily && hasCurrentGame === null) return <div className="min-h-dvh bg-app-bg" />
 
-  const modeTitleKey = MODE_TITLE_KEYS[mode] ?? MODE_TITLE_KEYS[Mode.Birthday]
+  const modeTitleKey = MODE_TITLE_KEYS[mode] ?? "trivium.modes.birthday"
 
   if (screen === "idle") {
     return (

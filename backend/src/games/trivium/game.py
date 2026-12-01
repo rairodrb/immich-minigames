@@ -75,8 +75,7 @@ class TriviumGame(BaseGame):
         """Every subject shown so far this game - a person/asset doesn't repeat as a subject
         within the same game *as long as the library has enough of them*; once that pool is
         exhausted, _build_round falls back to ignoring this so the game stays infinite instead of
-        ending early against a small library (confirmed by the owner: it should be able to
-        repeat)."""
+        ending early against a small library - a repeat is preferable to a cut-short run."""
         return frozenset(r.subject_id for r in self.rounds)
 
     @classmethod

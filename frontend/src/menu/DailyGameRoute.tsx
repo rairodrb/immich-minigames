@@ -42,7 +42,7 @@ export function DailyGameRoute() {
   const Component = catalogMode.component
   return (
     <DailyFinishedContext.Provider value={handleFinished}>
-      {/* catalog.ts's component is lazy-loaded (B-1) - this Suspense covers its chunk download. */}
+      {/* catalog.ts's component is lazy-loaded - this Suspense covers its chunk download. */}
       <Suspense fallback={<div className="min-h-dvh bg-app-bg" />}>
         <Component
           // Two modes of the same game share one component (MoreOrLess's two, Immichdle's two), so

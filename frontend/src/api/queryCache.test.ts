@@ -308,7 +308,7 @@ describe("useLiveQuery", () => {
       new: async () => "new value",
     }
 
-    const { result, rerender } = renderHook(({ key }) => useLiveQuery(key, fetchers[key]), {
+    const { result, rerender } = renderHook(({ key }) => useLiveQuery(key, fetchers[key]!), {
       initialProps: { key: "old" },
     })
     rerender({ key: "new" })

@@ -130,8 +130,8 @@ export function TimelineRuler({
       return
     }
 
-    // Computed from the refs, not inside a setPxPerDay updater: updaters must be pure, and this
-    // one used to set the center from inside it, off a center captured at render time.
+    // Computed from the refs, not inside a setPxPerDay updater: updaters must be pure, and setting
+    // the center from inside one would read a center captured at render time.
     const rect = containerRef.current!.getBoundingClientRect()
     const cursorOffset = e.clientX - rect.left - rect.width / 2
     const prevPxPerDay = pxPerDayRef.current

@@ -58,8 +58,8 @@ export function AlbumdleGame({ coverUrl, hasRoundsView, daily = false }: GameCom
   function applyGame(g: GameOut, _isResume: boolean): boolean {
     const answered = g.rounds.slice(0, -1)
     if (!answered.every(isAlbumdleRound)) return false
-    const pending = g.rounds[g.rounds.length - 1]
-    if (!isAlbumdleRound(pending)) return false
+    const pending = g.rounds.at(-1)
+    if (!pending || !isAlbumdleRound(pending)) return false
     setGame({
       id: g.id,
       score: g.score,
@@ -76,8 +76,8 @@ export function AlbumdleGame({ coverUrl, hasRoundsView, daily = false }: GameCom
   }
 
   function hydrateFinishedDaily(g: GameOut): boolean {
-    const lastRound = g.rounds[g.rounds.length - 1]
-    if (!isAlbumdleRound(lastRound)) return false
+    const lastRound = g.rounds.at(-1)
+    if (!lastRound || !isAlbumdleRound(lastRound)) return false
     setGame({
       id: g.id,
       score: g.score,

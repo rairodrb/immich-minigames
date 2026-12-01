@@ -71,8 +71,7 @@ class GameSpec:
     services/game_factory.py, same pattern already used there for BaseImmichdleGame's ml_service.
 
     `daily` is the game's `games/<game>/daily.py` module (implementing `DailySupport`) for the
-    (game_type, mode) combinations the daily rotation supports - None for a game/mode that doesn't
-    (or doesn't yet, e.g. Timeline once implemented).
+    (game_type, mode) combinations the daily rotation supports - None for a game/mode that doesn't.
 
     `extra_kwargs` covers whatever a game class needs beyond the provider/content/immich_service +
     settings kwargs_for already assembles from the fields above - e.g. Immichdle's ml_service,

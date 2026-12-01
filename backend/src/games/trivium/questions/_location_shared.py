@@ -27,9 +27,9 @@ def _field_value(asset: Asset, field: Field) -> str | None:
 
 
 def _previous_values(immich_service: ContentQueries, exclude_subject_ids: frozenset[UUID], field: Field) -> list[str]:
-    """The country/city of every subject already used this game - exclude_subject_ids is exactly
-    that set of asset ids (games/trivium/game.py's TriviumGame._used_subject_ids), since location
-    mode's subjects are never anything but assets."""
+    """The country/city of every asset subject already used this game - exclude_subject_ids is
+    games/trivium/game.py's TriviumGame._used_subject_ids. In `mixed` mode it also holds person ids
+    from the other question types; those match no asset, so the lookup simply skips them."""
     if not exclude_subject_ids:
         return []
     previous_assets = immich_service.get_assets(ids=exclude_subject_ids, limit=len(exclude_subject_ids))

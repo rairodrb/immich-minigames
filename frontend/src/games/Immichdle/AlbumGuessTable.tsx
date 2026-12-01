@@ -29,7 +29,7 @@ interface AlbumGuessTableProps {
 }
 
 // Every past guess as a table - mirrors games/Immichdle/GuessTable.tsx exactly, substituting
-// albums for people. Column order matches ROADMAP.md's own clue listing exactly: first_asset_date,
+// albums for people. Column order is fixed by design: first_asset_date,
 // assets, dominant face, common names, similarity, unique faces - so AlbumDominantFaceCell is
 // slotted in between ALBUM_CLUE_COLUMNS_BEFORE_DOMINANT_FACE (2 columns) and
 // ALBUM_CLUE_COLUMNS_AFTER_DOMINANT_FACE (3 columns) rather than at either end.

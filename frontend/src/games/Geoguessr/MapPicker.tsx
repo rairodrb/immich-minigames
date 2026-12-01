@@ -22,7 +22,7 @@ const REVEAL_LINE_SOURCE_ID = "geoguessr-reveal-line"
 
 // Post-reveal camera fit (see fitToBounds below) - starting points, tune against a real map if
 // they look too tight/loose in practice.
-const BASE_MAX_ZOOM = 16 // used when the guess isn't especially close - replaces the old flat 6
+const BASE_MAX_ZOOM = 16 // used when the guess isn't especially close
 const ABSOLUTE_MAX_ZOOM = 20 // hard ceiling, even the closest guess never zooms past this
 const MIN_PIN_SEPARATION_PX = 100 // target on-screen gap effectiveMaxZoom tries to guarantee
 
@@ -203,7 +203,7 @@ export function MapPicker({
 
   // Only the dashed line needs the style - markers are plain DOM and the camera works from the
   // moment the map exists, so both happen right away. Clearing the previous round's reveal must
-  // never wait on anything: it used to sit behind the same "style loaded" gate as the line, and
+  // never wait on anything: behind the same "style loaded" gate as the line it could stall, since
   // isStyleLoaded() is false while *any* tile is still loading (right after the reveal's own
   // fitBounds zoom, typically), so the red pin and line could carry over into the next round.
   // Removing the line is safe at any point: getLayer/getSource are plain lookups, and a layer
@@ -284,6 +284,10 @@ export function MapPicker({
   }, [internalExpanded, forceExpanded])
 
   return (
+    // The click only expands the minimap on mobile; placing the pin itself is pointer-only (the
+    // map's own click listener), so a keyboard way to expand it wouldn't make the game playable
+    // without a pointer.
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       ref={containerRef}
       onMouseEnter={handleMouseEnter}

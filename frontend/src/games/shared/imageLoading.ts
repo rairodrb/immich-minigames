@@ -23,7 +23,8 @@ export const MAX_IMAGE_ATTEMPTS = 3
 const RETRY_DELAYS_MS = [1_000, 3_000]
 
 export function retryDelayMs(failedAttempts: number): number {
-  return RETRY_DELAYS_MS[Math.min(failedAttempts, RETRY_DELAYS_MS.length) - 1]
+  const slot = Math.min(Math.max(failedAttempts, 1), RETRY_DELAYS_MS.length) - 1
+  return RETRY_DELAYS_MS[slot] ?? 0
 }
 
 // Warms the browser's (and the service worker's) cache for a photo the player hasn't navigated to
@@ -148,8 +149,8 @@ export function useImageLoad(src: string): ImageLoad {
   const imgRef = useRef<HTMLImageElement>(null)
 
   // A new photo starts over - but only after checking whether the element we were handed is
-  // already showing it. Blindly resetting to "loading" here is what used to strand an
-  // already-decoded cached photo behind a permanent spinner.
+  // already showing it. Blindly resetting to "loading" here would strand an
+  // already-decoded cached photo behind a permanent spinner: it never fires another load event.
   useEffect(() => {
     dispatch(isPainted(imgRef.current) ? { type: "loaded" } : { type: "srcChanged" })
   }, [src])

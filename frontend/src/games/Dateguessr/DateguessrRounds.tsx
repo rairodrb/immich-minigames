@@ -34,18 +34,19 @@ export function DateguessrRounds({ game, onBack }: RoundsComponentProps) {
   // there's nothing to reveal for it.
   const stepper = useRoundStepper(game, isDateguessrRound, (r) => r.actual_date !== null)
 
-  // Which of round.asset_ids the carousel currently shows - AssetCarousel is a controlled
-  // component now (see its own docstring). useRoundStepper's prev/next don't go through a
-  // synchronous "new round" callback the way useRoundGame's onNewRound does (DateguessrGame.tsx's
-  // own reset), so this resets via an effect on the round's id instead - the same reset
-  // key={round.id} used to give this component for free before AssetCarousel had any state of its
-  // own to reset. Declared before the `!stepper` early return below (hooks can't follow it) -
-  // `stepper?.round.id` is undefined until a round exists, which is harmless as a dependency.
+  // Which of round.asset_ids the carousel currently shows - AssetCarousel is a controlled component
+  // (see its own docstring). useRoundStepper's prev/next don't go through a synchronous "new round"
+  // callback the way useRoundGame's onNewRound does (DateguessrGame.tsx's own reset), so this resets
+  // via an effect on the round's id instead (a key={round.id} remount wouldn't reach it: the state
+  // lives here, not in AssetCarousel). Declared before the `!stepper` early return below (hooks
+  // can't follow it) - `stepper?.round.id` is undefined until a round exists, which is harmless as a
+  // dependency.
   const [assetIndex, setAssetIndex] = useState(0)
   useEffect(() => setAssetIndex(0), [stepper?.round.id])
 
   if (!stepper) return null
   const { round, index, total, prev, next } = stepper
+  const currentAssetId = round.asset_ids[assetIndex]
 
   return (
     <div className="h-dvh w-full overflow-hidden bg-app-bg">
@@ -63,10 +64,12 @@ export function DateguessrRounds({ game, onBack }: RoundsComponentProps) {
       <RoundStepper current={index + 1} total={total} onPrev={prev} onNext={next} />
 
       <div className="fixed top-[18px] right-[18px] z-30 md:top-7 md:right-10">
-        <EntryOptionsMenu>
-          <ImmichLink kind="asset" id={round.asset_ids[assetIndex]} />
-          <ReportMenuItem kind="asset" id={round.asset_ids[assetIndex]} />
-        </EntryOptionsMenu>
+        {currentAssetId && (
+          <EntryOptionsMenu>
+            <ImmichLink kind="asset" id={currentAssetId} />
+            <ReportMenuItem kind="asset" id={currentAssetId} />
+          </EntryOptionsMenu>
+        )}
       </div>
 
       {/* key={round.id} remounts the ruler fresh on every stepper navigation, so its own pan/zoom
