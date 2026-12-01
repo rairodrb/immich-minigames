@@ -7,6 +7,7 @@ import {
   getMe,
   login as apiLogin,
   logout as apiLogout,
+  logoutAll as apiLogoutAll,
   register as apiRegister,
   updateProfile as apiUpdateProfile,
   updateSkin as apiUpdateSkin,
@@ -87,6 +88,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearApiCache()
   }
 
+  async function logoutEverywhere() {
+    await unsubscribeDeviceEverywhere()
+    await apiLogoutAll()
+    setUser(null)
+    clearCache()
+    clearApiCache()
+  }
+
   async function updateProfile(body: UpdateProfileIn) {
     const updated = await apiUpdateProfile(body)
     setUser(updated)
@@ -107,7 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, register, logout, updateProfile, updateSkin, changePassword }}
+      value={{ user, loading, login, register, logout, logoutEverywhere, updateProfile, updateSkin, changePassword }}
     >
       {children}
     </AuthContext.Provider>

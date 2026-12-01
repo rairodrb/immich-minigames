@@ -324,6 +324,7 @@
       "title": "Profile",
       "memberSince": "Member since {{date}}",
       "logout": "Log out",
+      "logoutEverywhere": "Log out on all devices",
       "edit": "Edit profile",
       "save": "Save changes",
       "saved": "Profile updated",

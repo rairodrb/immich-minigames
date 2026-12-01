@@ -58,27 +58,35 @@ def _seconds_until_midnight(now: datetime) -> int:
     return max(0, int((tomorrow - now).total_seconds()))
 
 
-def _candidate_user_ids(session: Session, preference_flag) -> list[UUID]:
+def _candidate_user_ids(session: Session, preference_flag, only_user_id: UUID | None) -> list[UUID]:
     """Users with the given notification_preferences flag on AND at least one subscribed device -
     a preference with zero devices, or a device whose owner never touched preferences (still
-    False by default), has nothing to receive anyway."""
+    False by default), has nothing to receive anyway. `only_user_id` narrows it to that one user
+    (a test tick, see run_tick)."""
     stmt = (
         select(NotificationPreferencesModel.user_id)
         .join(PushSubscriptionModel, PushSubscriptionModel.user_id == NotificationPreferencesModel.user_id)
         .where(preference_flag.is_(True))
         .distinct()
     )
+    if only_user_id is not None:
+        stmt = stmt.where(NotificationPreferencesModel.user_id == only_user_id)
     return list(session.scalars(stmt))
 
 
-def _mark_delivered(session: Session, user_id: UUID, kind: str, today: date) -> bool:
+def _mark_delivered(session: Session, user_id: UUID, kind: str, today: date, *, test_run: bool = False) -> bool:
     """True if this is the first delivery of (user_id, kind, today) - False means some earlier
     tick (this process or another) already sent it, so the caller must not send again.
 
     Checks via RETURNING, not rowcount - an INSERT ... ON CONFLICT DO NOTHING reports rowcount as
     -1 (this driver's "not available" sentinel) whether or not the conflict actually happened,
     which would make this always look like the caller should skip sending. RETURNING has no such
-    ambiguity: a skipped insert returns zero rows, a real one returns the row it inserted."""
+    ambiguity: a skipped insert returns zero rows, a real one returns the row it inserted.
+
+    A test run always sends and records nothing - recording it would "consume" the real
+    notification of that (possibly simulated) day."""
+    if test_run:
+        return True
     stmt = (
         pg_insert(NotificationDeliveryModel)
         .values(id=uuid4(), user_id=user_id, kind=kind, day=today)
@@ -97,6 +105,7 @@ def _process_daily(
     game_repository: GameRepository,
     now: datetime,
     active_kinds: list[str],
+    only_user_id: UUID | None,
 ) -> None:
     want_available = "daily_available" in active_kinds
     want_reminder = "daily_reminder" in active_kinds
@@ -104,7 +113,7 @@ def _process_daily(
         return
 
     today = now.date()
-    user_ids = _candidate_user_ids(session, NotificationPreferencesModel.daily_reminders)
+    user_ids = _candidate_user_ids(session, NotificationPreferencesModel.daily_reminders, only_user_id)
     if not user_ids:
         return
 
@@ -129,7 +138,7 @@ def _process_daily(
             if decision.kind == "daily_reminder" and not want_reminder:
                 continue
 
-            if not _mark_delivered(session, user_id, decision.kind, today):
+            if not _mark_delivered(session, user_id, decision.kind, today, test_run=only_user_id is not None):
                 continue
 
             preferences = notification_service.get_preferences(user_id)
@@ -156,18 +165,19 @@ def _process_installation_wide(
     kind: str,
     preference_flag,
     build_message,
+    only_user_id: UUID | None,
 ) -> None:
     """Shared shape for birthdays and album_anniversary - both compute one piece of content ONCE
     (not per user, unlike the daily reminder) and fan the same message out to every candidate
     user, in their own language."""
     today = now.date()
-    user_ids = _candidate_user_ids(session, preference_flag)
+    user_ids = _candidate_user_ids(session, preference_flag, only_user_id)
     if not user_ids:
         return
     ttl = _seconds_until_midnight(now)
     for user_id in user_ids:
         try:
-            if not _mark_delivered(session, user_id, kind, today):
+            if not _mark_delivered(session, user_id, kind, today, test_run=only_user_id is not None):
                 continue
             preferences = notification_service.get_preferences(user_id)
             message = build_message(preferences.language)
@@ -190,9 +200,15 @@ def run_tick(
     immich_service: ImmichService,
     ml_service: MLService,
     now: datetime,
+    only_user_id: UUID | None = None,
 ) -> None:
     """One tick's worth of work, already inside the advisory lock - never called directly except
-    by _locked_tick (below) and tests, which don't need the lock dance."""
+    by _locked_tick (below) and tests, which don't need the lock dance.
+
+    `only_user_id` makes it a test run (the admin force-tick endpoint): sends only to that user's
+    devices, records no deliveries and prunes nothing - a simulated `now` must neither consume
+    anyone's real notification of that day nor, if it's in the future, delete real delivery rows
+    as "old"."""
     active_kinds = schedule.active_kinds_for_tick(now)
     if not active_kinds:
         return
@@ -209,7 +225,9 @@ def run_tick(
     )
 
     if "daily_available" in active_kinds or "daily_reminder" in active_kinds:
-        _process_daily(session, notification_service, daily_games_service, game_repository, now, active_kinds)
+        _process_daily(
+            session, notification_service, daily_games_service, game_repository, now, active_kinds, only_user_id
+        )
 
     if "birthdays" in active_kinds:
         entries = content.todays_birthdays(immich_service, reports_service, today)
@@ -221,6 +239,7 @@ def run_tick(
                 "birthdays",
                 NotificationPreferencesModel.birthdays,
                 lambda language: messages.birthdays(language, entries),
+                only_user_id,
             )
 
     if "album_anniversary" in active_kinds:
@@ -233,9 +252,11 @@ def run_tick(
                 "album_anniversary",
                 NotificationPreferencesModel.album_anniversary,
                 lambda language: messages.album_anniversary(language, album_entries),
+                only_user_id,
             )
 
-    _prune_old_deliveries(session, today)
+    if only_user_id is None:
+        _prune_old_deliveries(session, today)
 
 
 def _locked_tick(
@@ -244,6 +265,7 @@ def _locked_tick(
     immich_service: ImmichService,
     ml_service: MLService,
     now: datetime,
+    only_user_id: UUID | None,
 ) -> None:
     session = session_factory()
     try:
@@ -252,7 +274,7 @@ def _locked_tick(
         if not acquired:
             return
         try:
-            run_tick(session, settings, immich_service, ml_service, now)
+            run_tick(session, settings, immich_service, ml_service, now, only_user_id)
         finally:
             # Explicit unlock, same session that acquired it - pg_try_advisory_lock is session-
             # scoped, not transaction-scoped, so skipping this would leave the lock held by
@@ -304,15 +326,20 @@ class NotificationRunner:
             # out up to 60s of a sleep nobody needs anymore.
             self._stop_event.wait(TICK_INTERVAL_SECONDS)
 
-    def run_tick_now(self, now: datetime | None = None) -> None:
+    def run_tick_now(self, now: datetime | None = None, only_user_id: UUID | None = None) -> None:
         """The real tick, and also what api/admin_notifications_api.py's force-tick test endpoint
         calls directly with an explicit `now` - simulating any time of day without touching the
-        system clock."""
+        system clock - and `only_user_id` (a test run, see run_tick)."""
         # Naive datetime.now() - the server's own local time (a single TZ per installation, from
         # the process/container's TZ env var), never UTC and never tz-aware (schedule.py's
         # SLOT_TIMES/comparisons are naive throughout).
         _locked_tick(
-            self._session_factory, self._settings, self._immich_service, self._ml_service, now or datetime.now()
+            self._session_factory,
+            self._settings,
+            self._immich_service,
+            self._ml_service,
+            now or datetime.now(),
+            only_user_id,
         )
 
     def shutdown(self, timeout: float = 5.0) -> None:

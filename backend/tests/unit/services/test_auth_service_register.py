@@ -48,6 +48,38 @@ class TestRegister:
         with pytest.raises(UsernameAlreadyExistsError):
             _register(auth_service, username=username)
 
+    def test_email_is_stored_lowercased_and_clashes_regardless_of_case(self, auth_service):
+        email = f"{_unique('MixedCase')}@Example.com"
+        user = _register(auth_service, email=email)
+
+        assert user.email == email.lower()
+        with pytest.raises(EmailAlreadyExistsError):
+            _register(auth_service, email=email.upper())
+
+    def test_username_keeps_its_casing_but_clashes_regardless_of_case(self, auth_service):
+        username = _unique("Admin")
+        user = _register(auth_service, username=username)
+
+        assert user.username == username
+        with pytest.raises(UsernameAlreadyExistsError):
+            _register(auth_service, username=username.lower())
+
+
+class TestUpdateProfileUsernameCase:
+    def test_a_user_can_change_only_the_casing_of_their_own_username(self, auth_service):
+        user = _register(auth_service, username=_unique("lower"))
+
+        updated = auth_service.update_profile(user, username=user.username.upper())
+
+        assert updated.username == user.username.upper()
+
+    def test_another_users_username_in_different_case_is_taken(self, auth_service):
+        taken = _register(auth_service, username=_unique("taken"))
+        user = _register(auth_service)
+
+        with pytest.raises(UsernameAlreadyExistsError):
+            auth_service.update_profile(user, username=taken.username.upper())
+
 
 class TestRegisterInvite:
     # auth_service (conftest.py) uses real get_settings() - by the time any of these run, other

@@ -96,6 +96,11 @@ services:
       # .env actually reaches this container (no env_file: .env here, see the comment above).
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_FORMAT: ${LOG_FORMAT:-json}
+      # Read by uvicorn itself: trust X-Forwarded-For from any peer. Safe only because this
+      # container publishes no port - the frontend's nginx is the one thing that reaches it, and it
+      # overwrites that header with the client IP it resolved (see TRUSTED_PROXIES below). Without
+      # this every request would look like it came from nginx and share one rate-limit budget.
+      FORWARDED_ALLOW_IPS: '*'
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     restart: unless-stopped
@@ -106,6 +111,11 @@ services:
     environment:
       BACKEND_HOST: backend
       BACKEND_PORT: '8000'
+      # Only when a reverse proxy (Caddy/Nginx/Traefik...) sits in front of this stack: its IP or
+      # CIDR, comma-separated, so nginx takes the client IP from its X-Forwarded-For instead of
+      # seeing every user as the proxy. Leave empty otherwise - trusting a proxy that isn't there
+      # lets any client fake its IP. See docs/INSTALL.md.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     depends_on:
       backend:
         condition: service_healthy

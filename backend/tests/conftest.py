@@ -19,6 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from api.csrf_middleware import CSRF_HEADER
 from api.rate_limit import limiter
 from api.request_context import context_fields
 from config import get_settings
@@ -212,9 +213,14 @@ def _reset_rate_limiter():
     limiter.reset()
 
 
+# What the frontend's axios client sends on every request - without it, api/csrf_middleware.py
+# rejects every non-GET call with 403.
+CSRF_HEADERS = {CSRF_HEADER: "XMLHttpRequest"}
+
+
 @pytest.fixture
 def client():
-    with TestClient(app) as test_client:
+    with TestClient(app, headers=CSRF_HEADERS) as test_client:
         yield test_client
 
 

@@ -3,11 +3,12 @@ Limiter/one counter store for the whole app (storage_uri from config.py, "memory
 Imported both by main.py (to wire the middleware/exception handler) and the route modules that
 decorate their own endpoints with it.
 
-Keyed by session-or-IP (session_or_ip_key below), not a trusted proxy header: this app assumes
-nothing about what's in front of it (bare `docker compose up`, behind Caddy/Nginx/Cloudflare
-Tunnel, whatever) - an X-Real-IP-trusting key function would need per-deployment config to stay
-correct, and silently under-protect (or over-throttle a shared IP) when that assumption doesn't
-hold."""
+Keyed by session-or-IP (session_or_ip_key below). The IP is `request.client.host`, never a header
+read here: which proxy to believe is deployment config, not code. uvicorn's own proxy-headers
+support (its FORWARDED_ALLOW_IPS env var, default 127.0.0.1 only) rewrites `request.client` from
+X-Forwarded-For when the direct peer is trusted - docker-compose.app.yml trusts the frontend's
+nginx, which resolves the real client itself (its TRUSTED_PROXIES setting, for an outer reverse
+proxy) and overwrites that header with it."""
 
 import time
 

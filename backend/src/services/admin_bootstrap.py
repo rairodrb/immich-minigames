@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from audit import audit
 from config import Settings
 from persistence.users import UserModel
+from services.auth_service import normalize_email
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +19,7 @@ def ensure_admin(session: Session, settings: Settings) -> None:
     if not settings.admin_email:
         return
 
-    user = session.scalar(select(UserModel).where(UserModel.email == settings.admin_email))
+    user = session.scalar(select(UserModel).where(UserModel.email == normalize_email(settings.admin_email)))
     if user is None:
         logger.warning(
             "ADMIN_EMAIL=%s does not match any registered account - register it via /signup, "

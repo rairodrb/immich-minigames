@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
-from conftest import mint_invite_code
+from conftest import CSRF_HEADERS, mint_invite_code
 from fastapi import HTTPException
 from starlette.requests import Request
 from starlette.testclient import TestClient
@@ -122,7 +122,7 @@ class TestLoginRateLimitEndToEnd:
 
         statuses = []
         for i in range(6):
-            with TestClient(app, client=(f"10.0.0.{i}", 12345)) as ip_client:
+            with TestClient(app, client=(f"10.0.0.{i}", 12345), headers=CSRF_HEADERS) as ip_client:
                 response = ip_client.post(
                     "/api/v1/auth/login",
                     json={"email": email, "password": "wrong-password"},
@@ -149,7 +149,7 @@ class TestLoginRateLimitEndToEnd:
             },
         )
 
-        with TestClient(app, client=("10.1.0.1", 12345)) as ip_client:
+        with TestClient(app, client=("10.1.0.1", 12345), headers=CSRF_HEADERS) as ip_client:
             response = ip_client.post(
                 "/api/v1/auth/login",
                 json={"email": email, "password": "wrong-password"},

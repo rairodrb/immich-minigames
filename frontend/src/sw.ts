@@ -181,7 +181,8 @@ self.addEventListener("pushsubscriptionchange", (event) => {
         if (!json?.endpoint || !json.keys?.p256dh || !json.keys?.auth) return
         return fetch("/api/v1/notifications/subscriptions", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          // X-Requested-With: required by the backend's CSRF check, see api/client.ts.
+          headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
           body: JSON.stringify({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } }),
         })
       })

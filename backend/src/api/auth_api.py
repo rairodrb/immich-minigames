@@ -3,6 +3,7 @@ Mounted under /auth by api/api.py. Routes don't catch auth_service's domain
 exceptions (EmailAlreadyExistsError etc.) - those propagate to the app-level handlers registered
 in main.py, same pattern as api/api.py's own routes."""
 
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -18,12 +19,15 @@ from api.auth_schemas import (
     UpdateSkinIn,
     UserOut,
 )
-from api.deps import get_db_session, get_immich_service
+from api.deps import get_db_session, get_immich_service, get_notifications_service
 from api.rate_limit import enforce_login_email_limit, limiter
 from config import get_settings
 from persistence.users import UserModel
 from services.auth_service import AuthService, UnauthorizedError
 from services.immich import ImmichService
+from services.notifications import NotificationService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -51,8 +55,8 @@ def _cookie_attrs() -> dict[str, object]:
     """Shared between _set_session_cookie and logout - browsers match a cookie for deletion by
     (name, domain, path), but several also expect SameSite/Secure/HttpOnly to match for the
     deletion to reliably take - reading both from here means they can't drift again. SameSite=Lax
-    already blocks the cookie from riding along on cross-site POSTs, which covers CSRF for what
-    this endpoint set does today. secure comes from settings.cookie_secure - false by default
+    keeps the cookie off cross-site POSTs; same-site ones (a sibling subdomain) are stopped by
+    api/csrf_middleware.py instead. secure comes from settings.cookie_secure - false by default
     since the dev stack and docker-compose.app.yml both serve plain HTTP, set true behind a
     TLS-terminating proxy."""
     return {
@@ -63,7 +67,27 @@ def _cookie_attrs() -> dict[str, object]:
     }
 
 
-def _set_session_cookie(response: Response, token: str) -> None:
+_warned_insecure_cookie = False
+
+
+def _warn_if_cookie_should_be_secure(request: Request) -> None:
+    """Logs once per process if a session cookie is about to go out without Secure on a request
+    the browser made over HTTPS - the telltale of COOKIE_SECURE left at its default behind a
+    TLS-terminating proxy. `request.url.scheme` already reflects the proxy's X-Forwarded-Proto
+    when uvicorn trusts it (FORWARDED_ALLOW_IPS). Only a warning, never a refusal: the header is
+    proxy-supplied, and the setting is the operator's call."""
+    global _warned_insecure_cookie
+    if _warned_insecure_cookie or get_settings().cookie_secure or request.url.scheme != "https":
+        return
+    _warned_insecure_cookie = True
+    logger.warning(
+        "session cookie issued over HTTPS without the Secure flag - set COOKIE_SECURE=true "
+        "(see docs/INSTALL.md, SSL/TLS in Production)"
+    )
+
+
+def _set_session_cookie(request: Request, response: Response, token: str) -> None:
+    _warn_if_cookie_should_be_secure(request)
     response.set_cookie(
         key=_COOKIE_NAME,
         value=token,
@@ -93,7 +117,7 @@ def register(
         password=body.password,
         invite_code=body.invite_code,
     )
-    _set_session_cookie(response, auth_service.create_access_token(user))
+    _set_session_cookie(request, response, auth_service.create_access_token(user))
     return UserOut.from_user(user)
 
 
@@ -110,12 +134,27 @@ def login(
     # api/rate_limit.py's enforce_login_email_limit for why the decorator alone can't do this.
     enforce_login_email_limit(body.email, request.url.path)
     user = auth_service.authenticate(body.email, body.password)
-    _set_session_cookie(response, auth_service.create_access_token(user))
+    _set_session_cookie(request, response, auth_service.create_access_token(user))
     return UserOut.from_user(user)
 
 
 @router.post("/logout", status_code=204)
 def logout(response: Response) -> None:
+    response.delete_cookie(_COOKIE_NAME, **_cookie_attrs())
+
+
+@router.post("/logout-all", status_code=204)
+def logout_all(
+    response: Response,
+    user: Annotated[UserModel, Depends(get_current_user)],
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    notification_service: Annotated[NotificationService, Depends(get_notifications_service)],
+) -> None:
+    """Revokes every session of this account, this one included. Also drops every push
+    subscription: a device that's been logged out (a lost phone) shouldn't keep receiving this
+    account's notifications either."""
+    notification_service.remove_all_subscriptions(user.id)
+    auth_service.revoke_sessions(user)
     response.delete_cookie(_COOKIE_NAME, **_cookie_attrs())
 
 
@@ -156,7 +195,7 @@ def change_password(
     updated = auth_service.change_password(user, body.current_password, body.new_password)
     # Re-issue the cookie: change_password() just set password_changed_at, which would otherwise
     # revoke the caller's own current session on its very next request.
-    _set_session_cookie(response, auth_service.create_access_token(updated))
+    _set_session_cookie(request, response, auth_service.create_access_token(updated))
     return UserOut.from_user(updated)
 
 

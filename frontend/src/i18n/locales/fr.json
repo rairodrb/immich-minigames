@@ -324,6 +324,7 @@
       "title": "Profil",
       "memberSince": "Membre depuis {{date}}",
       "logout": "Se déconnecter",
+      "logoutEverywhere": "Se déconnecter de tous les appareils",
       "edit": "Éditer le profil",
       "save": "Enregistrer les modifications",
       "saved": "Profil mis à jour",

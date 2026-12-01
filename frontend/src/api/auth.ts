@@ -28,6 +28,11 @@ export async function logout(): Promise<void> {
   await apiClient.post("/auth/logout")
 }
 
+// Revokes every session of the account, this one included, and drops every push subscription.
+export async function logoutAll(): Promise<void> {
+  await apiClient.post("/auth/logout-all")
+}
+
 // skipAuthRedirect (client.ts) - called on every mount by AuthProvider to check for an existing
 // session; a 401 here just means "logged out", not an expired session to redirect away from.
 export async function getMe(): Promise<User> {

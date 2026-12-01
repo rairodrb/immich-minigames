@@ -4,13 +4,16 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPO_ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=_REPO_ROOT_ENV_FILE, extra="ignore")
+    # hide_input_in_errors: a startup validation error (e.g. a too-short JWT_SECRET) must not print
+    # the secret it rejected into the logs.
+    model_config = SettingsConfigDict(env_file=_REPO_ROOT_ENV_FILE, extra="ignore", hide_input_in_errors=True)
 
     # The backend's single DB role (see scripts/bootstrap_db_role.py, which provisions it): read-only
     # on Immich's own database, full control on this app's own database. Never
@@ -45,8 +48,10 @@ class Settings(BaseSettings):
 
     # Signs/verifies this app's own login JWT (services/auth_service.py) - unrelated to Immich.
     # Generate with `openssl rand -hex 32`. Rotating it invalidates every existing session (no
-    # server-side session table to selectively revoke, see docs/ARCHITECTURE/BACKEND.md).
-    jwt_secret: str
+    # server-side session table to selectively revoke, see docs/ARCHITECTURE/BACKEND.md). At least
+    # 32 characters, or the backend refuses to start: HS256 is only as strong as this secret, and
+    # anyone who brute-forces it can mint a session for any account.
+    jwt_secret: str = Field(min_length=32)
     jwt_expire_days: int = 30
     # Whether the session cookie is marked Secure (HTTPS-only). False by default because the dev
     # stack and docker-compose.app.yml both serve plain HTTP - set to true if this is deployed

@@ -8,7 +8,7 @@ is mandatory (see services/games_service.py).
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import func
+from sqlalchemy import Index, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from persistence.base import Base
@@ -18,8 +18,10 @@ class UserModel(Base):
     __tablename__ = "users"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    # Always stored lowercased (api/auth_schemas.py normalizes it), so the plain unique constraint
+    # is already case-insensitive.
     email: Mapped[str] = mapped_column(unique=True)
-    username: Mapped[str] = mapped_column(unique=True)
+    username: Mapped[str]
     full_name: Mapped[str]
     password_hash: Mapped[str]
     # Cosmetic avatar: a Person id from the Immich library, shown in the header's user circle.
@@ -31,9 +33,16 @@ class UserModel(Base):
     # through a registration/profile endpoint.
     is_admin: Mapped[bool] = mapped_column(default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    # Session revocation - set on every password change (AuthService.change_password
-    # and, later, the reset-password flow); services/auth_service.py rejects any JWT whose `iat`
-    # predates this, which is the only way to invalidate other devices' sessions without a
-    # server-side session table. NULL for every pre-existing account until its first password
-    # change - see the migration (0010) and get_user_from_token for how that NULL is handled.
+    # When the password itself last changed (AuthService.change_password/reset_password). NULL
+    # until the first change.
     password_changed_at: Mapped[datetime | None] = mapped_column(default=None)
+    # Session revocation cutoff: services/auth_service.py rejects any JWT whose `iat` predates it -
+    # the only way to invalidate other devices' sessions without a server-side session table. Set
+    # by "log out everywhere" (AuthService.revoke_sessions) and by every password change/reset.
+    # NULL means nothing has been revoked yet - see migration 0017.
+    sessions_valid_after: Mapped[datetime | None] = mapped_column(default=None)
+
+
+# Usernames keep the casing their owner chose, but are unique case-insensitively (`Admin` and
+# `admin` can't coexist) - see migration 0016.
+Index("uq_users_username_lower", func.lower(UserModel.username), unique=True)

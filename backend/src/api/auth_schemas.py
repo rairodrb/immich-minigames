@@ -2,15 +2,21 @@
 persistence.users.UserModel so the password hash never has a path to the HTTP response."""
 
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, EmailStr, Field
 
 from persistence.users import UserModel
+from services.auth_service import normalize_email
+
+# EmailStr only lowercases the domain; the whole address is lowercased so `Foo@x.com` and
+# `foo@x.com` are one account (and one login rate-limit bucket).
+NormalizedEmail = Annotated[EmailStr, AfterValidator(normalize_email)]
 
 
 class RegisterIn(BaseModel):
-    email: EmailStr
+    email: NormalizedEmail
     username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_-]+$")
     full_name: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=8, max_length=128)
@@ -20,7 +26,7 @@ class RegisterIn(BaseModel):
 
 
 class LoginIn(BaseModel):
-    email: EmailStr
+    email: NormalizedEmail
     password: str
 
 

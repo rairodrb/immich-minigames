@@ -14,7 +14,7 @@ import { useAuth } from "./useAuth"
 export function ProfilePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { user, logout } = useAuth()
+  const { user, logout, logoutEverywhere } = useAuth()
   const [busy, setBusy] = useState(false)
   const [showRecentGames, setShowRecentGames] = useState(false)
 
@@ -23,10 +23,10 @@ export function ProfilePage() {
   // runtime.
   if (!user) return null
 
-  async function handleLogout() {
+  async function handleLogout(everywhere: boolean) {
     setBusy(true)
     try {
-      await logout()
+      await (everywhere ? logoutEverywhere() : logout())
       navigate("/")
     } finally {
       setBusy(false)
@@ -90,10 +90,18 @@ export function ProfilePage() {
       <Button
         variant="secondary"
         className="mt-3 w-full py-2.5"
-        onClick={handleLogout}
+        onClick={() => handleLogout(false)}
         disabled={busy}
       >
         {t("auth.profile.logout")}
+      </Button>
+      <Button
+        variant="secondary"
+        className="mt-3 w-full py-2.5"
+        onClick={() => handleLogout(true)}
+        disabled={busy}
+      >
+        {t("auth.profile.logoutEverywhere")}
       </Button>
 
       {showRecentGames && <RecentGamesModal onClose={() => setShowRecentGames(false)} />}

@@ -1,9 +1,12 @@
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from conftest import mint_invite_code
+from sqlalchemy import func, select
 
-from services.notifications.runner import _mark_delivered, _seconds_until_midnight
+from config import get_settings
+from persistence.notifications import NotificationDeliveryModel
+from services.notifications.runner import _mark_delivered, _seconds_until_midnight, run_tick
 
 
 def _register_user(auth_service):
@@ -52,3 +55,36 @@ class TestMarkDelivered:
         user = _register_user(auth_service)
         _mark_delivered(db_session, user.id, "birthdays", date(2026, 1, 5))
         assert _mark_delivered(db_session, user.id, "birthdays", date(2026, 1, 6)) is True
+
+    def test_a_test_run_always_sends_and_records_nothing(self, db_session, auth_service):
+        user = _register_user(auth_service)
+        today = date(2026, 1, 5)
+        _mark_delivered(db_session, user.id, "birthdays", today)
+
+        assert _mark_delivered(db_session, user.id, "birthdays", today, test_run=True) is True
+        assert _mark_delivered(db_session, user.id, "album_anniversary", today, test_run=True) is True
+        recorded = db_session.scalar(
+            select(func.count())
+            .select_from(NotificationDeliveryModel)
+            .where(NotificationDeliveryModel.user_id == user.id)
+        )
+        assert recorded == 1
+
+
+class TestTestRunTick:
+    def test_a_simulated_future_tick_does_not_prune_real_deliveries(
+        self, db_session, auth_service, immich_service, ml_service
+    ):
+        user = _register_user(auth_service)
+        delivered_on = date(2026, 1, 5)
+        _mark_delivered(db_session, user.id, "birthdays", delivered_on)
+
+        # 14:00 is album_anniversary's slot, so the tick does run (and would prune) - far enough
+        # in the future that this row is past the retention window.
+        simulated = datetime.combine(delivered_on + timedelta(days=365), datetime.min.time()).replace(hour=14)
+        run_tick(db_session, get_settings(), immich_service, ml_service, simulated, only_user_id=user.id)
+
+        still_there = db_session.scalar(
+            select(NotificationDeliveryModel.id).where(NotificationDeliveryModel.user_id == user.id)
+        )
+        assert still_there is not None

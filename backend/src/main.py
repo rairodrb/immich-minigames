@@ -17,6 +17,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from api.api import router
 from api.auth_middleware import AuthMiddleware
+from api.csrf_middleware import CsrfHeaderMiddleware
 from api.deps import get_embedding_job_runner, get_notification_runner
 from api.error_handlers import register_error_handlers
 from api.rate_limit import limiter, session_or_ip_key
@@ -65,6 +66,8 @@ app.add_middleware(SlowAPIMiddleware)
 # registration order) - an unauthenticated request to a protected route 401s immediately without
 # touching rate-limit state at all, rather than being rate-limited on its way to a 401 anyway.
 app.add_middleware(AuthMiddleware)
+# Outside AuthMiddleware: a cross-site forgery is refused before it even reaches session lookup.
+app.add_middleware(CsrfHeaderMiddleware)
 # Added last so it's the outermost of all (same reverse-registration-order reasoning as above) -
 # it measures/logs the 401s AuthMiddleware cuts too, not just what makes it past it.
 app.add_middleware(RequestLogMiddleware)

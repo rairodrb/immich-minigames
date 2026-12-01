@@ -324,6 +324,7 @@
       "title": "Perfil",
       "memberSince": "Miembro desde {{date}}",
       "logout": "Cerrar sesión",
+      "logoutEverywhere": "Cerrar sesión en todos los dispositivos",
       "edit": "Editar perfil",
       "save": "Guardar cambios",
       "saved": "Perfil actualizado",

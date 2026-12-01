@@ -1,3 +1,11 @@
+# The scheme the browser actually used: an outer TLS-terminating proxy's X-Forwarded-Proto when
+# there is one, else this nginx's own. Only informational for the backend (its startup check that
+# COOKIE_SECURE matches an HTTPS deployment), so passing a client-supplied value through is fine.
+map $http_x_forwarded_proto $forwarded_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
 server {
     listen 80;
     server_name _;
@@ -40,6 +48,12 @@ server {
     # embedded DNS (127.0.0.11) plus a variable defers resolution to request time instead.
     resolver 127.0.0.11 valid=10s;
 
+    # Client IP for the backend's per-IP rate limits. Empty unless TRUSTED_PROXIES is set, in which
+    # case it holds set_real_ip_from/real_ip_header directives so $remote_addr becomes the real
+    # client behind that outer proxy (Caddy/Nginx/Traefik...) instead of the proxy itself - generated
+    # at container start by docker-entrypoint.d/15-trusted-proxies.sh.
+    include /etc/nginx/real_ip.conf;
+
     location /api/ {
         # No URI suffix on proxy_pass here on purpose: with a variable target, nginx's usual
         # location-prefix-for-proxy_pass-URI rewriting doesn't apply (it silently truncates the
@@ -49,6 +63,13 @@ server {
         proxy_pass $backend_upstream;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
+        # Overwritten, never appended ($proxy_add_x_forwarded_for): the backend trusts this header
+        # outright (docker-compose.app.yml's FORWARDED_ALLOW_IPS), so it must hold exactly one value
+        # this nginx vouches for - a client-sent X-Forwarded-For would otherwise let anyone pick
+        # their own rate-limit bucket. Who to believe about the client behind an outer proxy is
+        # decided above (real_ip.conf), before $remote_addr gets here.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
     }
 
     # Vite puts every hashed build output under /assets/ (confirmed against a real `npm run

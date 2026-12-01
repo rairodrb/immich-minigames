@@ -27,7 +27,11 @@ from services.errors import (
 )
 from services.game_settings_service import InvalidGameSettingValueError, UnknownGameSettingError
 from services.invite_service import InvalidInviteError, InviteNotFoundError
-from services.notifications import NoPushSubscriptionsError, PushSendFailedError
+from services.notifications import (
+    NoPushSubscriptionsError,
+    PushSendFailedError,
+    PushSubscriptionOwnedByAnotherUserError,
+)
 from services.notifications.endpoint_safety import PushEndpointRejectedError
 from services.notifications.sender import PushNotConfiguredError
 from services.reports_service import InvalidReportReasonError, ReportNotFoundError
@@ -58,6 +62,7 @@ EXCEPTION_STATUS: dict[type[Exception], int] = {
     PushNotConfiguredError: 503,
     NoPushSubscriptionsError: 404,
     PushSendFailedError: 502,
+    PushSubscriptionOwnedByAnotherUserError: 409,
 }
 
 

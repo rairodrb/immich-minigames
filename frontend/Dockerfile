@@ -12,6 +12,7 @@ FROM nginx:alpine
 
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY --chmod=755 docker-entrypoint.d/15-trusted-proxies.sh /docker-entrypoint.d/15-trusted-proxies.sh
 
 EXPOSE 80
 
