@@ -10,9 +10,17 @@ import { ExpirationPlugin } from "workbox-expiration"
 import type { WorkboxPlugin } from "workbox-core"
 import { urlBase64ToUint8Array } from "./pwa/base64"
 import { API_CACHE_NAME } from "./pwa/cacheNames"
+import { SKIP_WAITING_MESSAGE } from "./pwa/messages"
 import { isConfigPath, isStaticAssetPath, isThumbnailPath } from "./pwa/routeMatchers"
 
-self.skipWaiting()
+// A new deploy's worker installs and then stays `waiting` - the old one keeps serving its own
+// precache, so a tab mid-game can still import() any chunk it references. The page asks it to
+// activate only at a moment where reloading can't interrupt a round (see pwa/register.ts).
+self.addEventListener("message", (event) => {
+  if (event.data?.type === SKIP_WAITING_MESSAGE) {
+    self.skipWaiting()
+  }
+})
 clientsClaim()
 
 const STATIC_CACHE = "minigames-static-v1"

@@ -9,6 +9,7 @@ import { SignupPage } from "./auth/SignupPage"
 import { DailyGameRoute } from "./menu/DailyGameRoute"
 import { GameRoute } from "./menu/GameRoute"
 import { MainMenu } from "./menu/MainMenu"
+import { useApplyUpdateOnNavigate } from "./pwa/useApplyUpdateOnNavigate"
 import { ThemeProvider } from "./theme/ThemeProvider"
 
 // Lazy-loaded: none of these are the entry path a session
@@ -40,10 +41,17 @@ const LeaderboardPage = lazy(() =>
   import("./menu/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })),
 )
 
+// Renders nothing - only here because the hook needs to sit inside <BrowserRouter>.
+function ApplyUpdateOnNavigate() {
+  useApplyUpdateOnNavigate()
+  return null
+}
+
 function App() {
   return (
     <ThemeProvider>
       <BrowserRouter>
+        <ApplyUpdateOnNavigate />
         <AuthProvider>
           <Suspense fallback={<div className="min-h-dvh bg-app-bg" />}>
             <Routes>
