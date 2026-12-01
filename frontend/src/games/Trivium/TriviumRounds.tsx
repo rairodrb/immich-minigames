@@ -103,7 +103,7 @@ export function TriviumRounds({ game, onBack }: RoundsComponentProps) {
   const entity = entityFor(round)
 
   const media: TriviumBoardMedia = assetPhotoSrc
-    ? { kind: "asset", src: assetPhotoSrc }
+    ? { kind: "asset", roundId: round.id, src: assetPhotoSrc }
     : personThumbnailSrc
       ? { kind: "person", src: personThumbnailSrc }
       : { kind: "none" }

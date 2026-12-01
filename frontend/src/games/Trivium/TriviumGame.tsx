@@ -326,7 +326,7 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
 
   return (
     <TriviumBoard
-      media={boardMedia(personThumbnailSrc, assetPhotoSrc, setAssetPhotoReady)}
+      media={boardMedia(round.id, personThumbnailSrc, assetPhotoSrc, setAssetPhotoReady)}
       questionWords={questionWords}
       revealedWordCount={revealedWordCount}
       hasPersonAlternatives={hasPersonAlternatives}
@@ -368,11 +368,12 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
 }
 
 function boardMedia(
+  roundId: string,
   personSrc: string | null,
   assetSrc: string | null,
   onAssetReadyChange: (ready: boolean) => void,
 ): TriviumBoardMedia {
-  if (assetSrc) return { kind: "asset", src: assetSrc, onReadyChange: onAssetReadyChange }
+  if (assetSrc) return { kind: "asset", roundId, src: assetSrc, onReadyChange: onAssetReadyChange }
   if (personSrc) return { kind: "person", src: personSrc }
   return { kind: "none" }
 }

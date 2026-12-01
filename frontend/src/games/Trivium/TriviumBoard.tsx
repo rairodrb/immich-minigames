@@ -9,7 +9,11 @@ import type { QuestionSegment } from "./questionText"
 export type TriviumBoardMedia =
   | { kind: "none" }
   | { kind: "person"; src: string | null }
-  | { kind: "asset"; src: string; onReadyChange?: (ready: boolean) => void }
+  // roundId keys the AssetPhoto, so each round gets a fresh instance whose load state starts over.
+  // Reusing one across rounds left onReadyChange silent whenever its status didn't change - the
+  // same photo twice in a row, or a new one the browser already had decoded - and the live game,
+  // which resets its "photo ready" flag on every new round, then waited for it forever.
+  | { kind: "asset"; roundId: string; src: string; onReadyChange?: (ready: boolean) => void }
 
 interface TriviumBoardProps {
   media: TriviumBoardMedia
@@ -92,7 +96,12 @@ export function TriviumBoard({
             // in height only when the card has to give - AssetPhoto is object-contain, so the photo
             // letterboxes instead of cropping.
             <div className="relative mx-auto aspect-square min-h-24 w-full max-w-[min(80vw,24rem)] shrink overflow-hidden rounded-2xl md:max-w-md short-wide:mx-0 short-wide:h-full short-wide:w-auto short-wide:max-w-[55%] short-wide:flex-none">
-              <AssetPhoto src={media.src} alt="" onReadyChange={media.onReadyChange} />
+              <AssetPhoto
+                key={media.roundId}
+                src={media.src}
+                alt=""
+                onReadyChange={media.onReadyChange}
+              />
             </div>
           )}
           {/* Every word is always laid out in its final place; only its opacity follows the reveal,

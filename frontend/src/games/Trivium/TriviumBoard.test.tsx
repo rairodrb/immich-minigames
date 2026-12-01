@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
 
 import { TriviumBoard } from "./TriviumBoard"
 import { questionSegments } from "./questionText"
@@ -47,5 +47,30 @@ describe("TriviumBoard", () => {
     renderBoard()
     const spans = screen.getByTestId("trivium-question").querySelectorAll("span")
     expect([...spans].every((s) => s.className.includes("opacity-100"))).toBe(true)
+  })
+
+  it("reports the photo as loading again on a new round even when the photo is the same", () => {
+    // The live game resets its "photo ready" flag on every new round and only reveals the question
+    // once onReadyChange says ready again - so a new round must always produce a fresh report, even
+    // when nothing about the photo itself changed.
+    const onReadyChange = vi.fn()
+    const media = (roundId: string) =>
+      ({ kind: "asset", roundId, src: "/api/assets/a1/thumbnail", onReadyChange }) as const
+    const { rerender } = renderBoard({ media: media("r1") })
+    fireEvent.load(screen.getByRole("presentation", { hidden: true }))
+    expect(onReadyChange).toHaveBeenLastCalledWith(true)
+
+    onReadyChange.mockClear()
+    rerender(
+      <TriviumBoard
+        media={media("r2")}
+        questionWords={words}
+        hasPersonAlternatives={false}
+        alternatives={<button type="button">Option</button>}
+      />,
+    )
+    expect(onReadyChange).toHaveBeenCalledWith(false)
+    fireEvent.load(screen.getByRole("presentation", { hidden: true }))
+    expect(onReadyChange).toHaveBeenLastCalledWith(true)
   })
 })
