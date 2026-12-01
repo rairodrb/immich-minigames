@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
 
 _REPO_ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
@@ -33,6 +34,13 @@ class Settings(BaseSettings):
     db_app_database_name: str = "minigames"
     db_host: str = "localhost"
     db_port: int = 5432
+    # Upper bound on any single query against Immich's database (persistence/immich_db.py), so a
+    # runaway query can't hold a worker thread and load the Postgres Immich itself depends on
+    # indefinitely. Generous on purpose - a big library's legitimate aggregations over asset_face
+    # must fit. 0 disables it. Not applied to this app's own database: there, requests
+    # legitimately wait on pg_advisory_xact_lock while another one builds the daily challenge, and
+    # a statement timeout would cancel that wait.
+    immich_db_statement_timeout_seconds: int = Field(default=30, ge=0)
 
     # Used to call Immich's own REST API (not Postgres) to serve image bytes - see
     # docs/ARCHITECTURE/IMMICH.md's "Dos formas de hablar con Immich". Create the key from Immich
@@ -138,10 +146,16 @@ class Settings(BaseSettings):
     # Two databases, one role. Deliberately no single `db_url` property: an ambiguous name pointing
     # at one of two databases is exactly the class of mistake the split exists to rule out.
     def _db_url(self, database: str) -> str:
-        return (
-            f"postgresql+psycopg://{self.db_app_username}:{self.db_app_password}"
-            f"@{self.db_host}:{self.db_port}/{database}"
-        )
+        # URL.create + render_as_string percent-encodes each part - interpolating the raw values
+        # would let a password containing "@", "/", ":" or "%" be misparsed as part of the host.
+        return URL.create(
+            "postgresql+psycopg",
+            username=self.db_app_username,
+            password=self.db_app_password,
+            host=self.db_host,
+            port=self.db_port,
+            database=database,
+        ).render_as_string(hide_password=False)
 
     @property
     def immich_db_url(self) -> str:

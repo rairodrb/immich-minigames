@@ -49,8 +49,10 @@ limiter = Limiter(key_func=session_or_ip_key, storage_uri=get_settings().rate_li
 GAME_ACTION_LIMIT = "30/minute"
 # /persons/search - ILIKE + translate() over the full `person` table.
 SEARCH_LIMIT = "60/minute"
-# Both thumbnail proxies - each also makes a real outbound HTTP call to Immich.
-THUMBNAIL_LIMIT = "60/minute"
+# Both thumbnail proxies - each also makes a real outbound HTTP call to Immich. Generous because a
+# single legitimate screen can load many at once (Timeline's round review shows every card on the
+# board), and the frontend doesn't retry on a 429 - it would just show broken images.
+THUMBNAIL_LIMIT = "300/minute"
 # POST /reports - a player flagging bad metadata; cheap (a single INSERT) but still bounded like
 # every other write endpoint.
 REPORT_LIMIT = "20/minute"

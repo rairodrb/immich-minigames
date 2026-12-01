@@ -268,6 +268,7 @@ class AuthService:
             raise InvalidCredentialsError("current password is incorrect") from exc
         user.password_hash = _hasher.hash(new_password)
         user.password_changed_at = user.sessions_valid_after = datetime.now(UTC)
+        self._invite_service.discard_pending_password_resets(user.id)
         self._session.commit()
         audit("password_change_ok", user_id=str(user.id))
         return user
@@ -292,6 +293,9 @@ class AuthService:
             raise InvalidInviteError("invalid or expired reset link")
         user.password_hash = _hasher.hash(new_password)
         user.password_changed_at = user.sessions_valid_after = datetime.now(UTC)
+        # The token just used is already marked used_at by consume_invite, so this only drops
+        # other links still pending for the account.
+        self._invite_service.discard_pending_password_resets(user.id)
         self._session.commit()
         audit("password_reset_ok", user_id=str(user.id))
         return user

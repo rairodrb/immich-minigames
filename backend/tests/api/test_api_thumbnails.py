@@ -3,6 +3,7 @@ from uuid import uuid4
 import httpx
 
 from api.deps import get_immich_service
+from api.rate_limit import THUMBNAIL_LIMIT
 from main import app
 
 _IMMICH_ETAG = 'W/"74add-19f4f7b7688"'
@@ -90,19 +91,23 @@ class TestProxyThumbnailCaching:
         assert _get(logged_client, _FakeImmichService(status=401)).status_code == 502
 
 
+# "300/minute" -> 300. Read from the real setting rather than hardcoded, so the test tracks it.
+_PER_MINUTE = int(THUMBNAIL_LIMIT.split("/")[0])
+
+
 class TestRateLimit:
     def test_person_thumbnail_returns_429_after_the_limit(self, logged_client):
         person_id = uuid4()
 
-        responses = [logged_client.get(f"/api/v1/people/{person_id}/thumbnail") for _ in range(61)]
+        responses = [logged_client.get(f"/api/v1/people/{person_id}/thumbnail") for _ in range(_PER_MINUTE + 1)]
 
-        assert all(r.status_code == 404 for r in responses[:60])
-        assert responses[60].status_code == 429
+        assert all(r.status_code == 404 for r in responses[:-1])
+        assert responses[-1].status_code == 429
 
     def test_asset_thumbnail_returns_429_after_the_limit(self, logged_client):
         asset_id = uuid4()
 
-        responses = [logged_client.get(f"/api/v1/assets/{asset_id}/thumbnail") for _ in range(61)]
+        responses = [logged_client.get(f"/api/v1/assets/{asset_id}/thumbnail") for _ in range(_PER_MINUTE + 1)]
 
-        assert all(r.status_code == 404 for r in responses[:60])
-        assert responses[60].status_code == 429
+        assert all(r.status_code == 404 for r in responses[:-1])
+        assert responses[-1].status_code == 429

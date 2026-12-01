@@ -18,6 +18,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 
 from config import get_settings
+from persistence.base import DB_CONNECT_TIMEOUT_SECONDS
 
 
 @lru_cache(maxsize=1)
@@ -25,4 +26,9 @@ def get_immich_engine() -> Engine:
     """SQLAlchemy's default pool size (5 + 10 overflow), same as base.py's own engine - image bytes
     come from Immich's REST API, never this database, so nothing here waits on HTTP while holding a
     connection."""
-    return create_engine(get_settings().immich_db_url, pool_pre_ping=True)
+    settings = get_settings()
+    connect_args: dict[str, object] = {"connect_timeout": DB_CONNECT_TIMEOUT_SECONDS}
+    if settings.immich_db_statement_timeout_seconds > 0:
+        timeout_ms = settings.immich_db_statement_timeout_seconds * 1000
+        connect_args["options"] = f"-c statement_timeout={timeout_ms}"
+    return create_engine(settings.immich_db_url, pool_pre_ping=True, connect_args=connect_args)

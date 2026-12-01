@@ -33,6 +33,11 @@ class Base(DeclarativeBase):
     type_annotation_map = {datetime: DateTime(timezone=True)}
 
 
+# Fail fast with a clear error when Postgres is unreachable, instead of libpq's default of waiting
+# indefinitely. Shared by both engines (this one and persistence/immich_db.py's).
+DB_CONNECT_TIMEOUT_SECONDS = 10
+
+
 @lru_cache(maxsize=1)
 def get_app_engine() -> Engine:
     """Engine for this app's own database. The backend runs two pools, one per database - this one
@@ -50,7 +55,7 @@ def get_app_engine() -> Engine:
     return create_engine(
         get_settings().app_db_url,
         pool_pre_ping=True,
-        connect_args={"options": "-c timezone=UTC"},
+        connect_args={"options": "-c timezone=UTC", "connect_timeout": DB_CONNECT_TIMEOUT_SECONDS},
     )
 
 
@@ -66,7 +71,10 @@ def init_db(engine: Engine | None = None) -> None:
 
 
 def reset_db(engine: Engine | None = None) -> None:
-    """Drops and recreates this app's tables. Dev/test convenience only."""
+    """Drops and recreates this app's tables. Test-only: refuses any database whose name doesn't
+    end in `_test`, so a run whose config points at a real installation can't wipe it."""
     engine = engine or get_app_engine()
+    if not (engine.url.database or "").endswith("_test"):
+        raise RuntimeError(f"refusing to reset database '{engine.url.database}': its name doesn't end in '_test'")
     Base.metadata.drop_all(engine)
     init_db(engine)

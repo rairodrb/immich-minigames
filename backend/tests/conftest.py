@@ -3,21 +3,29 @@ These are integration tests against the real dev Immich Postgres brought up by
 docker-compose.yml (see docs/ARCHITECTURE/IMMICH.md) - it's seeded with real test data
 specifically to exercise these queries. Run `docker compose up -d` first.
 
-Tests that touch this app's own tables (games/rounds) run against this app's OWN database on that
-same Postgres instance - a different database from Immich's, hence the two engine fixtures below.
-Its tables are dropped and recreated once per test session (_reset_own_db) since this is
-disposable dev data, not something to preserve.
+Tests that touch this app's own tables (games/rounds) run against a dedicated test database on that
+same Postgres instance (`minigames_test`, never the one the .env points the backend at) - a
+different database from Immich's, hence the two engine fixtures below. Its tables are dropped and
+recreated once per test session (_reset_own_db), and persistence/base.py's reset_db refuses to do
+that to any database whose name doesn't end in `_test`.
 
-That database has to exist before any of this works. Provision it once with:
-    docker compose -f docker-compose.app.yml run --rm db-init
+That database has to exist before any of this works. Provision it once (from the repo root) with:
+    DB_APP_DATABASE_NAME=minigames_test docker compose -f docker-compose.app.yml run --rm db-init
 """
 
 import logging
+import os
 import uuid
 
 import pytest
+
+# Before anything below imports config: Settings is cached on first use, and an env var beats the
+# .env file - so every engine the tests build points at the test database, never the dev/real one.
+if not os.environ.get("DB_APP_DATABASE_NAME", "").endswith("_test"):
+    os.environ["DB_APP_DATABASE_NAME"] = "minigames_test"
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 
 from api.csrf_middleware import CSRF_HEADER
 from api.rate_limit import limiter
@@ -40,6 +48,8 @@ from services.invite_service import InviteService
 from services.ml_service import MLService
 from services.reports_service import ReportsService
 from services.scores_service import ScoresService
+
+_PROVISION_TEST_DB = "DB_APP_DATABASE_NAME=minigames_test docker compose -f docker-compose.app.yml run --rm db-init"
 
 
 class _LogCapture(logging.Handler):
@@ -110,7 +120,17 @@ def ml_service(immich_engine):
 
 @pytest.fixture(scope="session", autouse=True)
 def _reset_own_db():
-    reset_db(get_app_engine())
+    engine = get_app_engine()
+    try:
+        with engine.connect():
+            pass
+    except OperationalError as exc:
+        pytest.exit(
+            f"Can't connect to the test database '{engine.url.database}' ({exc.orig}). "
+            f"Provision it once from the repo root with:\n    {_PROVISION_TEST_DB}",
+            returncode=1,
+        )
+    reset_db(engine)
 
 
 # Fixed, not randomized like every other test account (`_register`/`logged_client` suffix a fresh
