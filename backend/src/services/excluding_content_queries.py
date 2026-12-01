@@ -28,8 +28,12 @@ What differs between the two wrappers is injected, not duplicated per subclass:
 
 Composes: daily_challenge_service.py wraps a _ReportsExcludingImmichService around a
 _ExcludingImmichService (see DailyChallengeService._build_spec's own comment on why the no-repeat
-window has to be the *inner* one), which only works because both satisfy the exact same
-ContentQueries shape - this base is what guarantees that."""
+window has to be the *inner* one). For that to work every overridden method must declare, as an
+explicit parameter, each exclusion kwarg it widens - an outer wrapper passes it explicitly, so if
+the inner one let it fall into **kwargs and then passed its own value too, Python would raise
+"got multiple values for keyword argument". Each override unions the caller's value with its own
+extra ids (and keeps the caller's value on the unfiltered retry); the nested-composition tests
+pin this for all five methods."""
 
 from typing import Any
 from uuid import UUID
@@ -87,25 +91,43 @@ class ExcludingContentQueries:
         return result
 
     def get_random_asset_with_named_faces(
-        self, *, exclude_asset_ids: frozenset[UUID] = frozenset(), **kwargs: Any
+        self,
+        *,
+        exclude_asset_ids: frozenset[UUID] = frozenset(),
+        exclude_person_ids: frozenset[UUID] = frozenset(),
+        **kwargs: Any,
     ) -> Any:
         extra_assets = self._asset_exclusion()
         extra_persons = self._named_face_person_exclusion()
         result = self._inner.get_random_asset_with_named_faces(
-            exclude_asset_ids=exclude_asset_ids | extra_assets, exclude_person_ids=extra_persons, **kwargs
+            exclude_asset_ids=exclude_asset_ids | extra_assets,
+            exclude_person_ids=exclude_person_ids | extra_persons,
+            **kwargs,
         )
         if not result and (extra_assets or extra_persons) and self._retry_without_exclusion:
-            result = self._inner.get_random_asset_with_named_faces(exclude_asset_ids=exclude_asset_ids, **kwargs)
+            result = self._inner.get_random_asset_with_named_faces(
+                exclude_asset_ids=exclude_asset_ids, exclude_person_ids=exclude_person_ids, **kwargs
+            )
         return result
 
-    def has_named_faces_asset(self, *, exclude_asset_ids: frozenset[UUID] = frozenset(), **kwargs: Any) -> Any:
+    def has_named_faces_asset(
+        self,
+        *,
+        exclude_asset_ids: frozenset[UUID] = frozenset(),
+        exclude_person_ids: frozenset[UUID] = frozenset(),
+        **kwargs: Any,
+    ) -> Any:
         extra_assets = self._asset_exclusion()
         extra_persons = self._named_face_person_exclusion()
         result = self._inner.has_named_faces_asset(
-            exclude_asset_ids=exclude_asset_ids | extra_assets, exclude_person_ids=extra_persons, **kwargs
+            exclude_asset_ids=exclude_asset_ids | extra_assets,
+            exclude_person_ids=exclude_person_ids | extra_persons,
+            **kwargs,
         )
         if not result and (extra_assets or extra_persons) and self._retry_without_exclusion:
-            result = self._inner.has_named_faces_asset(exclude_asset_ids=exclude_asset_ids, **kwargs)
+            result = self._inner.has_named_faces_asset(
+                exclude_asset_ids=exclude_asset_ids, exclude_person_ids=exclude_person_ids, **kwargs
+            )
         return result
 
     def __getattr__(self, name: str) -> Any:
