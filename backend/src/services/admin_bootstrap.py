@@ -1,6 +1,10 @@
 """Admin promotion - run once per backend startup (see main.py's startup event), not tied to any
 request. Promotion only: never creates an account, only flips is_admin on one that already
-registered normally via AuthService.register."""
+registered normally via AuthService.register.
+
+Never demotes either: changing or clearing ADMIN_EMAIL leaves the previous admin as admin (a
+deliberate choice - a typo'd or briefly-missing env var can't lock the installation out of its
+admin panel). Revoking it is a manual `UPDATE minigames.users SET is_admin = false WHERE ...`."""
 
 import logging
 

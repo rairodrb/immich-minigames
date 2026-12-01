@@ -85,6 +85,11 @@ class GamesService:
         """The game row locked FOR UPDATE until this request's transaction ends, rebuilt with
         everything playing a round needs - the only load play_loaded_round accepts."""
         game_row = _owned(self._repository.get_for_update(game_id), game_id, user)
+        # An abandoned game is over even though it never finished - a stale tab must not be able
+        # to keep playing it, or it would end up finished and abandoned at once and count towards
+        # records/leaderboards.
+        if game_row.abandoned:
+            raise RoundNotPendingError(f"game {game_id} was abandoned")
         return self._factory.from_row(game_row)
 
 

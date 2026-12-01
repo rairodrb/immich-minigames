@@ -11,6 +11,7 @@ from domain.person import Person
 from games.errors import NotEnoughContentError
 from games.immichdle import PersondleGame, PersonSnapshot
 from games.immichdle.persondle import build_spec
+from services.reports_service import ReportExclusions, _ReportsExcludingImmichService
 
 
 class TestPersondleGameWithTarget:
@@ -74,3 +75,61 @@ class TestBuildSpecRequireBirthDate:
 
         with pytest.raises(NotEnoughContentError, match="require_birth_date is enabled"):
             build_spec(service, {"require_birth_date": 1})
+
+
+class _FilteringImmichService:
+    """Honors exclude_ids/limit/with_birthdate like the real get_persons, so the reports wrapper
+    around it behaves as it does in production."""
+
+    def __init__(self, persons: list[Person]) -> None:
+        self._persons = persons
+
+    def get_persons(self, *, exclude_ids=frozenset(), limit=1, with_birthdate=None, **kwargs):
+        pool = [p for p in self._persons if p.id not in exclude_ids]
+        if with_birthdate:
+            pool = [p for p in pool if p.birth_date is not None]
+        return pool[:limit]
+
+    def get_person_first_asset_date(self, person_id):
+        return None
+
+
+class TestAlternativeCheckUnderReportExclusion:
+    """Only one unreported named person left, plenty of reported ones: the reports wrapper only
+    retries unfiltered on an *empty* result, so a "limit=2 came back with fewer than 2" check
+    wrongly concluded there weren't enough people. Reported people are still guessable, so they do
+    count as alternatives."""
+
+    def _service(self, *, birth_date: date | None = None):
+        unreported = _fake_person(birth_date=birth_date)
+        reported = [_fake_person(), _fake_person(), _fake_person()]
+        wrapped = _ReportsExcludingImmichService(
+            _FilteringImmichService([unreported, *reported]),
+            ReportExclusions(person_ids=frozenset(p.id for p in reported)),
+        )
+        return wrapped, unreported
+
+    def test_a_live_game_starts(self):
+        service, unreported = self._service()
+        game = PersondleGame.start(id=uuid4(), immich_service=service)  # type: ignore[arg-type]
+        assert game.target.id == unreported.id
+
+    def test_a_live_game_with_require_birth_date_starts(self):
+        service, unreported = self._service(birth_date=date(1990, 1, 1))
+        game = PersondleGame.start(
+            id=uuid4(),
+            immich_service=service,
+            settings={"require_birth_date": 1},  # type: ignore[arg-type]
+        )
+        assert game.target.id == unreported.id
+
+    def test_the_daily_spec_builds(self):
+        service, unreported = self._service()
+        assert build_spec(service, {})["target"]["id"] == str(unreported.id)
+
+    def test_a_single_named_person_still_refuses_to_start(self):
+        wrapped = _ReportsExcludingImmichService(_FilteringImmichService([_fake_person()]), ReportExclusions())
+        with pytest.raises(NotEnoughContentError):
+            PersondleGame.start(id=uuid4(), immich_service=wrapped)  # type: ignore[arg-type]
+        with pytest.raises(NotEnoughContentError):
+            build_spec(wrapped, {})

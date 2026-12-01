@@ -246,19 +246,23 @@ class PersondleGame(BaseImmichdleGame):
                         "no named person with a birth date in Immich to start a Persondle game "
                         "(require_birth_date is enabled)"
                     )
-                if len(immich_service.get_persons(named_only=True, limit=2)) < 2:
-                    raise NotEnoughContentError("not enough named people in Immich to start a Persondle game")
                 target_person = target_people[0]
+                if not _has_other_named_person(immich_service, target_person.id):
+                    raise NotEnoughContentError("not enough named people in Immich to start a Persondle game")
             else:
                 # limit=2 in one call instead of a second get_persons just to check an alternative
                 # exists - that second query repeated the full asset_face aggregation for nothing
-                # more than an existence check.
+                # more than an existence check. Only falls back to the exact check when this one
+                # comes back short, which the reports wrapper can cause without the library
+                # actually lacking people (see _has_other_named_person).
                 target_people = immich_service.get_persons(
                     named_only=True, randomize=True, limit=2, asset_count_weight=asset_count_weight
                 )
-                if len(target_people) < 2:
+                if not target_people:
                     raise NotEnoughContentError("not enough named people in Immich to start a Persondle game")
                 target_person = target_people[0]
+                if len(target_people) < 2 and not _has_other_named_person(immich_service, target_person.id):
+                    raise NotEnoughContentError("not enough named people in Immich to start a Persondle game")
 
             target = PersonSnapshot.of(
                 target_person, first_asset_date=immich_service.get_person_first_asset_date(target_person.id)
@@ -303,6 +307,16 @@ class PersondleGame(BaseImmichdleGame):
         return PersondleRound(id=uuid4(), game_id=self.id, round_index=previous.round_index + 1, target=self.target)
 
 
+def _has_other_named_person(immich_service: ContentQueries, target_id: UUID) -> bool:
+    """Whether any named person besides the target exists - the target would otherwise be
+    trivially guessable. Phrased as "excluding the target, is anyone left" rather than "are there
+    at least 2" on purpose: through the reports wrapper (services/excluding_content_queries.py),
+    only an *empty* result retries without the report exclusion, so "limit=2" coming back with a
+    single unreported person would wrongly fail even with plenty of (reported, but still
+    guessable) people left."""
+    return bool(immich_service.get_persons(named_only=True, limit=1, exclude_ids=frozenset({target_id})))
+
+
 def build_spec(immich_service: ContentQueries, settings: dict[str, float]) -> dict[str, Any]:
     # Replicates PersondleGame.start()'s target-selection directly rather than driving a full game
     # instance, since there's no round sequence to precompute.
@@ -326,11 +340,10 @@ def build_spec(immich_service: ContentQueries, settings: dict[str, float]) -> di
     [target_person] = targets
     # Mirrors PersondleGame.start()'s has_alternative check - with exactly one named person the
     # normal game refuses to start (the target would be trivially guessable), so the daily must
-    # too. Phrased as "at least two named people exist" - equivalent to "someone besides the
-    # (named) target exists". When a no-repeat-window wrapper widens this query's exclusions the
-    # check can come out stricter than the real game's, but a failure then just triggers
-    # get_or_create_challenge's no-exclusion retry, where it's exact.
-    if len(immich_service.get_persons(named_only=True, limit=2)) < 2:
+    # too. When a no-repeat-window wrapper widens this query's exclusions the check can come out
+    # stricter than the real game's, but a failure then just triggers get_or_create_challenge's
+    # no-exclusion retry, where it's exact.
+    if not _has_other_named_person(immich_service, target_person.id):
         raise NotEnoughContentError("not enough named people in Immich to generate a daily Persondle challenge")
     target = PersonSnapshot.of(
         target_person, first_asset_date=immich_service.get_person_first_asset_date(target_person.id)

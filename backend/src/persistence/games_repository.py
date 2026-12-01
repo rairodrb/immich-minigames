@@ -107,7 +107,8 @@ class GameRepository:
                 GameModel.daily_challenge_id.is_(None),
             )
             .group_by(UserModel.id, UserModel.username, UserModel.skin_person_id)
-            .order_by(best_score.desc())
+            # Ties broken by username so rank and the top-15 cut are stable between requests.
+            .order_by(best_score.desc(), func.lower(UserModel.username))
             .limit(15)
         )
         if window != "all":
@@ -140,7 +141,8 @@ class GameRepository:
             .join(UserModel, UserModel.id == GameModel.user_id)
             .where(GameModel.daily_challenge_id == challenge_id, GameModel.finished.is_(True))
             .group_by(UserModel.id, UserModel.username, UserModel.skin_person_id)
-            .order_by(best_score.desc())
+            # Ties broken by username so rank and the top-15 cut are stable between requests.
+            .order_by(best_score.desc(), func.lower(UserModel.username))
             .limit(15)
         )
         return self._session.execute(stmt).all()

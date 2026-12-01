@@ -2,6 +2,8 @@ import pytest
 
 from games.geoguessr import GAME_TYPE as GEOGUESSR_TYPE
 from games.geoguessr import MODE_DISTANCE_BETWEEN_GUESS
+from games.immichdle import GAME_TYPE as IMMICHDLE_TYPE
+from games.immichdle import MODE_ALBUM, MODE_PERSON
 from games.more_or_less import GAME_TYPE as MORE_OR_LESS_TYPE
 from games.more_or_less import MODE_ALBUM_ASSETS, MODE_PERSON_ASSETS
 from persistence.game_settings import GameSettingsModel
@@ -83,6 +85,12 @@ class TestUpdateSettings:
     def test_value_below_min_raises(self, game_settings_service):
         with pytest.raises(InvalidGameSettingValueError):
             game_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"total_rounds": 0})
+
+    @pytest.mark.parametrize("mode", [MODE_PERSON, MODE_ALBUM])
+    def test_immichdle_wrong_guess_penalty_cannot_be_zero(self, game_settings_service, mode):
+        # A zero penalty means the game can never end by running out of points.
+        with pytest.raises(InvalidGameSettingValueError):
+            game_settings_service.update_settings(IMMICHDLE_TYPE, mode, {"wrong_guess_penalty": 0})
 
     def test_value_above_max_raises(self, game_settings_service):
         with pytest.raises(InvalidGameSettingValueError):

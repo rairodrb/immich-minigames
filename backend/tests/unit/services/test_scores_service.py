@@ -126,6 +126,30 @@ class TestLeaderboard:
         assert [e.username for e in ours] == [bob.username, carol.username, alice.username]
         assert [e.best_score for e in ours] == [90, 70, 50]
 
+    def test_ties_are_ordered_by_username_case_insensitively(
+        self, games_service, scores_service, db_session, auth_service
+    ):
+        # Far above any real score (and on a different game than test_limit_is_15's), so the three
+        # tied rows are guaranteed to make the top 15 together.
+        unique = uuid.uuid4().hex[:8]
+        users = [
+            auth_service.register(
+                email=f"{prefix.lower()}-{unique}@example.com",
+                username=f"{prefix}-{unique}",
+                full_name="Test User",
+                password="correct-horse-battery-staple",
+                invite_code=mint_invite_code(),
+            )
+            for prefix in ("zz", "Bb", "aa")
+        ]
+        for user in users:
+            self._seed_game(games_service, db_session, user_id=user.id, score=20_000_000)
+
+        entries = scores_service.get_leaderboard("more-or-less", "personAssets", "all")
+
+        ours = [e.username for e in entries if e.username in {u.username for u in users}]
+        assert ours == [f"aa-{unique}", f"Bb-{unique}", f"zz-{unique}"]
+
     def test_one_row_per_user_not_per_game(self, games_service, scores_service, db_session, auth_service):
         user = _register_user(auth_service)
         self._seed_game(games_service, db_session, user_id=user.id, score=30)

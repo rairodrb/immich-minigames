@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     # already registered (via /signup) with this email, services/admin_bootstrap.py flips their
     # is_admin flag to True on every backend startup. If no such account exists yet, it's a no-op
     # (register normally first, then restart the backend). None/unset means no admin is managed.
+    # Never demotes: changing or clearing it leaves the previous admin as admin (see
+    # services/admin_bootstrap.py).
     admin_email: str | None = None
 
     # Registration is invite-only (services/invite_service.py), but the very first
@@ -115,6 +117,13 @@ class Settings(BaseSettings):
     # name (e.g. America/Santiago). Unset: the process's own zone - the TZ env var, else the host's
     # /etc/localtime, else UTC - so existing installs that only set TZ keep their behavior.
     app_timezone: str | None = None
+
+    @field_validator("immich_server_url")
+    @classmethod
+    def _strip_trailing_slash(cls, value: str) -> str:
+        # Every caller appends a path starting with "/" - a trailing slash here would produce
+        # "//api/...".
+        return value.rstrip("/")
 
     @field_validator("app_timezone")
     @classmethod
@@ -154,7 +163,7 @@ class Settings(BaseSettings):
         address (e.g. host.docker.internal) that would otherwise leak into a browser-facing
         response."""
         if self.immich_external_url is None:
-            return self.immich_server_url.rstrip("/")
+            return self.immich_server_url
         return self.immich_external_url.rstrip("/") or None
 
     @property

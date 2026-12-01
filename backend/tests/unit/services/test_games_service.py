@@ -234,6 +234,20 @@ class TestPlayRound:
         with pytest.raises(RoundNotPendingError):
             games_service.play_round(game.id, user, first_round.id, "more")
 
+    def test_playing_an_abandoned_game_raises(self, games_service, auth_service):
+        # A stale tab still showing the old game must not be able to finish it after a new one of
+        # the same mode abandoned it.
+        user = _register_user(auth_service)
+        old = games_service.create_game(game_type="more-or-less", mode="personAssets", user_id=user.id)
+        games_service.create_game(game_type="more-or-less", mode="personAssets", user_id=user.id)
+        first_round = old.rounds[0]
+
+        with pytest.raises(RoundNotPendingError):
+            games_service.play_round(old.id, user, first_round.id, _wrong_guess(first_round))
+
+        reloaded = games_service.get_game(old.id, user)
+        assert reloaded.finished is False
+
 
 class TestPlayRoundConcurrency:
     def test_simultaneous_plays_of_the_same_round_do_not_double_score(
