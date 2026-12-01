@@ -160,6 +160,17 @@ body {
   }
 }
 
+/* Trivium's answer timer (games/Trivium/TriviumTimerBar.tsx) - duration and play state are set
+ * inline per round, since the answer window is configurable per game. */
+@keyframes trivium-timer-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 .dark {
   --color-app-bg: oklch(0.16 0.006 260);
   --color-surface: oklch(0.24 0.008 260);

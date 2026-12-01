@@ -195,6 +195,41 @@ describe("reload", () => {
     })
     expect(result.current.items).toEqual(["row-0"])
   })
+
+  it("drops a page that was requested before the reload", async () => {
+    // loadMore's page is still in flight when reload() starts over; landing late, it must not be
+    // appended to the fresh list nor move its offset.
+    const resolvers: Array<(rows: string[]) => void> = []
+    const fetchPage = vi
+      .fn()
+      .mockResolvedValueOnce(page(0, PAGE_SIZE))
+      .mockImplementation(() => new Promise((resolve) => resolvers.push(resolve)))
+    const { result } = render(fetchPage)
+    await waitFor(() => expect(result.current.items).toHaveLength(2))
+
+    act(() => {
+      result.current.onScroll(scrollEvent(100, 100, 100))
+    })
+    act(() => {
+      result.current.reload()
+    })
+    const [resolveStaleLoadMore, resolveReload] = resolvers
+
+    await act(async () => {
+      resolveReload(["fresh-0", "fresh-1"])
+    })
+    await act(async () => {
+      resolveStaleLoadMore(["stale-2", "stale-3"])
+    })
+
+    expect(result.current.items).toEqual(["fresh-0", "fresh-1"])
+    expect(result.current.loadingMore).toBe(false)
+
+    await act(async () => {
+      result.current.onScroll(scrollEvent(100, 100, 100))
+    })
+    expect(fetchPage).toHaveBeenLastCalledWith(2, PAGE_SIZE)
+  })
 })
 
 describe("failures", () => {

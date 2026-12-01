@@ -43,20 +43,27 @@ export function useInfiniteAdminList<T>(
   // them) always call the latest fetchPage without needing it in a dependency array.
   const fetchPageRef = useRef(fetchPage)
   fetchPageRef.current = fetchPage
+  // Bumped by reload(): a page requested before it belongs to the list that was just thrown away,
+  // and must not be appended to (or replace) the new one when it lands - same staleness token
+  // games/shared/PersonSearchInput.tsx uses for its own pages.
+  const generationRef = useRef(0)
 
   async function fetchAndSet(offset: number, mode: "replace" | "append") {
+    const generation = generationRef.current
     setLoadingMore(true)
     setError(null)
     try {
       const page = await fetchPageRef.current(offset, pageSize)
+      if (generation !== generationRef.current) return
       offsetRef.current = offset + page.length
       setHasMore(page.length === pageSize)
       setItems((prev) => (mode === "append" && prev ? [...prev, ...page] : page))
     } catch (err) {
+      if (generation !== generationRef.current) return
       setError(apiErrorMessage(err) ?? t("auth.error.generic"))
       setHasMore(false)
     } finally {
-      setLoadingMore(false)
+      if (generation === generationRef.current) setLoadingMore(false)
     }
   }
 
@@ -66,6 +73,7 @@ export function useInfiniteAdminList<T>(
   }
 
   function reload() {
+    generationRef.current++
     offsetRef.current = 0
     setItems(null)
     setHasMore(true)

@@ -24,7 +24,6 @@ import type {
   User,
 } from "../api/types/auth"
 import { AuthContext } from "./authContext"
-import { setPendingRedirectFrom } from "./pendingRedirect"
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -42,12 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // change on another device) surfaces as a 401 on whatever request happens to be in flight next;
   // catch it globally here rather than in every screen that calls the API. login/getMe opt out via
   // skipAuthRedirect (see client.ts) - their 401s are normal control flow, handled locally.
-  // window.location.pathname (not a captured useLocation() value) since this effect only runs
-  // once, so a captured location would go stale on every navigation after the first. No navigate()
-  // call needed here anymore (unlike pre-F3): RequireAuth (App.tsx) is now the *only* place that
-  // reacts to `user` going null by redirecting to /login, so setting it here is enough - its own
-  // re-render picks this up and does the actual navigation, reading the same
-  // setPendingRedirectFrom (pendingRedirect.ts) destination this sets.
+  // No navigate() call here: RequireAuth (App.tsx) is the *only* place that reacts to `user` going
+  // null by redirecting to /login, and it records the page to come back to itself.
   useEffect(() => {
     const id = apiClient.interceptors.response.use(
       (response) => response,
@@ -57,7 +52,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           error.response?.status === 401 &&
           !error.config?.skipAuthRedirect
         ) {
-          setPendingRedirectFrom(window.location.pathname)
           setUser(null)
         }
         return Promise.reject(error)

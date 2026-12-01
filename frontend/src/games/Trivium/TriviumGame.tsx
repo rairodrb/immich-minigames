@@ -76,7 +76,6 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
   // The wall-clock moment the alternatives became interactable - the zero point elapsed_ms is
   // measured from.
   const [alternativesShownAt, setAlternativesShownAt] = useState<number | null>(null)
-  const [remainingMs, setRemainingMs] = useState(0)
   // AssetPhoto manages its own <img> load/error state internally rather than going through the
   // thumbnail queue, so its readiness is tracked here via its onReadyChange callback instead of a
   // useQueuedThumbnail call - see the render below. Declared up here (not next to where it's
@@ -211,28 +210,23 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
     setRevealStage("alternatives")
   }, [revealStage, holdElapsed, alternativesMediaLoaded])
 
-  // Drives the timer bar once the alternatives are up, and auto-submits a null-alternative guess
-  // when it runs out - not answering in time is a loss, not a free pass, so the frontend has to
-  // send something rather than just sitting there (see api/types/trivium.ts's TriviumPlayRoundIn).
-  // Cancels itself the instant phase leaves "guessing" (a real guess was submitted), which is what
-  // keeps a manual click and this timeout from ever racing each other.
+  // Auto-submits a null-alternative guess when the answer window runs out - not answering in time
+  // is a loss, not a free pass, so the frontend has to send something rather than just sitting
+  // there (see api/types/trivium.ts's TriviumPlayRoundIn). Cancels itself the instant phase leaves
+  // "guessing" (a real guess was submitted), which is what keeps a manual click and this timeout
+  // from ever racing each other. The bar itself is a CSS animation (TriviumTimerBar.tsx), not
+  // state - a per-frame state update re-rendered this whole screen 60 times a second.
+  const timerRunning =
+    revealStage === "alternatives" && phase === "guessing" && alternativesShownAt !== null
   useEffect(() => {
-    if (revealStage !== "alternatives" || phase !== "guessing" || alternativesShownAt === null) return
-    let raf = 0
-    function tick() {
-      const elapsed = performance.now() - (alternativesShownAt as number)
-      const remaining = Math.max(0, answerTimeMs - elapsed)
-      setRemainingMs(remaining)
-      if (remaining <= 0) {
-        submitGuess({ alternative: null, elapsed_ms: answerTimeMs })
-        return
-      }
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
+    if (!timerRunning || alternativesShownAt === null) return
+    const remaining = Math.max(0, answerTimeMs - (performance.now() - alternativesShownAt))
+    const timer = setTimeout(() => {
+      submitGuess({ alternative: null, elapsed_ms: answerTimeMs })
+    }, remaining)
+    return () => clearTimeout(timer)
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [revealStage, phase, alternativesShownAt, answerTimeMs])
+  }, [timerRunning, alternativesShownAt, answerTimeMs])
 
   function handlePick(index: number) {
     if (revealStage !== "alternatives" || phase !== "guessing" || alternativesShownAt === null) return
@@ -337,7 +331,9 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
       revealedWordCount={revealedWordCount}
       hasPersonAlternatives={hasPersonAlternatives}
       alternativesUp={alternativesUp}
-      aboveAlternatives={<TriviumTimerBar fraction={remainingMs / answerTimeMs} />}
+      aboveAlternatives={
+        <TriviumTimerBar key={round.id} durationMs={answerTimeMs} running={timerRunning} />
+      }
       overlay={
         <>
           <GuardedBackButton onExit={backToIdle} />

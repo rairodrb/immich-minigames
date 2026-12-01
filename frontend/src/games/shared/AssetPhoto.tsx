@@ -117,18 +117,23 @@ export function AssetPhoto({
     const rect = containerRef.current!.getBoundingClientRect()
     const cursorX = e.clientX - rect.left - rect.width / 2
     const cursorY = e.clientY - rect.top - rect.height / 2
-    setScale((prevScale) => {
-      const factor = Math.exp(-e.deltaY * WHEEL_ZOOM_SENSITIVITY)
-      const nextScale = clamp(prevScale * factor, MIN_SCALE, MAX_SCALE)
-      const ratio = nextScale / prevScale
-      setTranslate((prevTranslate) =>
-        clampTranslate(nextScale, {
-          x: cursorX - (cursorX - prevTranslate.x) * ratio,
-          y: cursorY - (cursorY - prevTranslate.y) * ratio,
-        }),
-      )
-      return nextScale
+    // Computed from the refs, not inside a setScale updater: updaters must be pure (StrictMode runs
+    // them twice, which applied the translate step twice in dev). The refs are written straight
+    // away too, so several wheel events landing before the next render each build on the last one
+    // instead of all starting from the same stale render-time value.
+    const prevScale = scaleRef.current
+    const prevTranslate = translateRef.current
+    const factor = Math.exp(-e.deltaY * WHEEL_ZOOM_SENSITIVITY)
+    const nextScale = clamp(prevScale * factor, MIN_SCALE, MAX_SCALE)
+    const ratio = nextScale / prevScale
+    const nextTranslate = clampTranslate(nextScale, {
+      x: cursorX - (cursorX - prevTranslate.x) * ratio,
+      y: cursorY - (cursorY - prevTranslate.y) * ratio,
     })
+    scaleRef.current = nextScale
+    translateRef.current = nextTranslate
+    setScale(nextScale)
+    setTranslate(nextTranslate)
   })
 
   const gesture = usePointerGestures({

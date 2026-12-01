@@ -10,6 +10,7 @@ import { DailyGameRoute } from "./menu/DailyGameRoute"
 import { GameRoute } from "./menu/GameRoute"
 import { MainMenu } from "./menu/MainMenu"
 import { useApplyUpdateOnNavigate } from "./pwa/useApplyUpdateOnNavigate"
+import { RouteErrorBoundary } from "./RouteErrorBoundary"
 import { ThemeProvider } from "./theme/ThemeProvider"
 
 // Lazy-loaded: none of these are the entry path a session
@@ -52,35 +53,39 @@ function App() {
     <ThemeProvider>
       <BrowserRouter>
         <ApplyUpdateOnNavigate />
-        <AuthProvider>
-          <Suspense fallback={<div className="min-h-dvh bg-app-bg" />}>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/signup" element={<SignupPage />} />
-              <Route path="/reset-password" element={<ResetPasswordPage />} />
-              {/* Every other route needs a session; RequireAuth is a layout route
-                  (renders <Outlet /> once logged in, redirects to /login otherwise) rather than
-                  wrapping each element individually. */}
-              <Route element={<RequireAuth />}>
-                <Route path="/" element={<MainMenu />} />
-                <Route path="/profile" element={<ProfilePage />} />
-                <Route path="/profile/edit" element={<EditProfilePage />} />
-                <Route path="/profile/password" element={<ChangePasswordPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
-                <Route path="/admin" element={<AdminPage />} />
-                <Route path="/admin/reports" element={<AdminReportsPage />} />
-                <Route path="/:gameType/:mode/leaderboard" element={<LeaderboardPage />} />
-                <Route path="/:gameType/:mode/game/:gameId/rounds" element={<RoundsPage />} />
-                <Route
-                  path="/daily/:gameType/:mode/leaderboard"
-                  element={<DailyLeaderboardPage />}
-                />
-                <Route path="/daily/:gameType/:mode" element={<DailyGameRoute />} />
-                <Route path="/:gameType/:mode" element={<GameRoute />} />
-              </Route>
-            </Routes>
-          </Suspense>
-        </AuthProvider>
+        {/* Inside the router (it resets on navigation), outside AuthProvider (so a throw in
+            there is caught too). */}
+        <RouteErrorBoundary>
+          <AuthProvider>
+            <Suspense fallback={<div className="min-h-dvh bg-app-bg" />}>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/signup" element={<SignupPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+                {/* Every other route needs a session; RequireAuth is a layout route
+                    (renders <Outlet /> once logged in, redirects to /login otherwise) rather than
+                    wrapping each element individually. */}
+                <Route element={<RequireAuth />}>
+                  <Route path="/" element={<MainMenu />} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/profile/edit" element={<EditProfilePage />} />
+                  <Route path="/profile/password" element={<ChangePasswordPage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/admin" element={<AdminPage />} />
+                  <Route path="/admin/reports" element={<AdminReportsPage />} />
+                  <Route path="/:gameType/:mode/leaderboard" element={<LeaderboardPage />} />
+                  <Route path="/:gameType/:mode/game/:gameId/rounds" element={<RoundsPage />} />
+                  <Route
+                    path="/daily/:gameType/:mode/leaderboard"
+                    element={<DailyLeaderboardPage />}
+                  />
+                  <Route path="/daily/:gameType/:mode" element={<DailyGameRoute />} />
+                  <Route path="/:gameType/:mode" element={<GameRoute />} />
+                </Route>
+              </Routes>
+            </Suspense>
+          </AuthProvider>
+        </RouteErrorBoundary>
       </BrowserRouter>
     </ThemeProvider>
   )

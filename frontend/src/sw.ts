@@ -173,13 +173,26 @@ self.addEventListener("push", (event) => {
 // tab on that same URL before falling back to opening a new one.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close()
-  const url = (event.notification.data as { url?: string } | undefined)?.url ?? "/"
+  const rawUrl = (event.notification.data as { url?: string } | undefined)?.url ?? "/"
+  // The backend sends a path ("/"), while client.url is always absolute - resolved against this
+  // origin first, or the comparison below could never match and every click opened a new window.
+  // Anything resolving to another origin is replaced by the app's root: this worker only ever
+  // opens its own app.
+  let target: URL
+  try {
+    target = new URL(rawUrl, self.location.origin)
+  } catch {
+    target = new URL("/", self.location.origin)
+  }
+  if (target.origin !== self.location.origin) {
+    target = new URL("/", self.location.origin)
+  }
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if (client.url === url && "focus" in client) return client.focus()
+        if (client.url === target.href && "focus" in client) return client.focus()
       }
-      return self.clients.openWindow(url)
+      return self.clients.openWindow(target.href)
     }),
   )
 })
