@@ -93,7 +93,7 @@ export function GeoguessrGame({ coverUrl, hasRoundsView, daily = false }: GameCo
   }
 
   if (screen === "error") {
-    return <ErrorScreen onRetry={startGame} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
   if (screen === "finished") {

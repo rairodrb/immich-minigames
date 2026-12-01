@@ -23,19 +23,50 @@ import type {
   UpdateProfileIn,
   User,
 } from "../api/types/auth"
+import { AppSplash } from "./AppSplash"
 import { AuthContext } from "./authContext"
+import { ConnectionErrorScreen } from "./ConnectionErrorScreen"
+import { isNoSessionError } from "./sessionError"
+
+// "unreachable": the startup session check got no usable answer (network down, backend restarting,
+// a 5xx from the proxy) - distinct from "no session", which is a real answer.
+type SessionCheck = "loading" | "ready" | "unreachable"
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [sessionCheck, setSessionCheck] = useState<SessionCheck>("loading")
+  // Bumped by the connection-error screen's retry, re-running the check below.
+  const [checkAttempt, setCheckAttempt] = useState(0)
+  const loading = sessionCheck === "loading"
 
   useEffect(() => {
-    // A 401 here just means "no one is logged in" - not an error to surface.
+    let cancelled = false
     getMe()
-      .then(setUser)
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false))
-  }, [])
+      .then((me) => {
+        if (cancelled) return
+        setUser(me)
+        setSessionCheck("ready")
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        // A 401 here just means "no one is logged in" - not an error to surface. Anything that
+        // isn't an answer about the session leaves `user` alone and offers a retry instead.
+        if (isNoSessionError(err)) {
+          setUser(null)
+          setSessionCheck("ready")
+        } else {
+          setSessionCheck("unreachable")
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [checkAttempt])
+
+  function retrySessionCheck() {
+    setSessionCheck("loading")
+    setCheckAttempt((n) => n + 1)
+  }
 
   // A session that dies mid-use (expired, or revoked by a password
   // change on another device) surfaces as a 401 on whatever request happens to be in flight next;
@@ -121,7 +152,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{ user, loading, login, register, logout, logoutEverywhere, updateProfile, updateSkin, changePassword }}
     >
-      {children}
+      {sessionCheck === "loading" ? (
+        <AppSplash />
+      ) : sessionCheck === "unreachable" ? (
+        <ConnectionErrorScreen onRetry={retrySessionCheck} />
+      ) : (
+        children
+      )}
     </AuthContext.Provider>
   )
 }

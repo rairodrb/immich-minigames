@@ -122,6 +122,9 @@
       "message": "Algo salió mal al hablar con el servidor.",
       "retry": "Reintentar"
     },
+    "connectionError": {
+      "message": "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo."
+    },
     "exitConfirm": {
       "title": "¿Seguro que quieres salir?",
       "message": "Esta ronda quedará sin responder, pero podrás continuar esta partida más tarde desde su menú.",

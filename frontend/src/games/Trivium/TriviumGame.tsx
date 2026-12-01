@@ -260,7 +260,7 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
   }
 
   if (screen === "error") {
-    return <ErrorScreen onRetry={startGame} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
   if (screen === "finished") {
@@ -294,7 +294,7 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
   // effects need them too) - a missing one here means an unrecognized question_kind, the same
   // "unexpected shape from the backend" case every other game bails to the error screen for.
   if (!questionTextKey || !params) {
-    return <ErrorScreen onRetry={startGame} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
   const alternativeLabels = round.alternatives.map((alt) => formatAlternative(round.question_kind, alt, i18n.language))

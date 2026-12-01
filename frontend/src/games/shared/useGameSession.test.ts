@@ -271,6 +271,24 @@ describe("the daily idle check", () => {
     expect(result.current.screen).toBe("playing")
   })
 
+  it("shows a daily finished in another tab as finished when resuming it", async () => {
+    const env = await freshEnv()
+    const cfg = config({ daily: true })
+    env.getDailyStatus.mockResolvedValue(
+      dailyStatus([modeStatus({ status: "in_progress", game_id: "g7" })]),
+    )
+    env.getGame.mockResolvedValue(gameOut({ id: "g7", finished: true, score: 40 }))
+
+    const { result } = env.renderHook(() => env.useGameSession(cfg))
+    await env.waitFor(() => expect(result.current.hasCurrentGame).toBe(true))
+
+    await env.act(() => result.current.resumeGame())
+
+    expect(cfg.applyGame).not.toHaveBeenCalled()
+    expect(cfg.hydrateFinishedDaily).toHaveBeenCalledWith(expect.objectContaining({ id: "g7" }))
+    expect(result.current.screen).toBe("finished")
+  })
+
   it("reports no game when this mode has not been played today", async () => {
     const env = await freshEnv()
     env.getDailyStatus.mockResolvedValue(dailyStatus([modeStatus({ status: "not_played" })]))
@@ -287,6 +305,37 @@ describe("the daily idle check", () => {
     const { result } = env.renderHook(() => env.useGameSession(config({ daily: true })))
 
     await env.waitFor(() => expect(result.current.hasCurrentGame).toBe(false))
+  })
+})
+
+describe("resumeGame", () => {
+  it("drops the continue option when the game is gone by the time it is resumed", async () => {
+    // Finished or abandoned in another tab after the idle check found it.
+    const env = await freshEnv()
+    env.getCurrentGame.mockResolvedValueOnce(gameOut()).mockResolvedValueOnce(null)
+
+    const { result } = env.renderHook(() => env.useGameSession(config()))
+    await env.waitFor(() => expect(result.current.hasCurrentGame).toBe(true))
+
+    await env.act(() => result.current.resumeGame())
+
+    expect(result.current.screen).toBe("idle")
+    expect(result.current.hasCurrentGame).toBe(false)
+  })
+})
+
+describe("setScreen", () => {
+  it("keeps the same identity across re-renders", async () => {
+    // Callers list it in effect deps that drive timers; a new function per render re-arms them.
+    const env = await freshEnv()
+    env.getCurrentGame.mockResolvedValue(null)
+
+    const { result, rerender } = env.renderHook(() => env.useGameSession(config()))
+    const first = result.current.setScreen
+    rerender()
+    await env.waitFor(() => expect(result.current.hasCurrentGame).toBe(false))
+
+    expect(result.current.setScreen).toBe(first)
   })
 })
 
@@ -409,6 +458,28 @@ describe("backToIdle", () => {
     })
 
     expect(result.current.screen).toBe("idle")
+  })
+
+  it("forgets the last check and runs it again, so a stale answer can't be acted on", async () => {
+    const env = await freshEnv()
+    const recheck = deferred<GameOut | null>()
+    env.getCurrentGame.mockResolvedValueOnce(null).mockReturnValueOnce(recheck.promise)
+    env.createGame.mockRejectedValue(new Error("offline"))
+
+    const { result } = env.renderHook(() => env.useGameSession(config()))
+    await env.waitFor(() => expect(result.current.hasCurrentGame).toBe(false))
+    await env.act(() => result.current.startGame())
+    expect(result.current.screen).toBe("error")
+
+    env.act(() => result.current.backToIdle())
+    expect(result.current.screen).toBe("idle")
+    expect(result.current.hasCurrentGame).toBeNull()
+
+    await env.act(async () => {
+      recheck.resolve(gameOut())
+      await flush()
+    })
+    expect(result.current.hasCurrentGame).toBe(true)
   })
 
   it("re-checks the daily status on the way back", async () => {

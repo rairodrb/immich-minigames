@@ -117,7 +117,7 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
   }
 
   if (screen === "error") {
-    return <ErrorScreen onRetry={handleStart} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
   if (screen === "finished") {

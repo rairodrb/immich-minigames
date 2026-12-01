@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import type { TransitionEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams } from "react-router-dom"
@@ -22,6 +22,11 @@ const GAME_TYPE = GameType.MoreOrLess
 
 const COUNT_DURATION_MS = 1600
 const REVEAL_HOLD_MS = 1400
+const SLIDE_TRANSITION_MS = 450
+// How long past the slide's own duration to wait for transitionend before advancing anyway - it
+// never fires when the transition doesn't actually run (zero offset, hidden element, transitions
+// disabled), and without this fallback the game would never leave the round.
+const TRANSITION_END_FALLBACK_MARGIN_MS = 150
 const MOBILE_BREAKPOINT_QUERY = "(min-width: 768px)" // matches Tailwind's `md:`
 // Cards are side-by-side on desktop (horizontal slide) but stacked on mobile (vertical slide) -
 // these must match the gap-10/gap-4 classes on the row/column wrapper below.
@@ -119,26 +124,30 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
     }
   }, [countDone, candidatePhase])
 
+  // Effect event so the hold timer only re-arms when the reveal itself changes, not on every
+  // re-render that happens while it's running.
+  const onRevealHoldElapsed = useEffectEvent(() => {
+    if (!revealResult) return
+    if (revealResult.correct && revealResult.nextRound) {
+      const el = slidingCardRef.current
+      const isDesktop = window.matchMedia(MOBILE_BREAKPOINT_QUERY).matches
+      if (el) {
+        setSlideOffset(
+          isDesktop
+            ? { x: -(el.offsetWidth + DESKTOP_GAP_PX), y: 0 }
+            : { x: 0, y: -(el.offsetHeight + MOBILE_GAP_PX) },
+        )
+      }
+      setSliding(true)
+    } else {
+      setScreen("finished")
+    }
+  })
   useEffect(() => {
     if (candidatePhase !== "revealed" || !revealResult) return
-    const timer = setTimeout(() => {
-      if (revealResult.correct && revealResult.nextRound) {
-        const el = slidingCardRef.current
-        const isDesktop = window.matchMedia(MOBILE_BREAKPOINT_QUERY).matches
-        if (el) {
-          setSlideOffset(
-            isDesktop
-              ? { x: -(el.offsetWidth + DESKTOP_GAP_PX), y: 0 }
-              : { x: 0, y: -(el.offsetHeight + MOBILE_GAP_PX) },
-          )
-        }
-        setSliding(true)
-      } else {
-        setScreen("finished")
-      }
-    }, REVEAL_HOLD_MS)
+    const timer = setTimeout(() => onRevealHoldElapsed(), REVEAL_HOLD_MS)
     return () => clearTimeout(timer)
-  }, [candidatePhase, revealResult, setScreen])
+  }, [candidatePhase, revealResult])
 
   useEffect(() => {
     if (transitionEnabled) return
@@ -185,8 +194,9 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
     })
   }
 
-  function handleSlideEnd(e: TransitionEvent<HTMLDivElement>) {
-    if (e.target !== e.currentTarget || e.propertyName !== "transform") return
+  // Idempotent: once it has run, revealResult is null and every later call is a no-op - which is
+  // what lets transitionend and the fallback timer below both call it.
+  function finishSlide() {
     const finalValue = config.valueKind === "count" ? countTarget : revealValue
     if (!revealResult?.nextRound || finalValue === null || !candidate) return
     const nextRound = revealResult.nextRound
@@ -204,6 +214,21 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
     setRevealValue(null)
     setRevealResult(null)
   }
+
+  function handleSlideEnd(e: TransitionEvent<HTMLDivElement>) {
+    if (e.target !== e.currentTarget || e.propertyName !== "transform") return
+    finishSlide()
+  }
+
+  const onSlideFallback = useEffectEvent(() => finishSlide())
+  useEffect(() => {
+    if (!sliding) return
+    const timer = setTimeout(
+      () => onSlideFallback(),
+      SLIDE_TRANSITION_MS + TRANSITION_END_FALLBACK_MARGIN_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [sliding])
 
   // Daily's "already played today" check (useGameSession's idle effect) resolves async -
   // hasCurrentGame stays null until it does, so this avoids a beat of the idle/start screen before
@@ -228,7 +253,7 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
   }
 
   if (screen === "error") {
-    return <ErrorScreen onRetry={startGame} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
   if (screen === "finished") {
@@ -307,7 +332,9 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
               transform: sliding
                 ? `translate(${slideOffset.x}px, ${slideOffset.y}px)`
                 : "translate(0px, 0px)",
-              transition: transitionEnabled ? "transform 450ms ease-out" : "none",
+              transition: transitionEnabled
+                ? `transform ${SLIDE_TRANSITION_MS}ms ease-out`
+                : "none",
             }}
             onTransitionEnd={handleSlideEnd}
           >

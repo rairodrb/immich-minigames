@@ -122,6 +122,9 @@
       "message": "Something went wrong talking to the server.",
       "retry": "Retry"
     },
+    "connectionError": {
+      "message": "Couldn't reach the server. Check your connection and try again."
+    },
     "exitConfirm": {
       "title": "Are you sure you want to exit?",
       "message": "You'll leave this round unanswered, but you can continue this game later from its menu.",

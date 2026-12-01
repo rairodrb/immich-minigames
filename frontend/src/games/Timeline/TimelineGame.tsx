@@ -1,5 +1,5 @@
 import type { TransitionEvent } from "react"
-import { useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
@@ -23,6 +23,10 @@ const GAME_TYPE = GameType.Timeline
 const MODE = Mode.Arcade
 const REVEAL_HOLD_MS = 2200
 const FLY_TRANSITION_MS = 500
+// How long past the fly-in's own duration to wait for transitionend before finishing it anyway - it
+// never fires when the transition doesn't actually run (zero offset, transitions disabled), which
+// would leave the flying card covering the track and the result never focused.
+const TRANSITION_END_FALLBACK_MARGIN_MS = 150
 
 // The strip pinned to the bottom of the screen (TimelineTrack.tsx) and the amount of space
 // reserved above it for the big card - one h-*/bottom-* pair per breakpoint, kept next to each
@@ -144,8 +148,10 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
     return () => cancelAnimationFrame(raf)
   }, [transitionEnabled])
 
-  function handleFlyTransitionEnd(e: TransitionEvent<HTMLDivElement>) {
-    if (e.target !== e.currentTarget || e.propertyName !== "transform" || !flyReady) return
+  // Shared by transitionend and the fallback timer below; the revealDone guard makes whichever
+  // arrives second a no-op.
+  function finishFly() {
+    if (revealDone) return
     setRevealDone(true)
     if (!round || round.guess_slot === null) return
     if (round.correct) {
@@ -158,6 +164,21 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
     }
     setFocusToken((n) => n + 1)
   }
+
+  function handleFlyTransitionEnd(e: TransitionEvent<HTMLDivElement>) {
+    if (e.target !== e.currentTarget || e.propertyName !== "transform" || !flyReady) return
+    finishFly()
+  }
+
+  const onFlyFallback = useEffectEvent(() => finishFly())
+  useEffect(() => {
+    if (!flyReady) return
+    const timer = setTimeout(
+      () => onFlyFallback(),
+      FLY_TRANSITION_MS + TRANSITION_END_FALLBACK_MARGIN_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [flyReady])
 
   function registerSlotRef(kind: TrackSlotKind, index: number, el: HTMLDivElement | null) {
     if (kind !== "card") return
@@ -188,7 +209,7 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
   }
 
   if (screen === "error") {
-    return <ErrorScreen onRetry={startGame} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
   if (screen === "finished") {

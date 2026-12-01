@@ -182,7 +182,7 @@ export function AlbumdleGame({ coverUrl, hasRoundsView, daily = false }: GameCom
   }
 
   if (screen === "error") {
-    return <ErrorScreen onRetry={startGame} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
   if (screen === "finished" && game) {

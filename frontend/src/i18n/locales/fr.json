@@ -122,6 +122,9 @@
       "message": "Quelque chose s'est mal passé lors de la communication avec le serveur.",
       "retry": "Réessayer"
     },
+    "connectionError": {
+      "message": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez."
+    },
     "exitConfirm": {
       "title": "Êtes-vous sûr de vouloir quitter?",
       "message": "Vous laisserez cette manche sans réponse, mais vous pourrez continuer ce jeu plus tard depuis son menu.",

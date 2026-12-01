@@ -334,6 +334,24 @@ describe("the reveal hold", () => {
     expect(result.current.phase).toBe("guessing")
   })
 
+  it("is not restarted by re-renders that happen while it runs", async () => {
+    const env = await freshEnv()
+    env.getCurrentGame.mockResolvedValue(null)
+    env.createGame.mockResolvedValue(gameOut([round("r1")]))
+
+    const { result, rerender } = env.renderHook(() => env.useRoundGame(config()))
+    await env.act(() => result.current.startGame())
+    await env.act(() => result.current.submitGuess({ slot: 0 }))
+
+    env.act(() => vi.advanceTimersByTime(REVEAL_HOLD_MS - 100))
+    rerender()
+    rerender()
+    env.act(() => vi.advanceTimersByTime(100))
+
+    expect(result.current.round?.id).toBe("r2")
+    expect(result.current.phase).toBe("guessing")
+  })
+
   it("goes to the finished screen when there is no next round", async () => {
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)

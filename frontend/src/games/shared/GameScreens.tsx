@@ -54,9 +54,9 @@ interface IdleScreenProps {
   busy: boolean
   // Whether the current player (owner or account) has an unfinished game for this
   // mode. Both optional/default-omitted (undefined behaves like false), so a caller with no
-  // resuming wired up simply never shows "Continuar". `null` (still checking)
-  // also renders like false - an accepted brief "plain layout, then Continue pops in" flash rather
-  // than a loading spinner.
+  // resuming wired up simply never shows "Continuar". `null` (still checking) keeps the play
+  // buttons disabled: starting a new game abandons the unfinished one, so "Start" can't be
+  // clickable before we know whether there is one to lose.
   hasCurrentGame?: boolean | null
   onContinue?: () => void
   // Daily games have no "Nuevo juego" concept (one attempt only) - hides that secondary action
@@ -81,6 +81,7 @@ export function IdleScreen({
   const navigate = useNavigate()
   const leaderboardHref = useLeaderboardHref()
   const canContinue = !!hasCurrentGame && !!onContinue
+  const checking = hasCurrentGame === null
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-app-bg px-6 text-center">
       <BackButton label={t("common.back")} onClick={onBack} />
@@ -94,7 +95,12 @@ export function IdleScreen({
       <p className="max-w-md text-muted">{description}</p>
       <div className="flex flex-col items-stretch gap-3">
         {canContinue && (
-          <Button variant="primary" className="w-56 py-3" onClick={onContinue} disabled={busy}>
+          <Button
+            variant="primary"
+            className="w-56 py-3"
+            onClick={onContinue}
+            disabled={busy || checking}
+          >
             {t("common.continueCta")}
           </Button>
         )}
@@ -103,7 +109,7 @@ export function IdleScreen({
             variant={canContinue ? "secondary" : "primary"}
             className="w-56 py-3"
             onClick={onStart}
-            disabled={busy}
+            disabled={busy || checking}
           >
             {t(canContinue ? "common.newGameCta" : "common.startCta")}
           </Button>

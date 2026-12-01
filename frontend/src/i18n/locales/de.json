@@ -122,6 +122,9 @@
       "message": "Etwas ist beim Kontakt mit dem Server schiefgelaufen.",
       "retry": "Erneut versuchen"
     },
+    "connectionError": {
+      "message": "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
+    },
     "exitConfirm": {
       "title": "Willst du das Spiel wirklich beenden?",
       "message": "Du wirst diese Runde ohne Antwort verlassen, aber du kannst dieses Spiel später über sein Menü fortsetzen.",

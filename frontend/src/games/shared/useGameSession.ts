@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react"
+import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 
 import { createDailyGame, getDailyStatus } from "../../api/daily"
 import { apiErrorStatus } from "../../api/errors"
@@ -95,16 +95,18 @@ export function useGameSession({
   daily = false,
 }: UseGameSessionConfig) {
   // Whether the current player has an unfinished game for this (gameType, mode); null
-  // while the idle-screen check below is still in flight, which IdleScreen treats the same as
-  // false (an accepted brief "plain layout, then Continue pops in" flash).
+  // while the idle-screen check below is still in flight, during which IdleScreen keeps its play
+  // buttons disabled (a fast tap on "Start" would otherwise abandon the game it hasn't found yet).
   const [state, dispatch] = useReducer(sessionReducer, { screen: "idle", hasCurrentGame: null })
   const { screen, hasCurrentGame } = state
-  function setScreen(next: Screen, nextHasCurrentGame?: boolean | null) {
+  // Stable across renders (dispatch itself is): callers list setScreen in effect deps, and a fresh
+  // function per render would re-arm their timers on every unrelated re-render.
+  const setScreen = useCallback((next: Screen, nextHasCurrentGame?: boolean | null) => {
     dispatch({ type: "screen", screen: next, hasCurrentGame: nextHasCurrentGame })
-  }
-  function setHasCurrentGame(value: boolean | null) {
+  }, [])
+  const setHasCurrentGame = useCallback((value: boolean | null) => {
     dispatch({ type: "hasCurrentGame", value })
-  }
+  }, [])
   const [busy, setBusy] = useState(false)
   // The daily game's id, known from GET /daily's status before the player has done
   // anything - resumeGame() reads this instead of calling getCurrentGame (which never returns a
@@ -182,7 +184,16 @@ export function useGameSession({
       }
     }
     setHasCurrentGame(dailyModeStatusValue === "in_progress")
-  }, [screen, daily, dailyFailed, dailyLoaded, dailyModeStatusValue, dailyModeGameId])
+  }, [
+    screen,
+    daily,
+    dailyFailed,
+    dailyLoaded,
+    dailyModeStatusValue,
+    dailyModeGameId,
+    setScreen,
+    setHasCurrentGame,
+  ])
 
   // Non-daily "has an active game" check - unaffected by the cache migration above.
   useEffect(() => {
@@ -198,7 +209,7 @@ export function useGameSession({
     return () => {
       cancelled = true
     }
-  }, [screen, gameType, mode, daily])
+  }, [screen, gameType, mode, daily, setHasCurrentGame])
 
   // Fires on the transition to the finished screen, not inside markDailyFinished itself:
   // useRoundGame calls that one during the "revealed" phase, a whole revealHoldMs before the
@@ -225,16 +236,18 @@ export function useGameSession({
           // tab/device) - re-run the status check instead of showing a generic error; it lands on
           // the finished (or in-progress) state instead, the "already played today" behavior.
           // Bypasses revalidate()'s dedup/version guard on purpose: this must always be a real,
-          // fresh fetch, and must never leave hasCurrentGame stuck at null - on failure it falls
-          // back to false, same as before the cache migration.
-          setHasCurrentGame(null)
-          getDailyStatus()
-            .then((status) => {
-              if (isCurrent(token)) setCached(DAILY_STATUS_KEY, status)
-            })
-            .catch(() => {
-              if (isCurrent(token)) setHasCurrentGame(false)
-            })
+          // fresh fetch. The cache is written *before* moving to idle so the idle effect derives
+          // from the fresh status rather than flashing the stale "not played" one, and the screen
+          // change carries hasCurrentGame itself (a bare hasCurrentGame write is refused outside
+          // idle). On failure it settles on false rather than staying blank.
+          try {
+            const status = await getDailyStatus()
+            if (!isCurrent(token)) return
+            setCached(DAILY_STATUS_KEY, status)
+            setScreen("idle", null)
+          } catch {
+            if (isCurrent(token)) setScreen("idle", false)
+          }
           return
         }
         setScreen("error")
@@ -255,7 +268,21 @@ export function useGameSession({
             ? await getGame(dailyGameIdRef.current)
             : null
           : await getCurrentGame(gameType, mode)
-        if (!isCurrent(token) || !g) return
+        if (!isCurrent(token)) return
+        if (!g) {
+          // Finished or abandoned elsewhere (another tab/device) since the idle check found it -
+          // drop "Continue" instead of leaving a button that does nothing.
+          setHasCurrentGame(false)
+          if (daily) revalidate(DAILY_STATUS_KEY, getDailyStatus).catch(() => {})
+          return
+        }
+        if (daily && g.finished) {
+          // Today's daily was finished in another tab: show it as finished directly, the same
+          // screen the idle check would have landed on had it known.
+          setScreen(hydrateFinishedDaily(g) ? "finished" : "error", false)
+          revalidate(DAILY_STATUS_KEY, getDailyStatus).catch(() => {})
+          return
+        }
         setScreen(applyGame(g, true) ? "playing" : "error")
       } catch {
         if (isCurrent(token)) setScreen("error")
@@ -267,7 +294,9 @@ export function useGameSession({
 
   function backToIdle() {
     discardInFlight() // discard any in-flight guess/start response that arrives later
-    setScreen("idle")
+    // Back to "unknown" so the idle check runs again with the play buttons disabled, instead of
+    // offering whatever it found last time (e.g. "Start" for a game that's now in progress).
+    setScreen("idle", null)
     // The idle effect above only re-derives from dailyStatusQuery.state, it doesn't itself fetch -
     // without this explicit revalidate, returning to idle would keep showing whatever "daily-status"
     // last resolved to instead of re-checking (e.g. after a finished/in-progress game was abandoned).
