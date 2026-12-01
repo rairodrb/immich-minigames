@@ -13,7 +13,7 @@ import {
   updateSkin as apiUpdateSkin,
 } from "../api/auth"
 import { apiClient } from "../api/client"
-import { clearCache } from "../api/queryCache"
+import { resetAllQueries } from "../api/queryClient"
 import { clearThumbnailCache } from "../games/shared/thumbnailQueue"
 import { clearApiCache } from "../pwa/clearApiCache"
 import { unsubscribeDeviceEverywhere } from "../pwa/unsubscribeDevice"
@@ -36,7 +36,7 @@ type SessionCheck = "loading" | "ready" | "unreachable"
 // Everything cached on this device that belongs to whoever is logged in: API responses (memory and
 // Cache Storage) and thumbnail blobs.
 function clearSessionCaches() {
-  clearCache()
+  resetAllQueries()
   clearApiCache()
   clearThumbnailCache()
 }

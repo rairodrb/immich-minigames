@@ -1,14 +1,14 @@
+import { useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
 import { getDailyStatus } from "../api/daily"
-import { useLiveQuery } from "../api/queryCache"
-import type { DailyModeStatusOut, DailyStatusOut } from "../api/types/daily"
+import { queryKeys } from "../api/queryClient"
+import type { DailyModeStatusOut } from "../api/types/daily"
 import { Button } from "../games/shared/Button"
 import { ShareModal } from "../games/shared/ShareModal"
 import { useBackdropDismiss } from "../games/shared/useBackdropDismiss"
-import { DAILY_STATUS_KEY } from "../games/shared/useGameSession"
 import { pendingDailyModes } from "./dailyFollowUp"
 import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
 
@@ -19,13 +19,12 @@ import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
 //
 // Reads the day's status from the same cached "daily-status" key everything else uses: the mode
 // that was just finished is already in there (useGameSession's optimistic markDailyFinished), and
-// useLiveQuery revalidates on mount anyway, so a mode played in another tab lands too.
+// the query revalidates on mount anyway, so a mode played in another tab lands too.
 export function DailyFollowUpModal({ onClose }: { onClose: () => void }) {
   const backdrop = useBackdropDismiss(onClose)
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { state } = useLiveQuery<DailyStatusOut>(DAILY_STATUS_KEY, getDailyStatus)
-  const status = state.status === "loading" ? undefined : state.value
+  const { data: status } = useQuery({ queryKey: queryKeys.dailyStatus, queryFn: getDailyStatus })
   const [shareText, setShareText] = useState<string | null>(null)
   const [shareFailed, setShareFailed] = useState(false)
   const [shareBuilding, setShareBuilding] = useState(false)
@@ -94,7 +93,7 @@ export function DailyFollowUpModal({ onClose }: { onClose: () => void }) {
     )
   }
   // Nothing cached yet (the day's status is still in flight) - render nothing for now; the
-  // useLiveQuery subscription above re-renders this as soon as it lands.
+  // query above re-renders this as soon as it lands.
   if (!status || pending.length === 0) return null
 
   function subtitleFor(modeStatus: DailyModeStatusOut): string {

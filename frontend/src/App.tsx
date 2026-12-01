@@ -1,6 +1,8 @@
+import { QueryClientProvider } from "@tanstack/react-query"
 import { lazy, Suspense } from "react"
 import { BrowserRouter, Route, Routes } from "react-router-dom"
 
+import { queryClient } from "./api/queryClient"
 import { AuthProvider } from "./auth/AuthProvider"
 import { LoginPage } from "./auth/LoginPage"
 import { RequireAuth } from "./auth/RequireAuth"
@@ -50,44 +52,46 @@ function ApplyUpdateOnNavigate() {
 
 function App() {
   return (
-    <ThemeProvider>
-      <BrowserRouter>
-        <ApplyUpdateOnNavigate />
-        {/* Inside the router (it resets on navigation), outside AuthProvider (so a throw in
-            there is caught too). */}
-        <RouteErrorBoundary>
-          <AuthProvider>
-            <Suspense fallback={<div className="min-h-dvh bg-app-bg" />}>
-              <Routes>
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/signup" element={<SignupPage />} />
-                <Route path="/reset-password" element={<ResetPasswordPage />} />
-                {/* Every other route needs a session; RequireAuth is a layout route
-                    (renders <Outlet /> once logged in, redirects to /login otherwise) rather than
-                    wrapping each element individually. */}
-                <Route element={<RequireAuth />}>
-                  <Route path="/" element={<MainMenu />} />
-                  <Route path="/profile" element={<ProfilePage />} />
-                  <Route path="/profile/edit" element={<EditProfilePage />} />
-                  <Route path="/profile/password" element={<ChangePasswordPage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                  <Route path="/admin" element={<AdminPage />} />
-                  <Route path="/admin/reports" element={<AdminReportsPage />} />
-                  <Route path="/:gameType/:mode/leaderboard" element={<LeaderboardPage />} />
-                  <Route path="/:gameType/:mode/game/:gameId/rounds" element={<RoundsPage />} />
-                  <Route
-                    path="/daily/:gameType/:mode/leaderboard"
-                    element={<DailyLeaderboardPage />}
-                  />
-                  <Route path="/daily/:gameType/:mode" element={<DailyGameRoute />} />
-                  <Route path="/:gameType/:mode" element={<GameRoute />} />
-                </Route>
-              </Routes>
-            </Suspense>
-          </AuthProvider>
-        </RouteErrorBoundary>
-      </BrowserRouter>
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <BrowserRouter>
+          <ApplyUpdateOnNavigate />
+          {/* Inside the router (it resets on navigation), outside AuthProvider (so a throw in
+              there is caught too). */}
+          <RouteErrorBoundary>
+            <AuthProvider>
+              <Suspense fallback={<div className="min-h-dvh bg-app-bg" />}>
+                <Routes>
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/signup" element={<SignupPage />} />
+                  <Route path="/reset-password" element={<ResetPasswordPage />} />
+                  {/* Every other route needs a session; RequireAuth is a layout route
+                      (renders <Outlet /> once logged in, redirects to /login otherwise) rather than
+                      wrapping each element individually. */}
+                  <Route element={<RequireAuth />}>
+                    <Route path="/" element={<MainMenu />} />
+                    <Route path="/profile" element={<ProfilePage />} />
+                    <Route path="/profile/edit" element={<EditProfilePage />} />
+                    <Route path="/profile/password" element={<ChangePasswordPage />} />
+                    <Route path="/settings" element={<SettingsPage />} />
+                    <Route path="/admin" element={<AdminPage />} />
+                    <Route path="/admin/reports" element={<AdminReportsPage />} />
+                    <Route path="/:gameType/:mode/leaderboard" element={<LeaderboardPage />} />
+                    <Route path="/:gameType/:mode/game/:gameId/rounds" element={<RoundsPage />} />
+                    <Route
+                      path="/daily/:gameType/:mode/leaderboard"
+                      element={<DailyLeaderboardPage />}
+                    />
+                    <Route path="/daily/:gameType/:mode" element={<DailyGameRoute />} />
+                    <Route path="/:gameType/:mode" element={<GameRoute />} />
+                  </Route>
+                </Routes>
+              </Suspense>
+            </AuthProvider>
+          </RouteErrorBoundary>
+        </BrowserRouter>
+      </ThemeProvider>
+    </QueryClientProvider>
   )
 }
 

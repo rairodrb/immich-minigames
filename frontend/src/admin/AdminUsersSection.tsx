@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 
 import { listUsers } from "../api/admin"
+import { queryKeys } from "../api/queryClient"
 import type { User } from "../api/types/auth"
 import { AdminUserRow } from "./AdminUserRow"
 import { useInfiniteAdminList } from "./useInfiniteAdminList"
@@ -17,11 +18,13 @@ export function AdminUsersSection() {
     loadingMore,
     containerRef,
     onScroll,
-    setItems: setUsers,
-  } = useInfiniteAdminList<User>((offset, limit) => listUsers({ offset, limit }))
+    updateItems: updateUsers,
+  } = useInfiniteAdminList<User>(queryKeys.adminUsers, (offset, limit) =>
+    listUsers({ offset, limit }),
+  )
 
   function handleUpdated(updated: User) {
-    setUsers((prev) => prev?.map((u) => (u.id === updated.id ? updated : u)) ?? prev)
+    updateUsers((users) => users.map((u) => (u.id === updated.id ? updated : u)))
   }
 
   if (error) return <p className="text-sm font-semibold text-rose-600">{error}</p>

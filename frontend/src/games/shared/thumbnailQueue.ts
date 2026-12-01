@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useSyncExternalStore } from "react"
 
-import { IMAGE_TIMEOUT_MS, MAX_IMAGE_ATTEMPTS, retryDelayMs } from "./imageLoading"
+import { IMAGE_TIMEOUT_MS, useRetryBudget } from "./retryBudget"
 
 // Matches the browser's own per-host HTTP/1.1 concurrency limit - generous for what Immich needs
 // to serve, while still capping how many requests this app can pile onto the backend at once.
@@ -45,7 +45,9 @@ interface CacheEntry {
 const cache = new Map<string, CacheEntry>()
 const inFlight = new Map<string, Promise<CacheEntry>>()
 const controllers = new Map<string, AbortController>()
-const subscribers = new Map<string, Set<(entry: CacheEntry) => void>>()
+// Components currently showing (or waiting on) each url - notified whenever its cached entry
+// changes, and what keeps that entry safe from eviction.
+const subscribers = new Map<string, Set<() => void>>()
 // Bumped by clearThumbnailCache(): a fetch that was already past its abort point when the cache was
 // cleared must not write the previous session's photo back into it.
 let generation = 0
@@ -70,7 +72,7 @@ function evictOverflow(): void {
 function store(url: string, entry: CacheEntry): void {
   const previous = cache.get(url)
   touch(url, entry)
-  notify(url, entry)
+  notify(url)
   // A revalidation replaced it: subscribers were just handed the new one above.
   if (previous && previous.objectUrl !== entry.objectUrl) {
     URL.revokeObjectURL(previous.objectUrl)
@@ -103,16 +105,16 @@ async function fetchQueued(url: string, controller: AbortController): Promise<Ca
   }
 }
 
-function notify(url: string, entry: CacheEntry): void {
+function notify(url: string): void {
   for (const listener of subscribers.get(url) ?? []) {
-    listener(entry)
+    listener()
   }
 }
 
 // Starts (or joins, if already running) the fetch for `url`. Resolves/rejects for every caller
-// sharing the same in-flight request, and additionally pushes successful results to anyone
-// subscribed via `subscribe` below - the latter is what lets a background revalidation update
-// components that are already mounted and showing the stale entry.
+// sharing the same in-flight request, and additionally notifies anyone subscribed via `subscribe`
+// below - the latter is what lets a background revalidation update components that are already
+// mounted and showing the stale entry.
 function getQueuedThumbnail(url: string): Promise<CacheEntry> {
   let promise = inFlight.get(url)
   if (!promise) {
@@ -146,7 +148,7 @@ function revalidate(url: string): void {
   })
 }
 
-function subscribe(url: string, listener: (entry: CacheEntry) => void): void {
+function subscribe(url: string, listener: () => void): void {
   let set = subscribers.get(url)
   if (!set) {
     set = new Set()
@@ -155,7 +157,7 @@ function subscribe(url: string, listener: (entry: CacheEntry) => void): void {
   set.add(listener)
 }
 
-function unsubscribe(url: string, listener: (entry: CacheEntry) => void): void {
+function unsubscribe(url: string, listener: () => void): void {
   const set = subscribers.get(url)
   if (!set) {
     return
@@ -195,14 +197,6 @@ interface QueuedThumbnail {
   failed: boolean
 }
 
-const IDLE: QueuedThumbnail = { url: null, failed: false }
-
-// What a url can show before its own effect has run: the cached copy if there is one.
-function fromCache(src: string | null): QueuedThumbnail {
-  const cached = src ? cache.get(src) : undefined
-  return cached ? { url: cached.objectUrl, failed: false } : IDLE
-}
-
 // Fetches `url` through the dedupe+concurrency queue above instead of letting an `<img src>` hit
 // the network directly - that's the only way a fixed concurrency cap can actually apply, since a
 // plain `<img>` fires its request immediately, with no chance for a semaphore to hold it back.
@@ -211,85 +205,58 @@ function fromCache(src: string | null): QueuedThumbnail {
 // showing its existing loading placeholder. Once cached (fresh or stale), `url` is an object URL
 // ready to use as `src` immediately, and stays that way even while a stale entry silently
 // revalidates in the background - the caller only ever sees the swap once a newer copy lands, never
-// a loading state for something it's already shown once this session. On failure, `failed` is
-// true - a fetch error never reaches an `<img onError>` (the `<img>` isn't the one making the
-// request), so this is the only way the caller's own failed-placeholder state can find out; wire it
-// in directly instead of an `onError` handler.
+// a loading state for something it's already shown once this session. `url` is read straight from
+// the cache on every render, so it always belongs to the url asked for - never, for a render, to
+// the previous one. On failure, `failed` is true - a fetch error never reaches an `<img onError>`
+// (the `<img>` isn't the one making the request), so this is the only way the caller's own
+// failed-placeholder state can find out; wire it in directly instead of an `onError` handler.
 //
 // `failed` only goes true once the whole retry budget is spent: a fetch that fails or times out is
-// retried MAX_IMAGE_ATTEMPTS times first, silently, after the same backoff as the <img> path in
-// imageLoading.ts (retryDelayMs - never on the spot, so a rate-limited 429 doesn't burn the whole
-// budget in milliseconds). `retry` re-runs the
-// whole thing with a fresh budget, for a caller that offers the player a button; a caller that
-// shows only a placeholder can ignore it.
+// retried first, silently, under the same policy as every other image (retryBudget.ts). `retry`
+// re-runs the whole thing with a fresh budget, for a caller that offers the player a button; a
+// caller that shows only a placeholder can ignore it.
 export function useQueuedThumbnail(url: string | null): QueuedThumbnail & { retry: () => void } {
-  // Seeded from the cache, not IDLE: a component mounting for a photo already shown this session
-  // (MoreOrLess's candidate becoming the next reference, say) would otherwise paint one frame of
-  // its placeholder before the effect below hands it the very same cached copy.
-  //
-  // `forUrl` records which url the state belongs to. When `url` changes on a mounted component,
-  // the render before the effect below catches up would otherwise still show the *previous* url's
-  // image (a Trivium round's face, under the next round's question) - a mismatch is read as the
-  // new url's cached copy or a placeholder instead.
-  const [state, setState] = useState<QueuedThumbnail & { forUrl: string | null }>(() => ({
-    ...fromCache(url),
-    forUrl: url,
-  }))
-  // Bumped by `retry` to re-run the effect below with a clean slate. A new `url` does that on its
-  // own, so this only ever exists for a manual retry of the same one.
-  const [retryNonce, setRetryNonce] = useState(0)
+  const subscribeToUrl = useCallback(
+    (onChange: () => void) => {
+      if (!url) return () => {}
+      subscribe(url, onChange)
+      return () => unsubscribe(url, onChange)
+    },
+    [url],
+  )
+  const objectUrl = useSyncExternalStore(subscribeToUrl, () =>
+    url ? (cache.get(url)?.objectUrl ?? null) : null,
+  )
+  const { state, loaded, attemptFailed, retry } = useRetryBudget(url)
 
+  // One attempt per generation: a cached copy (fresh, or stale and refreshed in the background)
+  // settles it on the spot, anything else goes through the queue.
   useEffect(() => {
-    setState({ ...IDLE, forUrl: url })
-    if (!url) {
-      return
-    }
-
-    let cancelled = false
-    const applyEntry = (entry: CacheEntry) => {
-      if (!cancelled) {
-        setState({ url: entry.objectUrl, failed: false, forUrl: url })
-      }
-    }
-    subscribe(url, applyEntry)
-
+    if (!url || state.status !== "loading" || state.retryScheduled) return
     const existing = cache.get(url)
-    let retryTimer: ReturnType<typeof setTimeout> | undefined
     if (existing) {
       touch(url, existing)
-      applyEntry(existing)
+      loaded()
       if (Date.now() - existing.fetchedAt >= FRESH_MS) {
         revalidate(url)
       }
-    } else {
-      // The budget lives here rather than in state on purpose: one effect run is one budget, so a
-      // new url (or a manual retry) starts over without any extra bookkeeping.
-      let spent = 0
-      const attempt = () => {
-        getQueuedThumbnail(url).catch(() => {
-          if (cancelled) {
-            return
-          }
-          spent++
-          if (spent < MAX_IMAGE_ATTEMPTS) {
-            retryTimer = setTimeout(attempt, retryDelayMs(spent))
-          } else {
-            setState({ url: null, failed: true, forUrl: url })
-          }
-        })
-      }
-      attempt()
+      return
     }
-
+    // An answer for an attempt this component has moved on from (another url, or unmounted) must
+    // not be counted against the current one.
+    let current = true
+    getQueuedThumbnail(url).then(
+      () => {
+        if (current) loaded()
+      },
+      () => {
+        if (current) attemptFailed()
+      },
+    )
     return () => {
-      cancelled = true
-      clearTimeout(retryTimer)
-      unsubscribe(url, applyEntry)
+      current = false
     }
-  }, [url, retryNonce])
+  }, [url, state.generation, state.status, state.retryScheduled, loaded, attemptFailed])
 
-  const retry = useCallback(() => setRetryNonce((nonce) => nonce + 1), [])
-
-  const current = state.forUrl === url ? state : fromCache(url)
-  return { url: current.url, failed: current.failed, retry }
+  return { url: objectUrl, failed: state.status === "failed" && !objectUrl, retry }
 }

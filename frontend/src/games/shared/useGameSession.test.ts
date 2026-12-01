@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
 import type { GameOut } from "../../api/types/common"
 import type { DailyModeStatusOut, DailyStatusOut } from "../../api/types/daily"
+import { importQueryEnv } from "../../test/queryEnv"
 
 // Only the typed request functions are mocked, never axios or the network itself (FRONT-TEST.md
 // §6.1). api/errors.ts stays real, because the 409 fallback below is exactly its job.
@@ -22,20 +23,20 @@ vi.mock("../../api/games", () => ({
 const GAME_TYPE = "timeline"
 const MODE = "arcade"
 
-// Fresh module registry per test: useGameSession reads and writes queryCache's module-level state,
+// Fresh module registry per test: useGameSession reads and writes the module-level query client,
 // and @testing-library/react has to come through the same reset so it shares one React instance
 // with the hook under test - see FRONT-TEST.md §4.1.
 async function freshEnv() {
   vi.resetModules()
   const daily = await import("../../api/daily")
   const games = await import("../../api/games")
-  const queryCache = await import("../../api/queryCache")
-  const { useGameSession, DAILY_STATUS_KEY } = await import("./useGameSession")
+  const { useGameSession } = await import("./useGameSession")
   const { DailyFinishedContext } = await import("./dailyFinishedContext")
   // Same registry as the hook and as @testing-library/react - a React imported from the outer
   // registry would be a second copy, and the provider below wouldn't reach the hook at all.
   const react = await import("react")
   const rtl = await import("@testing-library/react")
+  const queryEnv = await importQueryEnv()
   return {
     DailyFinishedContext,
     react,
@@ -44,10 +45,10 @@ async function freshEnv() {
     getCurrentGame: vi.mocked(games.getCurrentGame),
     createGame: vi.mocked(games.createGame),
     getGame: vi.mocked(games.getGame),
-    queryCache,
     useGameSession,
-    DAILY_STATUS_KEY,
     ...rtl,
+    ...queryEnv,
+    DAILY_STATUS_KEY: queryEnv.queryKeys.dailyStatus,
   }
 }
 
@@ -150,8 +151,8 @@ describe("the non-daily idle check", () => {
   })
 
   it("never touches the daily status endpoint", async () => {
-    // The reason INACTIVE_DAILY_STATUS_KEY exists: Rules of Hooks force the useLiveQuery call to
-    // happen either way, so a non-daily game must be pointed at a fetcher that isn't the network.
+    // Rules of Hooks force the daily-status query to be declared either way, so a non-daily game
+    // has to keep it disabled rather than skip it.
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)
 
@@ -185,7 +186,7 @@ describe("the daily idle check", () => {
     // fetch in flight and start another.
     const env = await freshEnv()
     const finished = dailyStatus([modeStatus({ status: "finished", game_id: "g9", score: 42 })])
-    env.queryCache.setCached(env.DAILY_STATUS_KEY, finished)
+    env.queryClient.setQueryData(env.DAILY_STATUS_KEY, finished)
     const revalidation = deferred<DailyStatusOut>()
     env.getDailyStatus.mockReturnValue(revalidation.promise)
     const game = deferred<GameOut>()
@@ -533,7 +534,7 @@ describe("markDailyFinished", () => {
 
     env.act(() => result.current.markDailyFinished("g5", 77))
 
-    const cached = env.queryCache.peekCached<DailyStatusOut>(env.DAILY_STATUS_KEY)!
+    const cached = env.queryClient.getQueryData<DailyStatusOut>(env.DAILY_STATUS_KEY)!
     expect(cached.modes).toEqual([
       expect.objectContaining({ mode: MODE, status: "finished", game_id: "g5", score: 77 }),
       other,
@@ -550,7 +551,7 @@ describe("markDailyFinished", () => {
     const { result } = env.renderHook(() => env.useGameSession(config({ daily: true })))
     env.act(() => result.current.markDailyFinished("g5", 77))
 
-    expect(env.queryCache.peekCached(env.DAILY_STATUS_KEY)).toBeUndefined()
+    expect(env.queryClient.getQueryData(env.DAILY_STATUS_KEY)).toBeUndefined()
     pending.resolve(dailyStatus([modeStatus()]))
   })
 
@@ -561,7 +562,7 @@ describe("markDailyFinished", () => {
     const { result } = env.renderHook(() => env.useGameSession(config()))
     env.act(() => result.current.markDailyFinished("g5", 77))
 
-    expect(env.queryCache.peekCached(env.DAILY_STATUS_KEY)).toBeUndefined()
+    expect(env.queryClient.getQueryData(env.DAILY_STATUS_KEY)).toBeUndefined()
   })
 })
 
@@ -629,19 +630,19 @@ describe("the finished-daily notice", () => {
 })
 
 describe("markRecordBeaten", () => {
-  const RECORDS_KEY = "game-records"
+  const RECORDS_KEY = ["game-records"]
 
   it("writes a score that beats the cached best", async () => {
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)
-    env.queryCache.setCached(RECORDS_KEY, {
+    env.queryClient.setQueryData(RECORDS_KEY, {
       records: [{ game_type: GAME_TYPE, mode: MODE, best_score: 10 }],
     })
 
     const { result } = env.renderHook(() => env.useGameSession(config()))
     env.act(() => result.current.markRecordBeaten(20))
 
-    expect(env.queryCache.peekCached(RECORDS_KEY)).toEqual({
+    expect(env.queryClient.getQueryData(RECORDS_KEY)).toEqual({
       records: [{ game_type: GAME_TYPE, mode: MODE, best_score: 20 }],
     })
   })
@@ -650,26 +651,26 @@ describe("markRecordBeaten", () => {
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)
     const cached = { records: [{ game_type: GAME_TYPE, mode: MODE, best_score: 30 }] }
-    env.queryCache.setCached(RECORDS_KEY, cached)
+    env.queryClient.setQueryData(RECORDS_KEY, cached)
 
     const { result } = env.renderHook(() => env.useGameSession(config()))
     env.act(() => result.current.markRecordBeaten(30))
     env.act(() => result.current.markRecordBeaten(29))
 
-    expect(env.queryCache.peekCached(RECORDS_KEY)).toBe(cached)
+    expect(env.queryClient.getQueryData(RECORDS_KEY)).toBe(cached)
   })
 
   it("adds an entry for a mode that had no record yet", async () => {
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)
-    env.queryCache.setCached(RECORDS_KEY, {
+    env.queryClient.setQueryData(RECORDS_KEY, {
       records: [{ game_type: "geoguessr", mode: "arcade", best_score: 5 }],
     })
 
     const { result } = env.renderHook(() => env.useGameSession(config()))
     env.act(() => result.current.markRecordBeaten(20))
 
-    expect(env.queryCache.peekCached(RECORDS_KEY)).toEqual({
+    expect(env.queryClient.getQueryData(RECORDS_KEY)).toEqual({
       records: [
         { game_type: "geoguessr", mode: "arcade", best_score: 5 },
         { game_type: GAME_TYPE, mode: MODE, best_score: 20 },
@@ -684,18 +685,18 @@ describe("markRecordBeaten", () => {
     const { result } = env.renderHook(() => env.useGameSession(config()))
     env.act(() => result.current.markRecordBeaten(20))
 
-    expect(env.queryCache.peekCached(RECORDS_KEY)).toBeUndefined()
+    expect(env.queryClient.getQueryData(RECORDS_KEY)).toBeUndefined()
   })
 
   it("does nothing for a daily game, whose scores are not comparable to normal play", async () => {
     const env = await freshEnv()
     env.getDailyStatus.mockResolvedValue(dailyStatus([modeStatus()]))
     const cached = { records: [{ game_type: GAME_TYPE, mode: MODE, best_score: 10 }] }
-    env.queryCache.setCached(RECORDS_KEY, cached)
+    env.queryClient.setQueryData(RECORDS_KEY, cached)
 
     const { result } = env.renderHook(() => env.useGameSession(config({ daily: true })))
     env.act(() => result.current.markRecordBeaten(999))
 
-    expect(env.queryCache.peekCached(RECORDS_KEY)).toBe(cached)
+    expect(env.queryClient.getQueryData(RECORDS_KEY)).toBe(cached)
   })
 })

@@ -1,15 +1,15 @@
+import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
 import { getDailyStatus } from "../api/daily"
 import { apiErrorMessage } from "../api/errors"
-import { useLiveQuery } from "../api/queryCache"
-import type { DailyModeStatusOut, DailyStatusOut } from "../api/types/daily"
+import { queryKeys } from "../api/queryClient"
+import type { DailyModeStatusOut } from "../api/types/daily"
 import { findCatalogMode, GAME_CATALOG } from "../games/catalog"
 import { ShareModal } from "../games/shared/ShareModal"
 import { Spinner } from "../games/shared/Spinner"
-import { DAILY_STATUS_KEY } from "../games/shared/useGameSession"
 import { isCollapsed, setCollapsed } from "./collapsedSections"
 import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
 import { DailyCountdown } from "./DailyCountdown"
@@ -48,10 +48,14 @@ function ShareIcon() {
 export function DailySection() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { state, refresh } = useLiveQuery<DailyStatusOut>(DAILY_STATUS_KEY, getDailyStatus)
-  // "loading" has no value at all; "error" may or may not carry a stale one - see QueryState's
-  // own doc comment (queryCache.ts) for why the caller, not the hook, decides what to do with that.
-  const status = state.status === "loading" ? undefined : state.value
+  // A failed revalidation keeps the last value it had, so `status` can be present alongside an
+  // error - only an error with nothing to show replaces the section.
+  const {
+    data: status,
+    error,
+    refetch,
+  } = useQuery({ queryKey: queryKeys.dailyStatus, queryFn: getDailyStatus })
+  const refresh = () => void refetch()
   // Lazy initializer - reads localStorage once, not on every render.
   const [expanded, setExpanded] = useState(() => !isCollapsed(SECTION_ID))
   const [shareBusy, setShareBusy] = useState(false)
@@ -62,16 +66,14 @@ export function DailySection() {
   // resolves (a stutter that shifts every GameSection below it down) - same header shape and a
   // ModeCard-shaped placeholder grid, so there's no layout jump once the real content lands.
   if (!status) {
-    if (state.status === "error") {
+    if (error) {
       return (
         <section>
           <div className="mb-1 flex items-center gap-2">
             <h2 className="text-3xl font-bold text-ink md:text-4xl">{t("daily.title")}</h2>
           </div>
           <hr className="mb-6 border-line" />
-          <p className="text-sm text-body">
-            {apiErrorMessage(state.error) ?? t("common.error.message")}
-          </p>
+          <p className="text-sm text-body">{apiErrorMessage(error) ?? t("common.error.message")}</p>
           <button
             type="button"
             onClick={refresh}

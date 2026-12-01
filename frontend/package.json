@@ -17,6 +17,7 @@
   "dependencies": {
     "@fontsource/overpass": "^5.2.8",
     "@fontsource/overpass-mono": "^5.2.8",
+    "@tanstack/react-query": "^5.108.4",
     "axios": "^1.21.1",
     "i18next": "^26.3.6",
     "maplibre-gl": "^5.24.1",

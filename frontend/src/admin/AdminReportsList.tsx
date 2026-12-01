@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { queryKeys } from "../api/queryClient"
 import { listReports } from "../api/reports"
 import type { AdminReportOut, ReportEntity } from "../api/types/reports"
 import { AdminReportRow } from "./AdminReportRow"
@@ -22,28 +23,16 @@ export function AdminReportsList({ entityType }: AdminReportsListProps) {
     loadingMore,
     containerRef,
     onScroll,
-    setItems: setReports,
-    reload,
-  } = useInfiniteAdminList<AdminReportOut>((offset, limit) =>
-    listReports(entityType, solved, { offset, limit }),
+    updateItems: updateReports,
+    // `solved` is part of the key, so toggling it switches to that list (fetching page 1 the
+    // first time) with no reload of its own.
+  } = useInfiniteAdminList<AdminReportOut>(
+    queryKeys.adminReports(entityType, solved),
+    (offset, limit) => listReports(entityType, solved, { offset, limit }),
   )
 
-  // useInfiniteAdminList only fetches page 1 on its own mount - changing `solved` needs an
-  // explicit reload(). Skips the first render so this doesn't duplicate that initial fetch.
-  const isFirstRender = useRef(true)
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false
-      return
-    }
-    reload()
-    // reload isn't stable across renders (see useInfiniteAdminList.ts); only `solved` changing
-    // should retrigger this, same reasoning as that hook's own mount-only effect.
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [solved])
-
   function handleResolved(updated: AdminReportOut) {
-    setReports((prev) => prev?.map((r) => (r.id === updated.id ? updated : r)) ?? prev)
+    updateReports((reports) => reports.map((r) => (r.id === updated.id ? updated : r)))
   }
 
   return (

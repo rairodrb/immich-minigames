@@ -1,14 +1,10 @@
+import { useQuery } from "@tanstack/react-query"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  DAILY_SETTINGS_KEY,
-  GAME_SETTINGS_KEY,
-  listDailySettings,
-  listGameSettings,
-} from "../api/admin"
+import { listDailySettings, listGameSettings } from "../api/admin"
 import { apiErrorMessage } from "../api/errors"
-import { updateCached, useLiveQuery } from "../api/queryCache"
+import { queryKeys, setQueryDataNow } from "../api/queryClient"
 import type { DailySettingsOut, GameSettingsOut } from "../api/types/admin"
 import { GAME_CATALOG } from "../games/catalog"
 import { AdminGameRow } from "./AdminGameRow"
@@ -41,12 +37,16 @@ function replaceByKey<T extends { game_type: string; mode: string }>(
 // renders the "Activar juego diario" toggle + daily-only settings inline below the normal ones.
 export function AdminGamesSection() {
   const { t } = useTranslation()
-  const gameSettingsQuery = useLiveQuery<GameSettingsOut[]>(GAME_SETTINGS_KEY, listGameSettings)
-  const dailySettingsQuery = useLiveQuery<DailySettingsOut[]>(DAILY_SETTINGS_KEY, listDailySettings)
-  const gameSettingsValue =
-    gameSettingsQuery.state.status === "loading" ? undefined : gameSettingsQuery.state.value
-  const dailySettingsValue =
-    dailySettingsQuery.state.status === "loading" ? undefined : dailySettingsQuery.state.value
+  const gameSettingsQuery = useQuery({
+    queryKey: queryKeys.adminGameSettings,
+    queryFn: listGameSettings,
+  })
+  const dailySettingsQuery = useQuery({
+    queryKey: queryKeys.adminDailySettings,
+    queryFn: listDailySettings,
+  })
+  const gameSettingsValue = gameSettingsQuery.data
+  const dailySettingsValue = dailySettingsQuery.data
 
   const settingsByKey = useMemo(
     () =>
@@ -62,19 +62,20 @@ export function AdminGamesSection() {
   )
 
   function handleUpdated(updated: GameSettingsOut) {
-    updateCached<GameSettingsOut[]>(GAME_SETTINGS_KEY, (prev) => replaceByKey(prev, updated))
+    setQueryDataNow<GameSettingsOut[]>(queryKeys.adminGameSettings, (prev) =>
+      replaceByKey(prev, updated),
+    )
   }
 
   function handleDailyUpdated(updated: DailySettingsOut) {
-    updateCached<DailySettingsOut[]>(DAILY_SETTINGS_KEY, (prev) => replaceByKey(prev, updated))
+    setQueryDataNow<DailySettingsOut[]>(queryKeys.adminDailySettings, (prev) =>
+      replaceByKey(prev, updated),
+    )
   }
 
-  // Doesn't swallow the error (queryCache.ts's LiveQuery contract): a load failure still shows a
-  // real message, same as before this migration - but a value already sitting in cache from an
+  // A load failure still shows a real message - but a value already sitting in cache from an
   // earlier visit stays visible underneath it instead of being replaced by the error.
-  const loadError =
-    (gameSettingsQuery.state.status === "error" ? gameSettingsQuery.state.error : undefined) ??
-    (dailySettingsQuery.state.status === "error" ? dailySettingsQuery.state.error : undefined)
+  const loadError = gameSettingsQuery.error ?? dailySettingsQuery.error
   const errorMessage = loadError ? (apiErrorMessage(loadError) ?? t("auth.error.generic")) : null
 
   if (!settingsByKey || !dailyByKey) {

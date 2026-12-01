@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { createElement } from "react"
+import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
 import { useInfiniteAdminList } from "./useInfiniteAdminList"
 
@@ -33,12 +36,20 @@ function render(
   fetchPage: (offset: number, limit: number) => Promise<string[]>,
   container?: HTMLDivElement,
 ) {
-  return renderHook(() => {
-    const list = useInfiniteAdminList(fetchPage, PAGE_SIZE)
-    // Assigned during render so it is in place before the auto-continue effect runs.
-    if (container) list.containerRef.current = container
-    return list
-  })
+  // A fresh client per render, so no test sees pages another one cached. Same defaults as the
+  // app's own client where they matter here: no silent retries of a failed page.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client }, children)
+  return renderHook(
+    () => {
+      const list = useInfiniteAdminList(["rows"], fetchPage, PAGE_SIZE)
+      // Assigned during render so it is in place before the auto-continue effect runs.
+      if (container) list.containerRef.current = container
+      return list
+    },
+    { wrapper },
+  )
 }
 
 describe("the first page", () => {
@@ -84,22 +95,19 @@ describe("loadMore", () => {
       result.current.onScroll(scrollEvent(100, 100, 100))
     })
     expect(fetchPage).toHaveBeenLastCalledWith(2, PAGE_SIZE)
-    expect(result.current.items).toEqual(["row-0", "row-1", "row-2", "row-3"])
+    await waitFor(() => expect(result.current.items).toEqual(["row-0", "row-1", "row-2", "row-3"]))
 
     await act(async () => {
       result.current.onScroll(scrollEvent(100, 100, 100))
     })
     expect(fetchPage).toHaveBeenLastCalledWith(4, PAGE_SIZE)
-    expect(result.current.items).toHaveLength(6)
+    await waitFor(() => expect(result.current.items).toHaveLength(6))
   })
 
-  it("fetches the same page twice when two scroll events land in the same tick", async () => {
-    // Documentation of a real hole, not an endorsement: `loadingMore` is React state, so two
-    // onScroll calls before the next render both read it as false and both fetch offset 2 - the
-    // rows come back duplicated. Momentum scrolling on a phone produces exactly that burst.
-    // useGuardedRequests solves the identical problem for game actions with a ref; the same fix
-    // (a ref mirror of loadingMore, like the fetchPageRef this file already keeps) applies here.
-    // When that lands, this test should be inverted to assert a single fetch.
+  it("fetches the next page once when two scroll events land in the same tick", async () => {
+    // Both calls run before the next render, so both still read "not fetching" - momentum
+    // scrolling on a phone produces exactly that burst. The second has to join the page already
+    // on its way instead of requesting (and appending) it a second time.
     const fetchPage = vi.fn((offset: number) => Promise.resolve(page(offset, PAGE_SIZE)))
     const { result } = render(fetchPage)
     await waitFor(() => expect(result.current.items).toHaveLength(2))
@@ -112,9 +120,8 @@ describe("loadMore", () => {
     expect(fetchPage.mock.calls).toEqual([
       [0, PAGE_SIZE],
       [2, PAGE_SIZE],
-      [2, PAGE_SIZE],
     ])
-    expect(result.current.items).toEqual(["row-0", "row-1", "row-2", "row-3", "row-2", "row-3"])
+    await waitFor(() => expect(result.current.items).toEqual(["row-0", "row-1", "row-2", "row-3"]))
   })
 
   it("does nothing once there is nothing left to load", async () => {
@@ -166,14 +173,14 @@ describe("reload", () => {
     await act(async () => {
       result.current.onScroll(scrollEvent(100, 100, 100))
     })
-    expect(result.current.items).toHaveLength(4)
+    await waitFor(() => expect(result.current.items).toHaveLength(4))
 
     await act(async () => {
       result.current.reload()
     })
 
     expect(fetchPage).toHaveBeenLastCalledWith(0, PAGE_SIZE)
-    expect(result.current.items).toEqual(["row-0", "row-1"])
+    await waitFor(() => expect(result.current.items).toEqual(["row-0", "row-1"]))
   })
 
   it("clears the list while the first page is on its way back", async () => {
@@ -188,12 +195,12 @@ describe("reload", () => {
     act(() => {
       result.current.reload()
     })
-    expect(result.current.items).toBeNull()
+    await waitFor(() => expect(result.current.items).toBeNull())
 
     await act(async () => {
       resolveSecond(page(0, 1))
     })
-    expect(result.current.items).toEqual(["row-0"])
+    await waitFor(() => expect(result.current.items).toEqual(["row-0"]))
   })
 
   it("drops a page that was requested before the reload", async () => {

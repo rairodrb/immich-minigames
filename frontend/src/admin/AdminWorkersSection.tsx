@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { useState } from "react"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { cancelEmbeddingJob, getEmbeddingWorkerStatus, startEmbeddingJob } from "../api/admin"
 import { apiErrorMessage } from "../api/errors"
+import { queryKeys, setQueryDataNow } from "../api/queryClient"
 import type { EmbeddingEntity, EmbeddingScope, EmbeddingWorkersStatusOut } from "../api/types/admin"
 import { Button } from "../games/shared/Button"
 import { coverageLabel, isJobRunning, jobProgressLabel, jobProgressPercent } from "./embeddingWorkerFormat"
@@ -49,56 +51,30 @@ function EntityBlock({
 // at a time, see services/embedding_jobs.py, so all four buttons disable together rather than
 // per-block).
 //
-// Deliberately doesn't use api/queryCache.ts's useLiveQuery: that cache's whole model is "show
-// what's cached, always re-fetch when something asks again" - it has no notion of a recurring
-// interval. This panel needs to repoll roughly every second while a job is running to drive its
-// progress bar, a different shape of problem, so it's a plain local useEffect + setInterval
-// instead - torn down (not just skipped) the moment the job stops running, rather than left
-// polling forever in the background.
+// Repolls roughly every second while a job is running, to drive its progress bar, and stops the
+// moment it isn't - rather than polling forever in the background. A poll never overlaps the
+// previous one still in flight, so an older status can't land after a newer one.
+function pollWhileRunning(query: { state: { data?: EmbeddingWorkersStatusOut } }): number | false {
+  return isJobRunning(query.state.data?.job ?? null) ? 1000 : false
+}
+
 export function AdminWorkersSection() {
   const { t } = useTranslation()
-  const [status, setStatus] = useState<EmbeddingWorkersStatusOut | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const statusQuery = useQuery({
+    queryKey: queryKeys.adminWorkers,
+    queryFn: getEmbeddingWorkerStatus,
+    refetchInterval: pollWhileRunning,
+  })
+  const status = statusQuery.data
+  const loadError = statusQuery.error
+    ? (apiErrorMessage(statusQuery.error) ?? t("auth.error.generic"))
+    : null
   const [actionError, setActionError] = useState<string | null>(null)
   const [includeIneligible, setIncludeIneligible] = useState(false)
   const [starting, setStarting] = useState(false)
   const [cancelling, setCancelling] = useState(false)
 
-  const refresh = useCallback(async () => {
-    try {
-      const next = await getEmbeddingWorkerStatus()
-      setStatus(next)
-      setLoadError(null)
-    } catch (err) {
-      setLoadError(apiErrorMessage(err) ?? t("auth.error.generic"))
-    }
-  }, [t])
-
-  useEffect(() => {
-    refresh()
-  }, [refresh])
-
   const running = isJobRunning(status?.job ?? null)
-
-  // Each poll waits for the previous one to come back before scheduling the next - a fixed
-  // setInterval would fire again while a slow request is still out, and the two could land out of
-  // order, the older status overwriting the newer.
-  useEffect(() => {
-    if (!running) return
-    let cancelled = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const poll = () => {
-      timer = setTimeout(async () => {
-        await refresh()
-        if (!cancelled) poll()
-      }, 1000)
-    }
-    poll()
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [running, refresh])
 
   async function handleStart(entity: EmbeddingEntity, scope: EmbeddingScope) {
     setStarting(true)
@@ -109,7 +85,9 @@ export function AdminWorkersSection() {
         scope,
         include_ineligible: entity === "person" ? includeIneligible : false,
       })
-      setStatus((prev) => (prev ? { ...prev, job: startedJob } : prev))
+      setQueryDataNow<EmbeddingWorkersStatusOut>(queryKeys.adminWorkers, (prev) =>
+        prev ? { ...prev, job: startedJob } : prev,
+      )
     } catch (err) {
       setActionError(apiErrorMessage(err) ?? t("auth.error.generic"))
     } finally {
@@ -122,7 +100,7 @@ export function AdminWorkersSection() {
     setActionError(null)
     try {
       await cancelEmbeddingJob()
-      await refresh()
+      await statusQuery.refetch()
     } catch (err) {
       setActionError(apiErrorMessage(err) ?? t("auth.error.generic"))
     } finally {

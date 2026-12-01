@@ -49,10 +49,6 @@ export async function createPasswordReset(userId: string): Promise<CreateInviteO
 
 // backend/src/api/admin_games_api.py.
 
-// Shared with admin/AdminGamesSection.tsx, which optimistically updates this cache entry when the
-// admin saves/resets a mode's settings.
-export const GAME_SETTINGS_KEY = "game-settings"
-
 export async function listGameSettings(): Promise<GameSettingsOut[]> {
   const { data } = await apiClient.get<GameSettingsOut[]>("/admin/games/settings")
   return data
@@ -78,10 +74,6 @@ export async function resetGameSettings(gameType: string, mode: string): Promise
 }
 
 // backend/src/api/admin_daily_api.py.
-
-// Shared with admin/AdminGamesSection.tsx, which optimistically updates this cache entry when the
-// admin saves/resets a mode's daily config.
-export const DAILY_SETTINGS_KEY = "daily-settings"
 
 export async function listDailySettings(): Promise<DailySettingsOut[]> {
   const { data } = await apiClient.get<DailySettingsOut[]>("/admin/daily/settings")
@@ -133,10 +125,8 @@ export async function revokeInvite(inviteId: string): Promise<void> {
   await apiClient.delete(path`/admin/invites/${inviteId}`)
 }
 
-// backend/src/api/admin_workers_api.py. Deliberately not read through api/queryCache.ts's
-// useLiveQuery - the panel needs to poll every ~1s while a job is running, which that cache has no
-// concept of (it only ever re-fetches when something asks) - see admin/AdminWorkersSection.tsx's
-// own polling effect.
+// backend/src/api/admin_workers_api.py. Polled every ~1s while a job is running - see
+// admin/AdminWorkersSection.tsx's refetchInterval.
 
 export async function getEmbeddingWorkerStatus(): Promise<EmbeddingWorkersStatusOut> {
   const { data } = await apiClient.get<EmbeddingWorkersStatusOut>("/admin/workers/embeddings")

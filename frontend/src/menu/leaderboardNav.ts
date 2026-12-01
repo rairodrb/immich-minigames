@@ -1,11 +1,10 @@
+import { useQuery } from "@tanstack/react-query"
 import { useMemo } from "react"
 
 import { getDailyStatus } from "../api/daily"
-import { useLiveQuery } from "../api/queryCache"
-import type { DailyStatusOut } from "../api/types/daily"
+import { queryKeys } from "../api/queryClient"
 import type { CatalogGame } from "../games/catalog"
 import { GAME_CATALOG } from "../games/catalog"
-import { DAILY_STATUS_KEY } from "../games/shared/useGameSession"
 
 // Shared navigation model behind the [‹] game [›] / [‹] mode [›] rows on both leaderboard pages
 // (menu/LeaderboardPage.tsx and menu/DailyLeaderboardPage.tsx).
@@ -143,8 +142,10 @@ export function useLeaderboardNav(
   mode: string,
   dailySearch = "",
 ): LeaderboardNav | null {
-  const { state } = useLiveQuery<DailyStatusOut>(DAILY_STATUS_KEY, getDailyStatus)
-  const dailyStatus = state.status === "loading" ? undefined : state.value
+  const { data: dailyStatus } = useQuery({
+    queryKey: queryKeys.dailyStatus,
+    queryFn: getDailyStatus,
+  })
 
   return useMemo(() => {
     const current = { gameType, mode }

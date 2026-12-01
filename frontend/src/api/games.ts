@@ -39,10 +39,6 @@ export async function getRecentGames(): Promise<RecentGamesOut["games"]> {
   return data.games
 }
 
-// Shared with games/shared/useGameSession.ts, which optimistically updates the same cache entry
-// when a finished (non-daily) game beats the account's stored best.
-export const GAME_RECORDS_KEY = "game-records"
-
 // Personal-best score per (game_type, mode) - shown in the main menu - see
 // backend/src/api/api.py's get_game_records.
 export async function getGameRecords(): Promise<GameRecordsOut> {

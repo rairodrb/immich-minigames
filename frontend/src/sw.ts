@@ -170,9 +170,9 @@ registerRoute(
 )
 
 // Every other /api/v1/* route (daily, games, leaderboard, records, reports, auth, admin) is
-// deliberately left unregistered - live per-user data that queryCache.ts already handles with its
-// own in-memory stale-while-revalidate, which is where "serve stale while refetching" belongs for
-// data that must not survive a logout on disk.
+// deliberately left unregistered - live per-user data that the in-memory query cache
+// (api/queryClient.ts) already serves stale-while-revalidate, which is where that belongs for data
+// that must not survive a logout on disk.
 
 interface PushPayload {
   title: string

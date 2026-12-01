@@ -2,17 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, renderHook } from "@testing-library/react"
 
+import { useImageLoad } from "./imageLoading"
 import {
   IMAGE_TIMEOUT_MS,
   MAX_IMAGE_ATTEMPTS,
-  imageLoadReducer,
-  initialImageLoadState,
+  initialRetryState,
   retryDelayMs,
-  useImageLoad,
-} from "./imageLoading"
-import type { ImageLoadState } from "./imageLoading"
+  retryReducer,
+} from "./retryBudget"
+import type { RetryState } from "./retryBudget"
 
-const loading = (attempt: number, generation: number, retryScheduled = false): ImageLoadState => ({
+const loading = (attempt: number, generation: number, retryScheduled = false): RetryState => ({
   status: "loading",
   attempt,
   generation,
@@ -20,77 +20,73 @@ const loading = (attempt: number, generation: number, retryScheduled = false): I
 })
 
 // One failed attempt followed by the end of its backoff - what an automatic retry amounts to.
-function failAndRetry(state: ImageLoadState): ImageLoadState {
-  return imageLoadReducer(imageLoadReducer(state, { type: "attemptFailed" }), { type: "retryNow" })
+function failAndRetry(state: RetryState): RetryState {
+  return retryReducer(retryReducer(state, { type: "attemptFailed" }), { type: "retryNow" })
 }
 
-describe("imageLoadReducer", () => {
+describe("retryReducer", () => {
   it("leaves a fresh first attempt untouched on reset or srcChanged", () => {
     // The mount-time srcChanged lands here, and must not bump `generation` - that would remount
     // the very element whose request has just started.
-    expect(imageLoadReducer(initialImageLoadState, { type: "reset" })).toBe(initialImageLoadState)
-    expect(imageLoadReducer(initialImageLoadState, { type: "srcChanged" })).toBe(
-      initialImageLoadState,
-    )
+    expect(retryReducer(initialRetryState, { type: "reset" })).toBe(initialRetryState)
+    expect(retryReducer(initialRetryState, { type: "srcChanged" })).toBe(initialRetryState)
   })
 
   it("starts a new src over with a full budget but without asking for another element", () => {
     // The new src already changes imgKey; a generation bump on top would mount a second element.
-    const loaded: ImageLoadState = { ...loading(1, 3), status: "loaded" }
-    expect(imageLoadReducer(loaded, { type: "srcChanged" })).toEqual(loading(0, 3))
-    const failed: ImageLoadState = { ...loading(2, 4), status: "failed" }
-    expect(imageLoadReducer(failed, { type: "srcChanged" })).toEqual(loading(0, 4))
-    expect(imageLoadReducer(loading(1, 2, true), { type: "srcChanged" })).toEqual(loading(0, 2))
+    const loaded: RetryState = { ...loading(1, 3), status: "loaded" }
+    expect(retryReducer(loaded, { type: "srcChanged" })).toEqual(loading(0, 3))
+    const failed: RetryState = { ...loading(2, 4), status: "failed" }
+    expect(retryReducer(failed, { type: "srcChanged" })).toEqual(loading(0, 4))
+    expect(retryReducer(loading(1, 2, true), { type: "srcChanged" })).toEqual(loading(0, 2))
   })
 
   it("spends one attempt per failure, but asks for a new element only once the backoff is over", () => {
-    const afterFirst = imageLoadReducer(initialImageLoadState, { type: "attemptFailed" })
+    const afterFirst = retryReducer(initialRetryState, { type: "attemptFailed" })
     expect(afterFirst).toEqual(loading(1, 0, true))
 
-    const retried = imageLoadReducer(afterFirst, { type: "retryNow" })
+    const retried = retryReducer(afterFirst, { type: "retryNow" })
     expect(retried).toEqual(loading(1, 1))
     expect(failAndRetry(retried)).toEqual(loading(2, 2))
   })
 
   it("counts a failure only once while its retry is waiting", () => {
     // onError and the per-attempt timeout can both report the same dead element.
-    const waiting = imageLoadReducer(initialImageLoadState, { type: "attemptFailed" })
+    const waiting = retryReducer(initialRetryState, { type: "attemptFailed" })
 
-    expect(imageLoadReducer(waiting, { type: "attemptFailed" })).toBe(waiting)
+    expect(retryReducer(waiting, { type: "attemptFailed" })).toBe(waiting)
   })
 
   it("ignores retryNow when no retry is scheduled", () => {
-    expect(imageLoadReducer(initialImageLoadState, { type: "retryNow" })).toBe(
-      initialImageLoadState,
-    )
+    expect(retryReducer(initialRetryState, { type: "retryNow" })).toBe(initialRetryState)
   })
 
   it("gives up only once the whole budget is spent", () => {
-    let state = initialImageLoadState
+    let state = initialRetryState
     for (let i = 0; i < MAX_IMAGE_ATTEMPTS - 1; i++) {
       state = failAndRetry(state)
       expect(state.status).toBe("loading")
     }
 
-    expect(imageLoadReducer(state, { type: "attemptFailed" }).status).toBe("failed")
+    expect(retryReducer(state, { type: "attemptFailed" }).status).toBe("failed")
   })
 
   it("ignores a failure once the photo has painted", () => {
     // A timer armed for an attempt can fire just after its own onLoad landed; honouring it would
     // pull a photo that's already on screen back off it.
-    const loaded = imageLoadReducer(initialImageLoadState, { type: "loaded" })
+    const loaded = retryReducer(initialRetryState, { type: "loaded" })
 
-    expect(imageLoadReducer(loaded, { type: "attemptFailed" })).toBe(loaded)
+    expect(retryReducer(loaded, { type: "attemptFailed" })).toBe(loaded)
   })
 
   it("hands a manual retry a generation nobody has seen, even though the budget resets to 0", () => {
-    let state = initialImageLoadState
+    let state = initialRetryState
     for (let i = 0; i < MAX_IMAGE_ATTEMPTS; i++) {
       state = failAndRetry(state)
     }
     expect(state.status).toBe("failed")
 
-    const retried = imageLoadReducer(state, { type: "reset" })
+    const retried = retryReducer(state, { type: "reset" })
 
     expect(retried.attempt).toBe(0)
     expect(retried.status).toBe("loading")

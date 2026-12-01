@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { GameType } from "../../api/types/common"
 import type { GameOut, PlayRoundOut, RoundOut } from "../../api/types/common"
 import type { TimelineRoundOut } from "../../api/types/timeline"
+import { importQueryEnv } from "../../test/queryEnv"
 
 vi.mock("../../api/daily", () => ({
   getDailyStatus: vi.fn(),
@@ -28,18 +29,18 @@ async function freshEnv() {
   vi.resetModules()
   const daily = await import("../../api/daily")
   const games = await import("../../api/games")
-  const queryCache = await import("../../api/queryCache")
   const { useRoundGame } = await import("./useRoundGame")
   const rtl = await import("@testing-library/react")
+  const queryEnv = await importQueryEnv()
   return {
     getDailyStatus: vi.mocked(daily.getDailyStatus),
     createDailyGame: vi.mocked(daily.createDailyGame),
     getCurrentGame: vi.mocked(games.getCurrentGame),
     createGame: vi.mocked(games.createGame),
     getGame: vi.mocked(games.getGame),
-    queryCache,
     useRoundGame,
     ...rtl,
+    ...queryEnv,
   }
 }
 
@@ -408,7 +409,7 @@ describe("finishing a game", () => {
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)
     env.createGame.mockResolvedValue(gameOut([round("r1")]))
-    env.queryCache.setCached("game-records", {
+    env.queryClient.setQueryData(["game-records"], {
       records: [{ game_type: GAME_TYPE, mode: MODE, best_score: 2 }],
     })
     const cfg = config({
@@ -419,7 +420,7 @@ describe("finishing a game", () => {
     await env.act(() => result.current.startGame())
     await env.act(() => result.current.submitGuess({ slot: 0 }))
 
-    expect(env.queryCache.peekCached("game-records")).toEqual({
+    expect(env.queryClient.getQueryData(["game-records"])).toEqual({
       records: [{ game_type: GAME_TYPE, mode: MODE, best_score: 9 }],
     })
   })
@@ -445,7 +446,7 @@ describe("finishing a game", () => {
     await env.act(() => result.current.startGame())
     await env.act(() => result.current.submitGuess({ slot: 0 }))
 
-    expect(env.queryCache.peekCached<{ modes: unknown[] }>("daily-status")!.modes).toEqual([
+    expect(env.queryClient.getQueryData<{ modes: unknown[] }>(["daily-status"])!.modes).toEqual([
       expect.objectContaining({ status: "finished", game_id: "g1", score: 9 }),
     ])
   })
