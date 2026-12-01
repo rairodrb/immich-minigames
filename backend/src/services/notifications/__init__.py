@@ -1,5 +1,5 @@
 """
-Web Push facade (mirrors services/immich/ - one class re-exporting a package split by concern):
+Web Push facade - one class over a package split by concern:
 subscription/preference CRUD, a manual test send, and send_to_user - the per-device send-and-record
 loop both the manual test and runner.py's scheduled deliveries share. content.py/schedule.py decide
 *what*/*when*; runner.py orchestrates; this module is the only thing that actually touches
@@ -15,8 +15,8 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app_errors import ConflictError, NotFoundError, UpstreamError
-from audit import audit
 from config import Settings
+from observability.audit import audit
 from persistence.notifications import NotificationPreferencesModel, PushSubscriptionModel
 from services.notifications.endpoint_safety import validate_push_endpoint
 from services.notifications.sender import TEST_TTL_SECONDS, send_push

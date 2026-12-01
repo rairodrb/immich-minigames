@@ -28,5 +28,5 @@ SETTING_SPECS: dict[str, list[SettingSpec]] = {
 # Trivium is chain-shaped like MoreOrLess/Timeline (its daily build_spec pre-generates a
 # fixed-length chain, so it needs chain_length) and its content is concrete people/assets that
 # shouldn't repeat across days (so it also needs no_repeat_days, like Timeline but unlike
-# MoreOrLess) - see services/daily_settings.py for how this gets combined with SETTING_SPECS above.
+# MoreOrLess) - see services/daily/settings.py for how this gets combined with SETTING_SPECS above.
 DAILY_SETTING_SPECS: list[SettingSpec] = [CHAIN_LENGTH_SPEC, NO_REPEAT_DAYS_SPEC]

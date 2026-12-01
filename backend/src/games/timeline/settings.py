@@ -16,6 +16,6 @@ SETTING_SPECS: dict[str, list[SettingSpec]] = {
 
 # Timeline is chain-shaped like MoreOrLess (its daily build_spec pre-generates a fixed-length
 # chain, so it needs chain_length) but its content is still concrete assets that shouldn't repeat
-# across days (so it also needs no_repeat_days, unlike MoreOrLess) - see services/daily_settings.py
+# across days (so it also needs no_repeat_days, unlike MoreOrLess) - see services/daily/settings.py
 # for how this gets combined with SETTING_SPECS above.
 DAILY_SETTING_SPECS: list[SettingSpec] = [CHAIN_LENGTH_SPEC, NO_REPEAT_DAYS_SPEC]

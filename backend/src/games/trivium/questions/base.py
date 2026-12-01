@@ -8,12 +8,13 @@ from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from games.ports import ContentQueries
+from games.shared.serialization import DictCodec
 
 MediaKind = Literal["none", "asset", "person_thumbnail", "person_thumbnails"]
 
 
 @dataclass(frozen=True)
-class MediaSpec:
+class MediaSpec(DictCodec):
     """What (if anything) a round needs rendered alongside its question - none, a single asset, a
     single person thumbnail, or several person thumbnails. No question type produces
     "person_thumbnails" yet (mixed_name_to_face shows its faces through the alternatives, not the

@@ -1,11 +1,11 @@
 """Persistence layer for this app's own games/rounds tables (persistence/games.py) - the only
 module directly issuing SQLAlchemy queries/mutations against GameModel/RoundModel. Every service
-that needs to read or write a game row (services/games_service.py, services/daily_games_service.py,
+that needs to read or write a game row (services/games_service.py, services/daily/games_service.py,
 services/scores_service.py) depends on this instead of touching the session itself, so none of them
 has to duplicate a SELECT/UPDATE shape the others already need.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
 from typing import Literal
 from uuid import UUID
@@ -23,14 +23,10 @@ from persistence.users import UserModel
 class GameRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
-        # Populated by get_for_update() and consulted by save_played_round() so playing a round
-        # never has to re-fetch (and assume the existence of) a GameModel row this same repository
-        # instance already loaded earlier in the request.
-        self._loaded_rows: dict[UUID, GameModel] = {}
 
     def get(self, game_id: UUID) -> GameModel | None:
-        """Plain read, for showing a game - no lock, and not registered for save_played_round: a
-        game loaded this way is never played (playing always goes through get_for_update)."""
+        """Plain read, for showing a game - no lock: a game loaded this way is never played
+        (playing always goes through get_for_update)."""
         return self._session.get(GameModel, game_id)
 
     def get_for_update(self, game_id: UUID) -> GameModel | None:
@@ -38,10 +34,7 @@ class GameRepository:
         # the race where two simultaneous plays of the same round both pass play_loaded_round's
         # current_round.id check and both score. Everything happens in one transaction per request
         # (api/deps.py's get_db_session), so the lock is held for at most one request.
-        game_row = self._session.get(GameModel, game_id, with_for_update=True)
-        if game_row is not None:
-            self._loaded_rows[game_row.id] = game_row
-        return game_row
+        return self._session.get(GameModel, game_id, with_for_update=True)
 
     def get_active(self, game_type: str, mode: str, user_id: UUID) -> GameModel | None:
         # ORDER BY created_at DESC LIMIT 1 rather than scalar_one() deliberately tolerates more
@@ -176,19 +169,7 @@ class GameRepository:
             )
         ).all()
 
-        played_days: dict[UUID, set[date]] = {}
-        for user_id, day in rows:
-            played_days.setdefault(user_id, set()).add(day)
-
-        streaks: dict[UUID, int] = {}
-        for user_id, days in played_days.items():
-            streak = 0
-            cursor = challenge_date
-            while cursor in days:
-                streak += 1
-                cursor -= timedelta(days=1)
-            streaks[user_id] = streak
-        return streaks
+        return _streaks_by_key(((user_id, day) for user_id, day in rows), challenge_date)
 
     def daily_streaks_by_mode(self, user_ids: Sequence[UUID], as_of: date) -> dict[tuple[UUID, str, str], int]:
         """Same walk as daily_streaks, generalized over every (game_type, mode) at once instead of
@@ -218,19 +199,7 @@ class GameRepository:
             )
         ).all()
 
-        played_days: dict[tuple[UUID, str, str], set[date]] = {}
-        for user_id, game_type, mode, day in rows:
-            played_days.setdefault((user_id, game_type, mode), set()).add(day)
-
-        streaks: dict[tuple[UUID, str, str], int] = {}
-        for key, days in played_days.items():
-            streak = 0
-            cursor = as_of
-            while cursor in days:
-                streak += 1
-                cursor -= timedelta(days=1)
-            streaks[key] = streak
-        return streaks
+        return _streaks_by_key((((user_id, game_type, mode), day) for user_id, game_type, mode, day in rows), as_of)
 
     def has_played_challenge(self, challenge_id: UUID, user_id: UUID) -> bool:
         return (
@@ -302,15 +271,11 @@ class GameRepository:
         self._session.commit()
 
     def save_played_round(self, game: BaseGame, answered_round: BaseRound) -> None:
-        # No session.get() re-fetch here - the row was already loaded (and, on the play path,
-        # FOR UPDATE-locked) by get_for_update earlier in this same repository instance/request, so
-        # re-querying it by id would be redundant and, being Optional, would need an unjustified
-        # existence check for a row we know is already in the session.
-        game_row = self._loaded_rows.get(game.id)
+        # The row was already loaded (and FOR UPDATE-locked) by get_for_update earlier in this same
+        # session, so this is served from the session's identity map without another query.
+        game_row = self._session.get(GameModel, game.id)
         if game_row is None:
-            raise RuntimeError(
-                f"save_played_round called for game {game.id}, which was never loaded via get_for_update"
-            )
+            raise RuntimeError(f"save_played_round called for game {game.id}, which no longer exists")
         game_row.score = game.score
         game_row.finished = game.finished
 
@@ -336,3 +301,21 @@ class GameRepository:
             score_delta=round_.score_delta,
             payload=round_.to_payload(),
         )
+
+
+def _streaks_by_key[K](played: Iterable[tuple[K, date]], as_of: date) -> dict[K, int]:
+    """For each key with at least one played day, how many consecutive days ending at `as_of` it
+    played - walked backward in Python over a played-days set per key."""
+    played_days: dict[K, set[date]] = {}
+    for key, day in played:
+        played_days.setdefault(key, set()).add(day)
+
+    streaks: dict[K, int] = {}
+    for key, days in played_days.items():
+        streak = 0
+        cursor = as_of
+        while cursor in days:
+            streak += 1
+            cursor -= timedelta(days=1)
+        streaks[key] = streak
+    return streaks

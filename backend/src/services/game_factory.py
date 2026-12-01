@@ -1,5 +1,5 @@
 """Registry -> kwargs -> BaseGame - the "pegamento de persistencia" every service that builds or
-rebuilds a game needs (services/games_service.py for live games, services/daily_games_service.py
+rebuilds a game needs (services/games_service.py for live games, services/daily/games_service.py
 for daily ones), extracted so neither has to duplicate the "which extra kwarg does this concrete
 game class need" knowledge, and so a new game only ever needs a line added here.
 """

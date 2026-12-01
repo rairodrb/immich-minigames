@@ -17,9 +17,9 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app_errors import InvalidInputError, NotFoundError
-from audit import audit
 from games.registry import REPORT_EXCLUSIONS
 from games.report_spec import REASON_ENTITY, ReportEntity, ReportReason
+from observability.audit import audit
 from persistence.reports import ReportModel
 from services.excluding_content_queries import Exclusions, with_exclusions
 from services.immich import ContentQueries, ImmichService

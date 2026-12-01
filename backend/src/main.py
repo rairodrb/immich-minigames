@@ -21,9 +21,9 @@ from api.deps import get_daily_pregen_runner, get_embedding_job_runner, get_noti
 from api.error_handlers import register_error_handlers
 from api.rate_limit import limiter, session_or_ip_key
 from api.request_log_middleware import RequestLogMiddleware
-from audit import audit
 from config import get_settings
-from logging_setup import configure_logging
+from observability.audit import audit
+from observability.logging_setup import configure_logging
 from persistence.base import get_session_factory
 from persistence.immich_db import get_immich_engine
 from services.admin_bootstrap import ensure_admin
@@ -49,7 +49,7 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
     # ticking forever with nothing it could ever send.
     get_notification_runner().start()
     # Builds each day's daily challenges in the background, so the first player of the day doesn't
-    # pay for it inside their own request (see services/daily_pregen.py).
+    # pay for it inside their own request (see services/daily/pregen.py).
     get_daily_pregen_runner().start()
     yield
     # A running embedding job's thread is daemon (it wouldn't block process exit on its own), but
@@ -78,10 +78,9 @@ app.add_middleware(RequestLogMiddleware)
 
 async def _rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
     audit("rate_limited", path=request.url.path, scope="route", key=session_or_ip_key(request))
-    response = JSONResponse(
+    return JSONResponse(
         status_code=429, content={"detail": f"rate limit exceeded: {exc.detail}", "code": "rate_limited"}
     )
-    return limiter._inject_headers(response, request.state.view_rate_limit)
 
 
 app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)

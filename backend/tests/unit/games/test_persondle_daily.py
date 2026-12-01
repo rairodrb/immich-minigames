@@ -81,7 +81,7 @@ class TestBuildSpecRequireBirthDate:
 
         build_spec(service, {})
 
-        assert service.calls[0]["with_birthdate"] is None
+        assert service.calls[0].get("with_birthdate") is None
 
     def test_no_person_with_a_birth_date_raises_a_specific_error(self):
         service = _FakeImmichService(lambda kwargs: [])

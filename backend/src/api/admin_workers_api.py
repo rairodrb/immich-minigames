@@ -21,7 +21,7 @@ def _coverage(stale: StaleIds) -> EmbeddingCoverageOut:
     return EmbeddingCoverageOut(cached=stale.total - len(stale.ids), total=stale.total)
 
 
-# No @limiter.limit here, unlike most of api/api.py's routes: the admin panel polls this every
+# No @limiter.limit here, unlike most game and media routes: the admin panel polls this every
 # ~1s while a job is running to drive its progress bar, and a per-minute cap would break that.
 # Safe to poll that tightly because it only reads memory (the job registry) plus MLService's own
 # short-TTL cache of the two coverage queries (see MLService._STALE_IDS_CACHE_TTL_SECONDS) - no
@@ -40,7 +40,7 @@ def get_embedding_workers_status(
     return EmbeddingWorkersStatusOut(
         persons=_coverage(persons),
         albums=_coverage(albums),
-        job=EmbeddingJobOut.from_state(job) if job is not None else None,
+        job=EmbeddingJobOut.model_validate(job) if job is not None else None,
     )
 
 
@@ -53,7 +53,7 @@ def start_embedding_job(
     # JobAlreadyRunningError (a ConflictError, 409) propagates to api/error_handlers.py - no try/except
     # here, same convention as every other route in this app.
     state = runner.start(body.entity, body.scope, include_ineligible=body.include_ineligible, started_by=admin.username)
-    return EmbeddingJobOut.from_state(state)
+    return EmbeddingJobOut.model_validate(state)
 
 
 @router.delete("/embeddings", status_code=204)

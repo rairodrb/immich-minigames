@@ -18,8 +18,8 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from api.session_cookie import SESSION_COOKIE_NAME
-from audit import audit
 from config import get_settings
+from observability.audit import audit
 from services.auth_service import decode_session_token
 
 

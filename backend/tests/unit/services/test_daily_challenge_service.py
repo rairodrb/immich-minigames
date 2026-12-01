@@ -28,7 +28,7 @@ from games.whos_that_person import MODE_NAMED_FACES
 from persistence.base import get_session_factory
 from persistence.daily import DailyConfigModel
 from persistence.users import UserModel
-from services.daily_challenge_service import DailyChallengeService
+from services.daily.challenge_service import DailyChallengeService
 from services.errors import NotEnoughContentError
 
 _date_counter = itertools.count()

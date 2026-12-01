@@ -9,7 +9,7 @@ from uuid import UUID
 
 import clock
 from persistence.games_repository import GameRepository
-from services.daily_settings import DailySettingsService
+from services.daily.settings import DailySettingsService
 
 
 @dataclass(frozen=True)

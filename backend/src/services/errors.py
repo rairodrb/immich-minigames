@@ -1,7 +1,7 @@
 """Service-layer exceptions shared by more than one services/*.py module - kept in their own
 module (rather than living in whichever service defined them first) specifically to avoid a
-circular import: services/daily_games_service.py's DailyGamesService.create_daily_game delegates
-challenge generation to services/daily_challenge_service.py's DailyChallengeService, which needs to
+circular import: services/daily/games_service.py's DailyGamesService.create_daily_game delegates
+challenge generation to services/daily/challenge_service.py's DailyChallengeService, which needs to
 raise the very same NotEnoughContentError services/game_factory.py already raises for a live game's
 start() failures.
 

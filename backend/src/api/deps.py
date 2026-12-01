@@ -1,5 +1,5 @@
-"""Shared FastAPI dependencies used by more than one router (api/api.py, api/auth_api.py,
-api/daily_api.py)."""
+"""Shared FastAPI dependencies used by more than one router (api/games_api.py, api/media_api.py,
+api/auth_api.py, api/daily_api.py, ...)."""
 
 from collections.abc import Iterator
 from functools import lru_cache
@@ -11,10 +11,10 @@ from sqlalchemy.orm import Session
 from config import Settings, get_settings
 from persistence.base import get_session_factory
 from persistence.games_repository import GameRepository
-from services.daily_challenge_service import DailyChallengeService
-from services.daily_games_service import DailyGamesService
-from services.daily_pregen import DailyPregenRunner
-from services.daily_settings import DailySettingsService
+from services.daily.challenge_service import DailyChallengeService
+from services.daily.games_service import DailyGamesService
+from services.daily.pregen import DailyPregenRunner
+from services.daily.settings import DailySettingsService
 from services.embedding_jobs import EmbeddingJobRunner
 from services.game_factory import GameFactory
 from services.game_settings_service import GameSettingsService
@@ -53,9 +53,8 @@ def get_db_session(request: Request) -> Iterator[Session]:
         session.close()
 
 
-# Here (not api/api.py) so api/auth_api.py can also depend on ImmichService (to validate a
-# skin's person_id, see PUT /auth/me/skin) without a circular import - api.py already imports
-# auth_api.py's router, so the reverse import would loop.
+# Shared by the media/game routes and api/auth_api.py (which validates a skin's person_id, see
+# PUT /auth/me/skin).
 @lru_cache(maxsize=1)
 def get_immich_service() -> ImmichService:
     return ImmichService()
@@ -122,9 +121,7 @@ def get_game_factory(
     return GameFactory(session, immich_service, ml_service, GameSettingsService(session), reports_service)
 
 
-# Here (not private to api/api.py) so api/daily_api.py can also depend on it without api.py <->
-# daily_api.py becoming a circular import (api.py already imports daily_api.py's router to mount
-# it).
+# Here (not private to api/games_api.py) because api/daily_api.py depends on it too.
 def get_games_service(
     repository: Annotated[GameRepository, Depends(get_game_repository)],
     factory: Annotated[GameFactory, Depends(get_game_factory)],

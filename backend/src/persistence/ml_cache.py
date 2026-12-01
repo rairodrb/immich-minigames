@@ -1,7 +1,7 @@
 """
 Cached per-person representative face embedding - the average pgvector embedding across a
 person's currently visible, non-deleted faces (see services/ml_service.py's
-`_get_person_embedding`), avoiding an O(n*m) MAX-over-every-face-pair comparison for
+`compute_person_embedding`), avoiding an O(n*m) MAX-over-every-face-pair comparison for
 Immichdle's MLSimilarity clue. Lives in this app's own database (see base.py) rather than
 Immich's: Immich's database is read-only for this app's DB role (docs/ARCHITECTURE/IMMICH.md), so
 a cache we write to has nowhere to go but here - even though the embeddings it's computed from are
@@ -93,7 +93,7 @@ class PersonFaceEmbeddingCacheModel(Base):
 
 class AlbumEmbeddingCacheModel(Base):
     """Cached per-album representative CLIP embedding - the average `smart_search` embedding across
-    an album's currently eligible assets (see services/ml_service.py's `_get_album_embedding`),
+    an album's currently eligible assets (see services/ml_service.py's `compute_album_embedding`),
     powering Albumdle's similarity clue. Lives in this app's own database for the
     same reason `PersonFaceEmbeddingCacheModel` does (see this module's docstring) - Immich's
     database is read-only for this app's DB role, so a cache this app writes to has nowhere to go

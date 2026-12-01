@@ -3,8 +3,8 @@
 means writing its package and adding its DEFINITION to DEFINITIONS - nothing else here changes.
 
 Lives in `games/` (pure knowledge of which game/mode maps to what, no persistence/business logic)
-rather than in a service: services/daily_challenge_service.py reads it too, and
-services/daily_games_service.py depends on daily_challenge_service.py, so the registry can't sit
+rather than in a service: services/daily/challenge_service.py reads it too, and
+services/daily/games_service.py depends on services/daily/challenge_service.py, so the registry can't sit
 in either of them without an import cycle.
 
 The API layer keeps its own per-game DTO registry (api/dto/common.py) - tests/unit/games/

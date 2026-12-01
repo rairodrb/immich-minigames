@@ -1,6 +1,6 @@
 """Daily-challenge attempts - create_daily_game (the player's one attempt at today's challenge) and
 get_daily_status (the `GET /daily` menu listing). Challenge *generation* itself is
-services/daily_challenge_service.py's job; this module only turns an already-generated challenge
+services/daily/challenge_service.py's job; this module only turns an already-generated challenge
 into a specific player's played GameModel row, via the same persistence/games_repository.py and
 services/game_factory.py glue services/games_service.py uses for live games.
 """
@@ -14,9 +14,9 @@ import clock
 from games.base import BaseGame
 from games.registry import GAMES
 from persistence.games_repository import GameRepository
-from services.daily_challenge_service import DailyChallengeService
-from services.daily_settings import DailySettingsService
-from services.daily_status import DailyModeStatus, get_daily_status
+from services.daily.challenge_service import DailyChallengeService
+from services.daily.settings import DailySettingsService
+from services.daily.status import DailyModeStatus, get_daily_status
 from services.errors import DailyAlreadyPlayedError, DailyNotEnabledError, UnsupportedGameError
 from services.game_factory import GameFactory
 

@@ -10,7 +10,8 @@ from fastapi import APIRouter, Depends, Request, Response
 from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 
-from api.auth_schemas import (
+from api.deps import get_db_session, get_immich_service, get_notifications_service
+from api.dto.auth import (
     ChangePasswordIn,
     LoginIn,
     RegisterIn,
@@ -19,7 +20,6 @@ from api.auth_schemas import (
     UpdateSkinIn,
     UserOut,
 )
-from api.deps import get_db_session, get_immich_service, get_notifications_service
 from api.rate_limit import enforce_login_email_limit, limiter
 from api.session_cookie import SESSION_COOKIE_NAME
 from config import get_settings
@@ -118,7 +118,7 @@ def register(
         invite_code=body.invite_code,
     )
     _set_session_cookie(request, response, auth_service.create_access_token(user))
-    return UserOut.from_user(user)
+    return UserOut.model_validate(user)
 
 
 @router.post("/login", response_model=UserOut)
@@ -135,7 +135,7 @@ def login(
     enforce_login_email_limit(body.email, request.url.path)
     user = auth_service.authenticate(body.email, body.password)
     _set_session_cookie(request, response, auth_service.create_access_token(user))
-    return UserOut.from_user(user)
+    return UserOut.model_validate(user)
 
 
 @router.post("/logout", status_code=204)
@@ -170,7 +170,7 @@ def reset_password(
 
 @router.get("/me", response_model=UserOut)
 def get_me(user: Annotated[UserModel, Depends(get_current_user)]) -> UserOut:
-    return UserOut.from_user(user)
+    return UserOut.model_validate(user)
 
 
 @router.patch("/me", response_model=UserOut)
@@ -180,7 +180,7 @@ def update_me(
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> UserOut:
     updated = auth_service.update_profile(user, username=body.username, full_name=body.full_name)
-    return UserOut.from_user(updated)
+    return UserOut.model_validate(updated)
 
 
 @router.patch("/me/password", response_model=UserOut)
@@ -196,7 +196,7 @@ def change_password(
     # Re-issue the cookie: change_password() just set password_changed_at, which would otherwise
     # revoke the caller's own current session on its very next request.
     _set_session_cookie(request, response, auth_service.create_access_token(updated))
-    return UserOut.from_user(updated)
+    return UserOut.model_validate(updated)
 
 
 @router.put("/me/skin", response_model=UserOut)
@@ -207,4 +207,4 @@ def update_skin(
     immich_service: Annotated[ImmichService, Depends(get_immich_service)],
 ) -> UserOut:
     updated = skin_service.set_skin(auth_service, immich_service, user, body.person_id)
-    return UserOut.from_user(updated)
+    return UserOut.model_validate(updated)

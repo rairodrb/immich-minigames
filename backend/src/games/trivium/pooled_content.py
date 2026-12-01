@@ -8,7 +8,7 @@ rest forward unchanged.
 Only used by build_spec, never a live round - a single round gains nothing from pooling, and a
 pool that outlived the request would go stale. `inner` may itself already be an exclusion wrapper
 (daily's cross-day no-repeat window / reports exclusion, see
-services/daily_challenge_service.py::DailyChallengeService._build_spec) - the pool-building calls
+services/daily/challenge_service.py::DailyChallengeService._build_spec) - the pool-building calls
 below deliberately pass no `exclude_ids` of their own, so whatever permanent exclusion `inner`
 applies gets baked into the pool exactly once instead of being lost."""
 

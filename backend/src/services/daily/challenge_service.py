@@ -6,7 +6,7 @@ DailySupport contract) - this module owns only what's genuinely generic across e
 challenge date, the advisory lock, the race-safe insert, the cross-day exclusion window, and the
 hard exclusion (services/excluding_content_queries.py) that applies it.
 
-Named DailyChallengeService (not "daily games") because services/daily_games_service.py's
+Named DailyChallengeService (not "daily games") because services/daily/games_service.py's
 DailyGamesService is a different thing - this one generates the shared challenge content, that one
 turns a generated challenge into a specific player's played game.
 """
@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from games.registry import GAMES
 from persistence.daily import DailyChallengeModel
-from services.daily_settings import DailySettingsService
+from services.daily.settings import DailySettingsService
 from services.errors import NotEnoughContentError, UnsupportedGameError
 from services.excluding_content_queries import Exclusions, with_exclusions
 from services.immich import ImmichService
@@ -82,6 +82,9 @@ class DailyChallengeService:
             .on_conflict_do_nothing(constraint="uq_daily_challenges_date_type_mode")
         )
         self._session.execute(stmt)
+        # Committed here rather than with the caller's work: the challenge is shared by every player
+        # of the day, so it must survive whatever happens to the attempt that triggered it (e.g.
+        # create_daily_game losing its own unique-index race and rolling back).
         self._session.commit()
 
         winner = self._get_challenge(challenge_date, game_type, mode)

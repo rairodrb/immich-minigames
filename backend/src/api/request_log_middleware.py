@@ -1,5 +1,5 @@
 """Access log - replaces uvicorn's own access log (disabled
-in logging_setup.py) with one that knows the request's user. Registered as the outermost
+in observability/logging_setup.py) with one that knows the request's user. Registered as the outermost
 middleware (last `add_middleware` call in main.py - Starlette wraps in reverse registration order)
 so it also measures/logs the 401s
 AuthMiddleware cuts before they reach a route, and can catch an unhandled exception on its way
@@ -79,7 +79,7 @@ class RequestLogMiddleware:
             except Exception:
                 # request_id/ip/forwarded_for come from the contextvars themselves (still bound
                 # here, reset only in `finally` below) - JsonFormatter/ConsoleFormatter merge those
-                # into every record (logging_setup.py), so only what they can't see goes in extra.
+                # into every record (observability/logging_setup.py), so only what they can't see goes in extra.
                 duration_ms = round((time.monotonic() - start) * 1000, 2)
                 _access_logger.exception(
                     "unhandled exception",

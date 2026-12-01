@@ -114,7 +114,7 @@ asset_face = Table(
     Column("isVisible", Boolean),
     Column("deletedAt", DateTime(timezone=True)),
     # Not declared on purpose: Immich v3.3's denormalized ownerId/assetVisibility/assetDeletedAt.
-    # Every face query filters through a join to `asset` instead (services/immich/_eligibility.py),
+    # Every face query filters through a join to `asset` instead (services/immich/_predicates.py),
     # which also covers status = 'active' - and anything declared here is required at startup by
     # services/immich/compatibility.py, so an unused column would only add a way to fail.
     # Resolution the face detection was computed on (not necessarily the asset's own resolution -

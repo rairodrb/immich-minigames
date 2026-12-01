@@ -1,5 +1,5 @@
 """Contract-only module (no logic) for daily games. Each `<game>/daily.py` implements this Protocol
-so services/daily_challenge_service.py and services/game_factory.py can generate and replay a daily
+so services/daily/challenge_service.py and services/game_factory.py can generate and replay a daily
 challenge for any game without knowing that game's own content/picking logic. Structurally, an
 implementation is the `<game>/daily.py` module itself (its three top-level functions), not a class
 instance - games/definition.py's `ModeDefinition.daily` holds the module directly.

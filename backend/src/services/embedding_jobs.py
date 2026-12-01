@@ -20,7 +20,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from app_errors import ConflictError
-from audit import audit
+from observability.audit import audit
 from services.ml_service import MLService
 
 logger = logging.getLogger(__name__)

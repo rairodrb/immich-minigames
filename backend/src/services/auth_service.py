@@ -10,7 +10,7 @@ clears the cookie client-side, a token copied before logout stays valid until it
 (revoke_sessions) and every password change move users.sessions_valid_after forward, and any token
 issued before it is rejected.
 
-Emails are compared lowercased (callers pass them already normalized by api/auth_schemas.py;
+Emails are compared lowercased (callers pass them already normalized by api/dto/auth.py;
 normalize_email is applied again here for any other caller), usernames case-insensitively while
 keeping the owner's casing for display.
 """
@@ -30,8 +30,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app_errors import AuthenticationError, ConflictError
-from audit import audit
 from config import Settings, get_settings
+from observability.audit import audit
 from persistence.users import UserModel
 from services.invite_service import InvalidInviteError, InviteService
 

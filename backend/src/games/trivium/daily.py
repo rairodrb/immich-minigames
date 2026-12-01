@@ -15,8 +15,8 @@ from games.ports import ContentQueries, SimilarityQueries
 from games.trivium.game import TriviumGame
 from games.trivium.modes import MODES
 from games.trivium.pooled_content import PooledContentQueries
-from games.trivium.questions.base import GeneratedQuestion
-from games.trivium.round import TriviumRound, media_from_payload, media_to_payload
+from games.trivium.questions.base import GeneratedQuestion, MediaSpec
+from games.trivium.round import TriviumRound
 
 
 class ScriptedQuestionType:
@@ -50,7 +50,7 @@ def _round_to_question_dict(round_: TriviumRound) -> dict[str, Any]:
         "params": round_.params,
         "alternatives": round_.alternatives,
         "correct_index": round_.correct_index,
-        "media": media_to_payload(round_.media),
+        "media": round_.media.to_dict(),
     }
 
 
@@ -61,7 +61,7 @@ def _question_from_dict(payload: dict[str, Any]) -> GeneratedQuestion:
         params=payload["params"],
         alternatives=payload["alternatives"],
         correct_index=payload["correct_index"],
-        media=media_from_payload(payload["media"]),
+        media=MediaSpec.from_dict(payload["media"]),
     )
 
 

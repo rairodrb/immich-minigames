@@ -5,9 +5,8 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
-from persistence.users import UserModel
 from services.auth_service import normalize_email
 
 # EmailStr only lowercases the domain; the whole address is lowercased so `Foo@x.com` and
@@ -56,6 +55,8 @@ class UpdateSkinIn(BaseModel):
 
 
 class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     email: str
     username: str
@@ -63,15 +64,3 @@ class UserOut(BaseModel):
     skin_person_id: UUID | None
     is_admin: bool
     created_at: datetime
-
-    @classmethod
-    def from_user(cls, user: UserModel) -> "UserOut":
-        return cls(
-            id=user.id,
-            email=user.email,
-            username=user.username,
-            full_name=user.full_name,
-            skin_person_id=user.skin_person_id,
-            is_admin=user.is_admin,
-            created_at=user.created_at,
-        )

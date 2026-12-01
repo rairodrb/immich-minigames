@@ -1,6 +1,6 @@
 """Ad-hoc timing diagnostics - deliberately NOT
 the `audit`/`access` loggers (docs/ARCHITECTURE/BACKEND.md §Logging): `timed()` logs through
-ordinary `getLogger(__name__)` app logging, gated by `LOG_LEVEL` like everything else in that third
+an ordinary propagating logger named `perf`, gated by `LOG_LEVEL` like everything else in that third
 bucket, so it stays silent in production unless explicitly turned on."""
 
 import logging
@@ -8,7 +8,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-_logger = logging.getLogger(__name__)
+_logger = logging.getLogger("perf")
 
 
 @contextmanager

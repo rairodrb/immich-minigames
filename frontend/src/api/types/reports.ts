@@ -1,5 +1,9 @@
 // Mirrors backend/src/games/report_spec.py and backend/src/api/dto/reports.py's CreateReportIn.
 
+import type { components } from "./schema"
+
+type Schemas = components["schemas"]
+
 export const ReportEntity = {
   Asset: "asset",
   Person: "person",
@@ -19,45 +23,15 @@ export const ReportReason = {
 } as const
 export type ReportReason = (typeof ReportReason)[keyof typeof ReportReason]
 
-export interface CreateReportIn {
-  entity_type: ReportEntity
-  entity_id: string
-  reasons: ReportReason[]
-  note: string | null
-}
+export type CreateReportIn = Schemas["CreateReportIn"]
 
 // Mirrors backend/src/api/dto/reports.py's ReportContextOut - sparse, only the fields that apply
 // to the entity_type the caller asked about are set.
-export interface ReportContextOut {
-  name: string | null
-  birth_date: string | null
-  latitude: number | null
-  longitude: number | null
-  city: string | null
-  country: string | null
-  start_date: string | null
-  end_date: string | null
-  persons: string[] | null
-}
+export type ReportContextOut = Schemas["ReportContextOut"]
 
 // Mirrors backend/src/api/dto/reports.py's AdminReportOut/AdminReportCountsOut.
-export interface AdminReportOut {
-  id: string
-  entity_type: ReportEntity
-  entity_id: string
-  // None when the entity no longer exists in Immich (deleted since the report was filed).
-  entity_name: string | null
-  reason: ReportReason
-  note: string | null
-  user_id: string
-  username: string
-  solved: boolean
-  solved_at: string | null
-  created_at: string
-}
+// - entity_name: None when the entity no longer exists in Immich (deleted since the report was
+//   filed).
+export type AdminReportOut = Schemas["AdminReportOut"]
 
-export interface AdminReportCountsOut {
-  asset: number
-  person: number
-  album: number
-}
+export type AdminReportCountsOut = Schemas["AdminReportCountsOut"]

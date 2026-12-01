@@ -18,7 +18,7 @@ class UserModel(Base):
     __tablename__ = "users"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    # Always stored lowercased (api/auth_schemas.py normalizes it), so the plain unique constraint
+    # Always stored lowercased (api/dto/auth.py normalizes it), so the plain unique constraint
     # is already case-insensitive.
     email: Mapped[str] = mapped_column(unique=True)
     username: Mapped[str]

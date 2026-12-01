@@ -1,5 +1,5 @@
 """Games service - creates/loads/plays live games (create_game, get_game, get_current_game,
-play_round/play_loaded_round). Daily-challenge attempts live in services/daily_games_service.py,
+play_round/play_loaded_round). Daily-challenge attempts live in services/daily/games_service.py,
 and score/history reporting in services/scores_service.py - all three sit on top of
 persistence/games_repository.py's GameRepository (queries/mutations on GameModel/RoundModel) and
 services/game_factory.py's GameFactory (registry -> kwargs -> BaseGame), so none of the three

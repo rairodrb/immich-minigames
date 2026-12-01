@@ -2,7 +2,7 @@
 union keyed by a `game_type` field the *server* sets (one variant per game/mode) - this is the
 first second game, so the response shape generalizes here instead of staying hardcoded to
 MoreOrLess. The request side (`parse_guess`) is deliberately not a discriminated union: `game_id`
-already fixes a round's game/mode server-side (see api/api.py), so asking the client to also echo
+already fixes a round's game/mode server-side (see api/games_api.py), so asking the client to also echo
 back `game_type` in the guess body would be redundant - and worse, if it disagreed with the game's
 actual type, nothing would catch the mismatch before it reached the domain layer as a
 wrongly-shaped guess.
@@ -136,7 +136,7 @@ PlayRoundIn = (
 
 def parse_guess(round_: BaseRound, body: BaseModel) -> Any:
     """Re-validates an already-parsed guess against the schema of the round it's for - the caller
-    (api/api.py's play_round) has already loaded the game, so the round, not the body, decides which
+    (api/games_api.py's play_round) has already loaded the game, so the round, not the body, decides which
     schema applies. A body that's valid for some *other* game fails here. The round is passed as
     pydantic's `context` so a schema that needs it (TimelinePlayRoundIn's board-length upper bound)
     can check against it. Raises pydantic.ValidationError on a mismatched or invalid body."""

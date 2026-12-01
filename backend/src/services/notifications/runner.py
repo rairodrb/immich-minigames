@@ -6,8 +6,8 @@ rather than waiting for something to trigger it - a schedule not tied to any req
 
 Multi-process safety: pg_try_advisory_lock (non-blocking - a tick that can't get the lock just
 skips this minute rather than queuing behind another process) with its own text-key namespace
-("notif-tick", distinct from daily_challenge_service.py's "daily:..." keys, so hashtextextended
-can never collide the two locks). Unlike daily_challenge_service.py's pg_advisory_xact_lock (
+("notif-tick", distinct from services/daily/challenge_service.py's "daily:..." keys, so hashtextextended
+can never collide the two locks). Unlike services/daily/challenge_service.py's pg_advisory_xact_lock (
 transaction-scoped, auto-released on commit), pg_try_advisory_lock is scoped to the Postgres
 session, i.e. to one physical connection - so it's taken and released on a dedicated connection
 held open for the whole tick (_locked_tick), never through the work Session: that one hands its
@@ -38,8 +38,8 @@ import clock
 from config import Settings
 from persistence.games_repository import GameRepository
 from persistence.notifications import NotificationDeliveryModel, NotificationPreferencesModel, PushSubscriptionModel
-from services.daily_settings import DailySettingsService
-from services.daily_status import get_daily_status
+from services.daily.settings import DailySettingsService
+from services.daily.status import get_daily_status
 from services.immich import ImmichService
 from services.notifications import NotificationService, content, messages, schedule
 from services.reports_service import ReportsService
@@ -47,7 +47,7 @@ from services.reports_service import ReportsService
 logger = logging.getLogger(__name__)
 
 TICK_INTERVAL_SECONDS = 60
-# Distinct namespace from daily_challenge_service.py's "daily:{challenge_date}:{game_type}:{mode}"
+# Distinct namespace from services/daily/challenge_service.py's "daily:{challenge_date}:{game_type}:{mode}"
 # keys - any string works as long as it can never collide with that prefix.
 _LOCK_KEY_TEXT = "notif-tick"
 # notification_deliveries exists purely for idempotency, not history - nothing ever reads a row
@@ -311,7 +311,7 @@ class NotificationRunner:
         self._stop_event.clear()
         self._thread = threading.Thread(target=self._loop, daemon=True, name="notification-scheduler")
         self._thread.start()
-        # Every log line's own timestamp prefix is UTC (logging_setup.py's formatters always
+        # Every log line's own timestamp prefix is UTC (observability/logging_setup.py's formatters always
         # convert to UTC for display) - this scheduler compares against the app's own local time
         # instead (APP_TIMEZONE, see src/clock.py; e.g. America/Santiago is UTC-3/-4). Stated
         # explicitly here because that gap is easy to hit while hand-testing a slot time off a log

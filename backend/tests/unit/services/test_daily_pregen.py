@@ -1,4 +1,4 @@
-"""services/daily_pregen.py's DailyPregenRunner - run_once against the real test database and dev
+"""services/daily/pregen.py's DailyPregenRunner - run_once against the real test database and dev
 Immich, with the enabled-modes listing pinned to one cheap mode (Persondle) so the test neither
 depends on nor builds whatever other modes earlier tests happened to enable."""
 
@@ -12,8 +12,8 @@ from games.immichdle import GAME_TYPE as IMMICHDLE_TYPE
 from games.immichdle import MODE_PERSON
 from persistence.base import get_session_factory
 from persistence.daily import DailyChallengeModel
-from services import daily_pregen
-from services.daily_pregen import DailyPregenRunner
+from services.daily import pregen as daily_pregen
+from services.daily.pregen import DailyPregenRunner
 
 # Far in the future and unique to this file, so no other test's challenge rows can collide.
 _DAY = date(2999, 1, 1)

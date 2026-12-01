@@ -76,7 +76,10 @@ class TestListReports:
         response = client.get("/api/v1/admin/reports", params={"entity_type": "person", "solved": False})
 
         assert response.status_code == 200
-        [row] = [r for r in response.json() if r["entity_id"] == str(person.id)]
+        # Matched on the reporter too: another test may already have reported this same person.
+        [row] = [
+            r for r in response.json() if r["entity_id"] == str(person.id) and r["username"] == reporter["username"]
+        ]
         assert row["entity_name"] == person.name
         assert row["username"] == reporter["username"]
         assert row["reason"] == "person_birth_date"
@@ -84,12 +87,14 @@ class TestListReports:
 
     def test_resolves_album_name(self, client, db_session, immich_service):
         [album] = immich_service.get_albums(limit=1)
-        _report(client, "album", album.id)
+        reporter = _report(client, "album", album.id)
         _register_as_admin(client, db_session)
 
         response = client.get("/api/v1/admin/reports", params={"entity_type": "album", "solved": False})
 
-        [row] = [r for r in response.json() if r["entity_id"] == str(album.id)]
+        [row] = [
+            r for r in response.json() if r["entity_id"] == str(album.id) and r["username"] == reporter["username"]
+        ]
         assert row["entity_name"] == album.name
 
     def test_resolves_asset_name(self, client, db_session, immich_service):

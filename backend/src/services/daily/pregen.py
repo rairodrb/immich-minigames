@@ -18,8 +18,8 @@ from datetime import date
 
 import clock
 from games.errors import NotEnoughContentError
-from services.daily_challenge_service import DailyChallengeService
-from services.daily_settings import DailySettingsService
+from services.daily.challenge_service import DailyChallengeService
+from services.daily.settings import DailySettingsService
 from services.immich import ImmichService
 
 logger = logging.getLogger(__name__)

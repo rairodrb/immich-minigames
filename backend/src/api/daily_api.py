@@ -18,7 +18,7 @@ from api.dto.daily import DailyStatusOut
 from api.dto.leaderboard import DailyLeaderboardOut
 from api.rate_limit import GAME_ACTION_LIMIT, limiter
 from persistence.users import UserModel
-from services.daily_games_service import DailyGamesService
+from services.daily.games_service import DailyGamesService
 from services.scores_service import ScoresService
 
 router = APIRouter(prefix="/daily", tags=["daily"])

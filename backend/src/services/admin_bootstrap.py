@@ -11,8 +11,8 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from audit import audit
 from config import Settings
+from observability.audit import audit
 from persistence.users import UserModel
 from services.auth_service import normalize_email
 

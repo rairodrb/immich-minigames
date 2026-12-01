@@ -40,9 +40,9 @@ from persistence.immich_db import get_immich_engine
 from persistence.users import UserModel
 from request_context import context_fields
 from services.auth_service import AuthService
-from services.daily_challenge_service import DailyChallengeService
-from services.daily_games_service import DailyGamesService
-from services.daily_settings import DailySettingsService
+from services.daily.challenge_service import DailyChallengeService
+from services.daily.games_service import DailyGamesService
+from services.daily.settings import DailySettingsService
 from services.game_factory import GameFactory
 from services.game_settings_service import GameSettingsService
 from services.games_service import GamesService
@@ -57,12 +57,12 @@ _PROVISION_TEST_DB = "DB_APP_DATABASE_NAME=minigames_test docker compose -f dock
 
 class _LogCapture(logging.Handler):
     """Captures records directly off a logger, bypassing caplog - `audit`/`access` both set
-    propagate=False (logging_setup.py), so records emitted on them never reach
+    propagate=False (observability/logging_setup.py), so records emitted on them never reach
     caplog's root-attached handler. Also snapshots request_context.context_fields() at the same
     point emit() runs (still inside the request's own task/context, unlike by the time a test
     asserts afterward) - a raw record's own __dict__ only has whatever a call site explicitly put in
     `extra`; request_id/ip/user_id/username are merged in later, at *format* time, by
-    JsonFormatter/ConsoleFormatter (logging_setup.py) - a formatter-less capture handler like this
+    JsonFormatter/ConsoleFormatter (observability/logging_setup.py) - a formatter-less capture handler like this
     one never sees them any other way."""
 
     def __init__(self) -> None:

@@ -6,11 +6,11 @@ the daily rotation (`enabled`, the "Activar juego diario" checkbox) plus its dai
 overrides (`values`). Same one-row-per-(game_type,mode)-with-a-JSONB-payload shape as
 persistence/game_settings.py's GameSettingsModel, just with an extra `enabled` column - a
 (game_type, mode) with no row yet defaults to disabled with no overrides (see
-services/daily_settings.py).
+services/daily/settings.py).
 
 `DailyChallengeModel` - one row per (day, game_type, mode) - the pre-generated, shared content every
 player of that mode plays that day (`spec`, shape documented per-game in
-services/daily_challenge_service.py) plus a frozen snapshot of that day's effective settings
+services/daily/challenge_service.py) plus a frozen snapshot of that day's effective settings
 (`settings`, snapshotted rather than read live like a normal game's settings). Referenced by
 persistence/games.py's GameModel.daily_challenge_id.
 """

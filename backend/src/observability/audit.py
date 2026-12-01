@@ -5,7 +5,7 @@ here - it's merged in later, at format time, from the contextvars in request_con
 
 import logging
 
-from logging_setup import RESERVED_LOG_RECORD_ATTRS
+from observability.logging_setup import RESERVED_LOG_RECORD_ATTRS
 
 _logger = logging.getLogger("audit")
 

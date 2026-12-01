@@ -1,11 +1,17 @@
 """
-Pure-logic tests for games/shared/ (games/shared/scoring.py, games/shared/picking.py) - no DB, no
+Pure-logic tests for games/shared/ (scoring.py, picking.py, serialization.py) - no DB, no
 game-specific knowledge. Each concrete game's own metric/snapshot is covered in
 test_geoguessr_game.py / test_dateguessr_game.py.
 """
 
+from dataclasses import dataclass
+from datetime import date
+from uuid import UUID, uuid4
+
 from games.shared.picking import pick_spread_asset
 from games.shared.scoring import exp_decay_score
+from games.shared.serialization import DictCodec
+from games.trivium.questions.base import MediaSpec
 
 
 class _Item:
@@ -63,3 +69,36 @@ class TestExpDecayScore:
 
     def test_score_floors_at_zero_for_a_far_distance(self):
         assert exp_decay_score(100_000.0, 0.0, 100.0, 5000) == 0
+
+
+@dataclass(frozen=True)
+class _Snapshot(DictCodec):
+    id: UUID
+    born: date | None
+    friend_ids: list[UUID] | None
+    label: str = "none"
+
+
+class TestDictCodec:
+    def test_round_trips_uuids_dates_and_uuid_lists(self):
+        snapshot = _Snapshot(id=uuid4(), born=date(1990, 5, 1), friend_ids=[uuid4(), uuid4()], label="x")
+
+        data = snapshot.to_dict()
+
+        assert data["id"] == str(snapshot.id)
+        assert data["born"] == "1990-05-01"
+        assert data["friend_ids"] == [str(f) for f in snapshot.friend_ids]
+        assert _Snapshot.from_dict(data) == snapshot
+
+    def test_missing_key_falls_back_to_the_field_default(self):
+        data = {"id": str(uuid4()), "born": None, "friend_ids": None}
+
+        assert _Snapshot.from_dict(data).label == "none"
+
+    def test_reads_a_media_payload_that_omits_its_empty_fields(self):
+        # Trivium payloads stored before MediaSpec used DictCodec only carried the non-null keys.
+        asset_id = uuid4()
+
+        media = MediaSpec.from_dict({"kind": "asset", "asset_id": str(asset_id)})
+
+        assert media == MediaSpec(kind="asset", asset_id=asset_id)

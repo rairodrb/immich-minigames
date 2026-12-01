@@ -1,7 +1,7 @@
 """Per-request contextvars - what every log record should
 carry without call sites threading it through manually. `RequestLogMiddleware` (the outermost
 middleware) sets `request_id`/`ip`/`forwarded_for` before calling down into the app, and
-`AuthMiddleware` sets `user` once it resolves the session cookie - `logging_setup.py`'s formatters
+`AuthMiddleware` sets `user` once it resolves the session cookie - `observability/logging_setup.py`'s formatters
 merge `context_fields()` into every record they format.
 
 Both middlewares are pure ASGI, so the whole stack runs in one task and a value `AuthMiddleware`

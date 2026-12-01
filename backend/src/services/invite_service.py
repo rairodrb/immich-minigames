@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from app_errors import InvalidInputError, NotFoundError
-from audit import audit
+from observability.audit import audit
 from persistence.invites import InviteModel
 
 _DEFAULT_TTL = timedelta(days=7)

@@ -1,19 +1,15 @@
 // Leaderboards (requires login, unlike the personal records in records.ts) -
 // mirrors backend/src/api/dto/leaderboard.py.
 
-export type LeaderboardWindow = "all" | "weekly" | "daily"
+import type { components } from "./schema"
 
-export interface LeaderboardEntryOut {
-  rank: number
-  username: string
-  skin_person_id: string | null
-  best_score: number
-}
+type Schemas = components["schemas"]
 
-export interface LeaderboardOut {
-  window: LeaderboardWindow
-  entries: LeaderboardEntryOut[]
-}
+export type LeaderboardWindow = LeaderboardOut["window"]
+
+export type LeaderboardEntryOut = Schemas["LeaderboardEntryOut"]
+
+export type LeaderboardOut = Schemas["LeaderboardOut"]
 
 // Same entry shape as the normal LeaderboardOut plus a streak, scoped to one specific day's
 // challenge instead of a rolling window. The streak is null on any date other than today - the
@@ -22,10 +18,6 @@ export interface DailyLeaderboardEntryOut extends LeaderboardEntryOut {
   streak: number | null
 }
 
-export interface DailyLeaderboardOut {
-  date: string
-  // The server's current day (YYYY-MM-DD) whatever `date` was asked for - the browser's own date
-  // can be a different day than the server's daily reset when the two sit in different zones.
-  today: string
-  entries: DailyLeaderboardEntryOut[]
-}
+// - today: The server's current day (YYYY-MM-DD) whatever `date` was asked for - the browser's own
+//   date can be a different day than the server's daily reset when the two sit in different zones.
+export type DailyLeaderboardOut = Schemas["DailyLeaderboardOut"]
