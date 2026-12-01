@@ -1,24 +1,24 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 
 import { resetPassword } from "../api/auth"
 import { apiErrorMessage } from "../api/errors"
 import { Button } from "../games/shared/Button"
 import { AuthCard } from "./AuthCard"
 import { AuthField } from "./AuthField"
+import { useLinkSecret } from "./linkSecret"
 
 // Public page (unlike ChangePasswordPage.tsx, no auth guard: the whole point is
-// a locked-out user with no session) reached via the admin-generated /reset-password?token=...
-// link (see admin/AdminUserRow.tsx). Token pre-fills from the query param, same pattern
-// SignupPage.tsx already uses for its own ?invite= param - still editable, so a token shared
-// out-of-band from the link itself can be pasted in directly too.
+// a locked-out user with no session) reached via the admin-generated /reset-password#token=...
+// link (see admin/AdminUserRow.tsx). Token pre-fills from the link, same pattern SignupPage.tsx
+// uses for its own #invite= - still editable, so a token shared out-of-band from the link itself
+// can be pasted in directly too.
 export function ResetPasswordPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [token, setToken] = useState(searchParams.get("token") ?? "")
+  const [token, setToken] = useLinkSecret("token")
   const [newPassword, setNewPassword] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

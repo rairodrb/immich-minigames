@@ -1,5 +1,5 @@
 """Games service - creates/loads/plays live games (create_game, get_game, get_current_game,
-play_round/play_loaded_round). Daily-challenge attempts live in services/daily_games_service.py,
+play_round/play_loaded_round). Daily-challenge attempts live in services/daily/games_service.py,
 and score/history reporting in services/scores_service.py - all three sit on top of
 persistence/games_repository.py's GameRepository (queries/mutations on GameModel/RoundModel) and
 services/game_factory.py's GameFactory (registry -> kwargs -> BaseGame), so none of the three
@@ -7,8 +7,8 @@ re-implements the other's persistence glue.
 
 The (game_type, mode) -> game/round-class registry lives in games/registry.py, not here. Every
 exception this service raises (NotEnoughContentError, GameNotFoundError, and the rest) lives in
-services/errors.py rather than being defined here, so api/error_handlers.py's exception->status
-table can import them without importing this whole service.
+services/errors.py rather than being defined here, so catching one doesn't mean importing this
+whole service.
 """
 
 from typing import Any
@@ -16,12 +16,12 @@ from uuid import UUID, uuid4
 
 from games.base import BaseGame
 from games.registry import GAMES
+from persistence.games import GameModel
 from persistence.games_repository import GameRepository
 from persistence.users import UserModel
 from services.errors import (
     GameNotFoundError,
     GameOwnershipError,
-    NotEnoughContentError,
     RoundNotPendingError,
     UnsupportedGameError,
 )
@@ -47,45 +47,55 @@ class GamesService:
         return game
 
     def get_game(self, game_id: UUID, user: UserModel) -> BaseGame:
-        return self._load_game(game_id, user)
+        """A game to show, not to play - no row lock, no reports query (see GameFactory.from_row's
+        for_play). Playing one goes through load_for_play instead."""
+        game_row = _owned(self._repository.get(game_id), game_id, user)
+        return self._factory.from_row(game_row, for_play=False)
 
     def get_current_game(self, game_type: str, mode: str, user_id: UUID) -> BaseGame | None:
         """Idle-screen "Continuar" lookup."""
         if (game_type, mode) not in GAMES:
             raise UnsupportedGameError(f"unsupported game/mode: {game_type}/{mode}")
         game_row = self._repository.get_active(game_type, mode, user_id)
-        return self._factory.from_row(game_row) if game_row is not None else None
+        # Only ever serialized - "Continuar" then plays it through POST .../rounds, which reloads
+        # it with load_for_play.
+        return self._factory.from_row(game_row, for_play=False) if game_row is not None else None
 
     def play_round(self, game_id: UUID, user: UserModel, round_id: UUID, guess: Any) -> BaseGame:
         """Plays the given round and returns the game with its updated state (the answered round
         is still in game.rounds, and game.current_round is the new pending round, if any)."""
-        game = self._load_game(game_id, user)
+        game = self.load_for_play(game_id, user)
         return self.play_loaded_round(game, round_id, guess)
 
     def play_loaded_round(self, game: BaseGame, round_id: UUID, guess: Any) -> BaseGame:
-        """Same as play_round but on an already-loaded game (e.g. one just returned by get_game),
+        """Same as play_round but on an already-loaded game (one just returned by load_for_play),
         avoiding a second DB read and rebuilding every round via from_payload a second time."""
         if game.finished or game.current_round.id != round_id:
             raise RoundNotPendingError(f"round {round_id} is not the current pending round of game {game.id}")
 
         answered_round = game.current_round
-        try:
-            game.play_round(guess)
-        except ValueError as e:
-            # create_next_round() raising here means has_next_round() lied - a pure safety net
-            # today (every game's own has_next_round()/create_next_round() pair agrees by
-            # construction), kept as a backstop for whatever a future game gets wrong rather than
-            # a live path any game currently takes. Same mapping GameFactory.build already uses
-            # for the equivalent failure at game creation, so the frontend gets the 422 it already
-            # knows how to show instead of a 500.
-            raise NotEnoughContentError(str(e)) from e
+        # A create_next_round() that runs out of content (has_next_round() having said otherwise)
+        # raises NotEnoughContentError straight from the game - a backstop, no game takes this
+        # path today - and it reaches the client as the same 422 a failed start() does.
+        game.play_round(guess)
         self._repository.save_played_round(game, answered_round)
         return game
 
-    def _load_game(self, game_id: UUID, user: UserModel) -> BaseGame:
-        game_row = self._repository.get_for_update(game_id)
-        if game_row is None:
-            raise GameNotFoundError(f"game {game_id} not found")
-        if user.id != game_row.user_id:
-            raise GameOwnershipError(f"game {game_id} does not belong to this user")
+    def load_for_play(self, game_id: UUID, user: UserModel) -> BaseGame:
+        """The game row locked FOR UPDATE until this request's transaction ends, rebuilt with
+        everything playing a round needs - the only load play_loaded_round accepts."""
+        game_row = _owned(self._repository.get_for_update(game_id), game_id, user)
+        # An abandoned game is over even though it never finished - a stale tab must not be able
+        # to keep playing it, or it would end up finished and abandoned at once and count towards
+        # records/leaderboards.
+        if game_row.abandoned:
+            raise RoundNotPendingError(f"game {game_id} was abandoned")
         return self._factory.from_row(game_row)
+
+
+def _owned(game_row: GameModel | None, game_id: UUID, user: UserModel) -> GameModel:
+    if game_row is None:
+        raise GameNotFoundError(f"game {game_id} not found")
+    if user.id != game_row.user_id:
+        raise GameOwnershipError(f"game {game_id} does not belong to this user")
+    return game_row

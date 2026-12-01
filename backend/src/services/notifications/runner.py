@@ -6,15 +6,23 @@ rather than waiting for something to trigger it - a schedule not tied to any req
 
 Multi-process safety: pg_try_advisory_lock (non-blocking - a tick that can't get the lock just
 skips this minute rather than queuing behind another process) with its own text-key namespace
-("notif-tick", distinct from daily_challenge_service.py's "daily:..." keys, so hashtextextended
-can never collide the two locks). Unlike daily_challenge_service.py's pg_advisory_xact_lock (
-transaction-scoped, auto-released on commit), pg_try_advisory_lock is session-scoped - it has to be
-released explicitly with pg_advisory_unlock before the session's connection goes back to the pool,
-or a pooled connection would carry the lock into whatever unrelated session reuses it next.
+("notif-tick", distinct from services/daily/challenge_service.py's "daily:..." keys, so hashtextextended
+can never collide the two locks). Unlike services/daily/challenge_service.py's pg_advisory_xact_lock (
+transaction-scoped, auto-released on commit), pg_try_advisory_lock is scoped to the Postgres
+session, i.e. to one physical connection - so it's taken and released on a dedicated connection
+held open for the whole tick (_locked_tick), never through the work Session: that one hands its
+connection back to the pool on every commit(), so an unlock issued through it would usually run on
+a different connection, fail, and leave the lock stuck on a pooled connection.
 
 Restart safety: notification_deliveries' unique (user_id, kind, day) index, INSERT ... ON CONFLICT
 DO NOTHING before sending - a tick that re-processes a day already delivered (a restart mid-grace-
 window) finds every user already marked and sends nothing twice.
+
+At-most-once, by decision: the delivery row is committed *before* the send, so a send that fails
+(push service down, process killed mid-send) is never retried that day. The alternative - retrying
+until a send succeeds - risks the opposite failure, a duplicate notification whenever the send
+went through but the bookkeeping after it didn't. For four low-stakes daily reminders, a missed one
+is the better failure than a repeated one.
 """
 
 import logging
@@ -26,23 +34,20 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, sessionmaker
 
+import clock
 from config import Settings
 from persistence.games_repository import GameRepository
 from persistence.notifications import NotificationDeliveryModel, NotificationPreferencesModel, PushSubscriptionModel
-from services.daily_challenge_service import DailyChallengeService
-from services.daily_games_service import DailyGamesService
-from services.daily_settings import DailySettingsService
-from services.game_factory import GameFactory
-from services.game_settings_service import GameSettingsService
+from services.daily.settings import DailySettingsService
+from services.daily.status import get_daily_status
 from services.immich import ImmichService
-from services.ml_service import MLService
 from services.notifications import NotificationService, content, messages, schedule
 from services.reports_service import ReportsService
 
 logger = logging.getLogger(__name__)
 
 TICK_INTERVAL_SECONDS = 60
-# Distinct namespace from daily_challenge_service.py's "daily:{challenge_date}:{game_type}:{mode}"
+# Distinct namespace from services/daily/challenge_service.py's "daily:{challenge_date}:{game_type}:{mode}"
 # keys - any string works as long as it can never collide with that prefix.
 _LOCK_KEY_TEXT = "notif-tick"
 # notification_deliveries exists purely for idempotency, not history - nothing ever reads a row
@@ -58,27 +63,35 @@ def _seconds_until_midnight(now: datetime) -> int:
     return max(0, int((tomorrow - now).total_seconds()))
 
 
-def _candidate_user_ids(session: Session, preference_flag) -> list[UUID]:
+def _candidate_user_ids(session: Session, preference_flag, only_user_id: UUID | None) -> list[UUID]:
     """Users with the given notification_preferences flag on AND at least one subscribed device -
     a preference with zero devices, or a device whose owner never touched preferences (still
-    False by default), has nothing to receive anyway."""
+    False by default), has nothing to receive anyway. `only_user_id` narrows it to that one user
+    (a test tick, see run_tick)."""
     stmt = (
         select(NotificationPreferencesModel.user_id)
         .join(PushSubscriptionModel, PushSubscriptionModel.user_id == NotificationPreferencesModel.user_id)
         .where(preference_flag.is_(True))
         .distinct()
     )
+    if only_user_id is not None:
+        stmt = stmt.where(NotificationPreferencesModel.user_id == only_user_id)
     return list(session.scalars(stmt))
 
 
-def _mark_delivered(session: Session, user_id: UUID, kind: str, today: date) -> bool:
+def _mark_delivered(session: Session, user_id: UUID, kind: str, today: date, *, test_run: bool = False) -> bool:
     """True if this is the first delivery of (user_id, kind, today) - False means some earlier
     tick (this process or another) already sent it, so the caller must not send again.
 
     Checks via RETURNING, not rowcount - an INSERT ... ON CONFLICT DO NOTHING reports rowcount as
     -1 (this driver's "not available" sentinel) whether or not the conflict actually happened,
     which would make this always look like the caller should skip sending. RETURNING has no such
-    ambiguity: a skipped insert returns zero rows, a real one returns the row it inserted."""
+    ambiguity: a skipped insert returns zero rows, a real one returns the row it inserted.
+
+    A test run always sends and records nothing - recording it would "consume" the real
+    notification of that (possibly simulated) day."""
+    if test_run:
+        return True
     stmt = (
         pg_insert(NotificationDeliveryModel)
         .values(id=uuid4(), user_id=user_id, kind=kind, day=today)
@@ -93,10 +106,11 @@ def _mark_delivered(session: Session, user_id: UUID, kind: str, today: date) -> 
 def _process_daily(
     session: Session,
     notification_service: NotificationService,
-    daily_games_service: DailyGamesService,
+    daily_settings_service: DailySettingsService,
     game_repository: GameRepository,
     now: datetime,
     active_kinds: list[str],
+    only_user_id: UUID | None,
 ) -> None:
     want_available = "daily_available" in active_kinds
     want_reminder = "daily_reminder" in active_kinds
@@ -104,7 +118,7 @@ def _process_daily(
         return
 
     today = now.date()
-    user_ids = _candidate_user_ids(session, NotificationPreferencesModel.daily_reminders)
+    user_ids = _candidate_user_ids(session, NotificationPreferencesModel.daily_reminders, only_user_id)
     if not user_ids:
         return
 
@@ -116,7 +130,7 @@ def _process_daily(
 
     for user_id in user_ids:
         try:
-            statuses = daily_games_service.get_daily_status(user_id, today)
+            statuses = get_daily_status(game_repository, daily_settings_service, user_id, today)
             enabled_modes = [(s.game_type, s.mode) for s in statuses]
             unfinished_modes = [(s.game_type, s.mode) for s in statuses if s.status != "finished"]
             user_streaks = {(gt, m): streaks.get((user_id, gt, m), 0) for gt, m in enabled_modes}
@@ -129,7 +143,7 @@ def _process_daily(
             if decision.kind == "daily_reminder" and not want_reminder:
                 continue
 
-            if not _mark_delivered(session, user_id, decision.kind, today):
+            if not _mark_delivered(session, user_id, decision.kind, today, test_run=only_user_id is not None):
                 continue
 
             preferences = notification_service.get_preferences(user_id)
@@ -146,6 +160,9 @@ def _process_daily(
                 user_id, title=message.title, body=message.body, url="/", tag=decision.kind, ttl=ttl
             )
         except Exception:
+            # Without the rollback a DB error would leave the session unusable and fail every
+            # remaining user of this tick too.
+            session.rollback()
             logger.exception("daily notification failed for user %s", user_id)
 
 
@@ -156,18 +173,19 @@ def _process_installation_wide(
     kind: str,
     preference_flag,
     build_message,
+    only_user_id: UUID | None,
 ) -> None:
     """Shared shape for birthdays and album_anniversary - both compute one piece of content ONCE
     (not per user, unlike the daily reminder) and fan the same message out to every candidate
     user, in their own language."""
     today = now.date()
-    user_ids = _candidate_user_ids(session, preference_flag)
+    user_ids = _candidate_user_ids(session, preference_flag, only_user_id)
     if not user_ids:
         return
     ttl = _seconds_until_midnight(now)
     for user_id in user_ids:
         try:
-            if not _mark_delivered(session, user_id, kind, today):
+            if not _mark_delivered(session, user_id, kind, today, test_run=only_user_id is not None):
                 continue
             preferences = notification_service.get_preferences(user_id)
             message = build_message(preferences.language)
@@ -175,6 +193,7 @@ def _process_installation_wide(
                 user_id, title=message.title, body=message.body, url="/", tag=kind, ttl=ttl
             )
         except Exception:
+            session.rollback()
             logger.exception("%s notification failed for user %s", kind, user_id)
 
 
@@ -188,11 +207,16 @@ def run_tick(
     session: Session,
     settings: Settings,
     immich_service: ImmichService,
-    ml_service: MLService,
     now: datetime,
+    only_user_id: UUID | None = None,
 ) -> None:
     """One tick's worth of work, already inside the advisory lock - never called directly except
-    by _locked_tick (below) and tests, which don't need the lock dance."""
+    by _locked_tick (below) and tests, which don't need the lock dance.
+
+    `only_user_id` makes it a test run (the admin force-tick endpoint): sends only to that user's
+    devices, records no deliveries and prunes nothing - a simulated `now` must neither consume
+    anyone's real notification of that day nor, if it's in the future, delete real delivery rows
+    as "old"."""
     active_kinds = schedule.active_kinds_for_tick(now)
     if not active_kinds:
         return
@@ -201,15 +225,12 @@ def run_tick(
     notification_service = NotificationService(session, settings)
     reports_service = ReportsService(session)
     game_repository = GameRepository(session)
-    game_factory = GameFactory(session, immich_service, ml_service, GameSettingsService(session), reports_service)
     daily_settings_service = DailySettingsService(session)
-    daily_challenge_service = DailyChallengeService(session, immich_service, reports_service)
-    daily_games_service = DailyGamesService(
-        game_repository, game_factory, daily_settings_service, daily_challenge_service
-    )
 
     if "daily_available" in active_kinds or "daily_reminder" in active_kinds:
-        _process_daily(session, notification_service, daily_games_service, game_repository, now, active_kinds)
+        _process_daily(
+            session, notification_service, daily_settings_service, game_repository, now, active_kinds, only_user_id
+        )
 
     if "birthdays" in active_kinds:
         entries = content.todays_birthdays(immich_service, reports_service, today)
@@ -221,6 +242,7 @@ def run_tick(
                 "birthdays",
                 NotificationPreferencesModel.birthdays,
                 lambda language: messages.birthdays(language, entries),
+                only_user_id,
             )
 
     if "album_anniversary" in active_kinds:
@@ -233,32 +255,37 @@ def run_tick(
                 "album_anniversary",
                 NotificationPreferencesModel.album_anniversary,
                 lambda language: messages.album_anniversary(language, album_entries),
+                only_user_id,
             )
 
-    _prune_old_deliveries(session, today)
+    if only_user_id is None:
+        _prune_old_deliveries(session, today)
 
 
 def _locked_tick(
     session_factory: sessionmaker,
     settings: Settings,
     immich_service: ImmichService,
-    ml_service: MLService,
     now: datetime,
+    only_user_id: UUID | None,
 ) -> None:
     session = session_factory()
     try:
         lock_key = func.hashtextextended(_LOCK_KEY_TEXT, 0)
-        acquired = session.execute(select(func.pg_try_advisory_lock(lock_key))).scalar()
-        if not acquired:
-            return
-        try:
-            run_tick(session, settings, immich_service, ml_service, now)
-        finally:
-            # Explicit unlock, same session that acquired it - pg_try_advisory_lock is session-
-            # scoped, not transaction-scoped, so skipping this would leave the lock held by
-            # whatever connection this session's underlying connection becomes once returned to
-            # the pool, until that pooled connection happens to close outright.
-            session.execute(select(func.pg_advisory_unlock(lock_key)))
+        # A dedicated connection, held for the whole tick, separate from the work session - see the
+        # module docstring for why the lock can't go through `session`.
+        with session.get_bind().connect() as lock_conn:
+            acquired = lock_conn.execute(select(func.pg_try_advisory_lock(lock_key))).scalar()
+            # Ends the implicit transaction right away rather than leaving lock_conn "idle in
+            # transaction" for the whole tick - the advisory lock itself outlives the commit.
+            lock_conn.commit()
+            if not acquired:
+                return
+            try:
+                run_tick(session, settings, immich_service, now, only_user_id)
+            finally:
+                lock_conn.execute(select(func.pg_advisory_unlock(lock_key)))
+                lock_conn.commit()
     finally:
         session.close()
 
@@ -269,12 +296,10 @@ class NotificationRunner:
         session_factory: sessionmaker,
         settings: Settings,
         immich_service: ImmichService,
-        ml_service: MLService,
     ) -> None:
         self._session_factory = session_factory
         self._settings = settings
         self._immich_service = immich_service
-        self._ml_service = ml_service
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
 
@@ -286,13 +311,13 @@ class NotificationRunner:
         self._stop_event.clear()
         self._thread = threading.Thread(target=self._loop, daemon=True, name="notification-scheduler")
         self._thread.start()
-        # Every log line's own timestamp prefix is UTC (logging_setup.py's formatters always
-        # convert to UTC for display) - this scheduler compares against the server's own *local*
-        # time instead (whatever TZ the process/container has, e.g. America/Santiago is UTC-4).
-        # Stated explicitly here because that gap is easy to hit while hand-testing a slot time
-        # off a log timestamp: reading "00:20" from a log line and setting a slot to "00:20"
-        # silently means something 4 hours away from what was intended.
-        logger.info("notification scheduler started - comparing against local time %s, not UTC", datetime.now())
+        # Every log line's own timestamp prefix is UTC (observability/logging_setup.py's formatters always
+        # convert to UTC for display) - this scheduler compares against the app's own local time
+        # instead (APP_TIMEZONE, see src/clock.py; e.g. America/Santiago is UTC-3/-4). Stated
+        # explicitly here because that gap is easy to hit while hand-testing a slot time off a log
+        # timestamp: reading "00:20" from a log line and setting a slot to "00:20" silently means
+        # something hours away from what was intended.
+        logger.info("notification scheduler started - comparing against local time %s, not UTC", clock.now())
 
     def _loop(self) -> None:
         while not self._stop_event.is_set():
@@ -304,15 +329,18 @@ class NotificationRunner:
             # out up to 60s of a sleep nobody needs anymore.
             self._stop_event.wait(TICK_INTERVAL_SECONDS)
 
-    def run_tick_now(self, now: datetime | None = None) -> None:
+    def run_tick_now(self, now: datetime | None = None, only_user_id: UUID | None = None) -> None:
         """The real tick, and also what api/admin_notifications_api.py's force-tick test endpoint
         calls directly with an explicit `now` - simulating any time of day without touching the
-        system clock."""
-        # Naive datetime.now() - the server's own local time (a single TZ per installation, from
-        # the process/container's TZ env var), never UTC and never tz-aware (schedule.py's
-        # SLOT_TIMES/comparisons are naive throughout).
+        system clock - and `only_user_id` (a test run, see run_tick)."""
+        # The app's local wall-clock time (src/clock.py - one zone per installation), made naive:
+        # schedule.py's SLOT_TIMES/comparisons are naive local times throughout.
         _locked_tick(
-            self._session_factory, self._settings, self._immich_service, self._ml_service, now or datetime.now()
+            self._session_factory,
+            self._settings,
+            self._immich_service,
+            now or clock.now().replace(tzinfo=None),
+            only_user_id,
         )
 
     def shutdown(self, timeout: float = 5.0) -> None:

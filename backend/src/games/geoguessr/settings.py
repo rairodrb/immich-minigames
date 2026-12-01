@@ -1,5 +1,5 @@
 """Admin-configurable settings for Geoguessr - see games/settings_spec.py for the contract,
-games/settings_registry.py for how every game's specs get assembled into one registry and
+games/registry.py for how every game's specs get assembled into one registry and
 services/game_settings_service.py for how they're read/written."""
 
 from games.geoguessr.game import MAX_EXTRA_ASSETS, MODE_DISTANCE_BETWEEN_GUESS, TOTAL_ROUNDS

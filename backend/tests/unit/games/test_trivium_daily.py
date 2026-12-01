@@ -256,6 +256,16 @@ class _FakeContentQueries:
         self.calls["get_person_first_asset_date"] += 1
         return self._first_asset_dates.get(person_id)
 
+    def get_birth_year_range(self) -> tuple[int, int] | None:
+        self.calls["get_birth_year_range"] += 1
+        years = [p.birth_date.year for p in self.persons if p.name and p.birth_date is not None]
+        return (min(years), max(years)) if years else None
+
+    def get_first_asset_year_range(self) -> tuple[int, int] | None:
+        self.calls["get_first_asset_year_range"] += 1
+        years = [self._first_asset_dates[p.id].year for p in self.persons if p.name and p.id in self._first_asset_dates]
+        return (min(years), max(years)) if years else None
+
 
 def _photos_mode_fake(num_persons: int = 12) -> _FakeContentQueries:
     """Enough synthetic persons for every photos-mode question type
@@ -263,8 +273,8 @@ def _photos_mode_fake(num_persons: int = 12) -> _FakeContentQueries:
     photos_first_asset_year.py) to reliably generate() on the first attempt: distinct asset_counts
     (a random group of 4 always has a unique max), a full ring of distinct-count co-occurrence data
     per person (so photos_together never needs its filler/retry paths), and first-asset years
-    spread across `num_persons` distinct years (comfortably over pick_distractor_years' >= 4
-    requirement)."""
+    spread across `num_persons` distinct years (comfortably over the 4 pick_distractor_years needs
+    for 3 distractors besides the answer)."""
     persons = [_person(i, asset_count=100 + i) for i in range(num_persons)]
     co_occurring = {
         p.id: [
@@ -303,10 +313,7 @@ class TestPooledContentQueriesGetPersons:
         fake = _FakeContentQueries(persons=persons)
         pooled = PooledContentQueries(fake)
 
-        samples = [
-            tuple(p.id for p in pooled.get_persons(named_only=True, randomize=True, limit=5))
-            for _ in range(10)
-        ]
+        samples = [tuple(p.id for p in pooled.get_persons(named_only=True, randomize=True, limit=5)) for _ in range(10)]
 
         assert fake.calls["get_persons"] == 1  # one pool build, ten in-memory samples
         assert len(set(samples)) > 1
@@ -347,6 +354,23 @@ class TestPooledContentQueriesGetAssets:
 
         assert fake.calls["get_assets"] == 1
 
+    def test_the_asset_pool_is_a_random_sample_not_the_oldest_assets(self):
+        # A non-random get_assets is ordered by date, so a truncated pool built that way would only
+        # ever cover the library's oldest photos.
+        fake = _FakeContentQueries(assets=[_asset(i, city="Santiago", country="Chile") for i in range(5)])
+        received: list[dict] = []
+        real_get_assets = fake.get_assets
+
+        def spy(**kwargs):
+            received.append(kwargs)
+            return real_get_assets(**kwargs)
+
+        fake.get_assets = spy
+        PooledContentQueries(fake).get_assets(with_location=True, limit=1, randomize=True)
+
+        assert len(received) == 1
+        assert received[0]["randomize"] is True
+
     def test_ids_lookup_always_bypasses_the_pool(self):
         assets = [_asset(i, city="Santiago", country="Chile") for i in range(5)]
         fake = _FakeContentQueries(assets=assets)
@@ -380,6 +404,19 @@ class TestPooledContentQueriesMemoizedLookups:
         pooled.get_top_co_occurring_persons(subject_id, limit=20, exclude_ids=frozenset({uuid4()}))
 
         assert fake.calls["get_top_co_occurring_persons"] == 2
+
+    def test_year_ranges_are_memoized_including_an_empty_result(self):
+        # No persons at all, so both ranges are None - a None result must be cached too, not
+        # re-queried every round.
+        fake = _FakeContentQueries()
+        pooled = PooledContentQueries(fake)
+
+        for _ in range(5):
+            assert pooled.get_birth_year_range() is None
+            assert pooled.get_first_asset_year_range() is None
+
+        assert fake.calls["get_birth_year_range"] == 1
+        assert fake.calls["get_first_asset_year_range"] == 1
 
     def test_get_person_first_asset_date_is_memoized_per_person(self):
         person_id = uuid4()
@@ -422,6 +459,8 @@ class TestBuildSpecQueryCeiling:
         # one real call per distinct person regardless of how many rounds retry them.
         assert fake.calls["get_top_co_occurring_persons"] <= num_persons
         assert fake.calls["get_person_first_asset_date"] <= num_persons
+        # The library-wide year range distractors are drawn from: memoized, one call per build.
+        assert fake.calls["get_first_asset_year_range"] <= 1
 
     def test_two_generations_do_not_produce_the_same_chain(self):
         first = build_spec("photos", _photos_mode_fake(), {"chain_length": 10})

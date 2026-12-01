@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
 import { getDailyStatus } from "../api/daily"
-import { useLiveQuery } from "../api/queryCache"
-import type { DailyModeStatusOut, DailyStatusOut } from "../api/types/daily"
+import { queryKeys } from "../api/queryClient"
+import type { DailyModeStatusOut } from "../api/types/daily"
 import { Button } from "../games/shared/Button"
 import { ShareModal } from "../games/shared/ShareModal"
-import { DAILY_STATUS_KEY } from "../games/shared/useGameSession"
+import { useBackdropDismiss } from "../games/shared/useBackdropDismiss"
 import { pendingDailyModes } from "./dailyFollowUp"
 import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
 
@@ -18,48 +19,81 @@ import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
 //
 // Reads the day's status from the same cached "daily-status" key everything else uses: the mode
 // that was just finished is already in there (useGameSession's optimistic markDailyFinished), and
-// useLiveQuery revalidates on mount anyway, so a mode played in another tab lands too.
+// the query revalidates on mount anyway, so a mode played in another tab lands too.
 export function DailyFollowUpModal({ onClose }: { onClose: () => void }) {
+  const backdrop = useBackdropDismiss(onClose)
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { state } = useLiveQuery<DailyStatusOut>(DAILY_STATUS_KEY, getDailyStatus)
-  const status = state.status === "loading" ? undefined : state.value
+  const { data: status } = useQuery({ queryKey: queryKeys.dailyStatus, queryFn: getDailyStatus })
   const [shareText, setShareText] = useState<string | null>(null)
-  // Kept in a ref so the share effect below doesn't depend on the caller passing a
-  // referentially-stable callback - it would otherwise re-run (and re-fetch every played game) on
-  // every render of whoever owns this modal.
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
+  const [shareFailed, setShareFailed] = useState(false)
+  const [shareBuilding, setShareBuilding] = useState(false)
+  // Bumped by the failure state's retry, re-running the share effect below.
+  const [shareAttempt, setShareAttempt] = useState(0)
 
   const pending = pendingDailyModes(status)
   const shareAll = !!status && pending.length === 0
 
   // Nothing is shown while the share text is being built (one getGame per played mode): a spinner
   // modal for what's usually a few hundred ms would be more jarring than the modal simply
-  // appearing once it's ready. A failure stays silent and closes the follow-up entirely - same
-  // best-effort convention DailySection.tsx's own share button uses.
+  // appearing once it's ready. A failure shows the modal with a retry instead of vanishing.
   useEffect(() => {
     if (!shareAll || !status) return
     let cancelled = false
+    // shareFailed is left as it is until this attempt settles, so a retry keeps the error modal
+    // (and its spinning Retry button) on screen instead of blinking it out.
+    setShareBuilding(true)
     buildShareAllText(t, status, dailyShareLink())
       .then((text) => {
         if (!cancelled) setShareText(text)
       })
       .catch(() => {
-        if (!cancelled) onCloseRef.current()
+        if (!cancelled) setShareFailed(true)
+      })
+      .finally(() => {
+        if (!cancelled) setShareBuilding(false)
       })
     return () => {
       cancelled = true
     }
     // `status` is a cached object identity that only changes when the day's status actually
     // changes, so this doesn't re-fire on every render.
-  }, [shareAll, status, t])
+  }, [shareAll, status, t, shareAttempt])
 
   if (shareAll) {
-    return shareText ? <ShareModal text={shareText} onClose={onClose} /> : null
+    if (shareText) return <ShareModal text={shareText} onClose={onClose} />
+    if (!shareFailed) return null
+    return (
+      <div
+        className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-6 animate-[modal-backdrop-in_200ms_ease-out]"
+        {...backdrop}
+      >
+        <div
+          className="w-full max-w-md rounded-2xl border border-line-soft bg-surface p-6 shadow-card animate-[modal-card-in_260ms_ease-out]"
+          role="presentation"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <h2 className="text-lg font-bold text-ink">{t("daily.share.button")}</h2>
+          <p className="mt-4 text-sm text-body">{t("daily.share.buildError")}</p>
+          <div className="mt-6 flex gap-3">
+            <Button
+              variant="primary"
+              className="flex-1 py-2.5"
+              onClick={() => setShareAttempt((n) => n + 1)}
+              loading={shareBuilding}
+            >
+              {t("common.error.retry")}
+            </Button>
+            <Button variant="secondary" className="flex-1 py-2.5" onClick={onClose}>
+              {t("common.back")}
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
   }
   // Nothing cached yet (the day's status is still in flight) - render nothing for now; the
-  // useLiveQuery subscription above re-renders this as soon as it lands.
+  // query above re-renders this as soon as it lands.
   if (!status || pending.length === 0) return null
 
   function subtitleFor(modeStatus: DailyModeStatusOut): string {
@@ -71,10 +105,11 @@ export function DailyFollowUpModal({ onClose }: { onClose: () => void }) {
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-6 animate-[modal-backdrop-in_200ms_ease-out]"
-      onClick={onClose}
+      {...backdrop}
     >
       <div
         className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line-soft bg-surface p-6 shadow-card animate-[modal-card-in_260ms_ease-out]"
+        role="presentation"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-bold text-ink">{t("daily.followUp.title")}</h2>

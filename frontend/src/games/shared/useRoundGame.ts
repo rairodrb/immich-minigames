@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 
 import type { GameOut, PlayRoundOut, RoundOut } from "../../api/types/common"
 import { useGameSession } from "./useGameSession"
@@ -10,18 +10,10 @@ interface GameState {
   id: string
   score: number
   finished: boolean
-  // The backend's live configured total for this game
-  // (Geoguessr/Dateguessr: total_rounds, WhosThatPerson: total_people; undefined for games with
-  // neither). Captured once at game start, same as the fields above - unlike `rounds`, an admin
-  // changing this setting mid-game shouldn't retroactively change what a game already in progress
-  // displays as its total.
-  totalRounds?: number | null
-  totalPeople?: number | null
-  faceBoxGrowth?: number | null
-  // Trivium's per-round answer window in seconds (see api/types/common.ts's GameOut) - the same
-  // "captured once at game start" rationale as the fields above: an admin changing this setting
-  // mid-game shouldn't retroactively change the countdown a round already in progress runs on.
-  answerTimeSeconds?: number | null
+  // GameOut.config - each game reads its own keys. Captured once at game start like the fields
+  // above: an admin changing a setting mid-game shouldn't retroactively change what a game already
+  // in progress shows (its total, its countdown).
+  config: GameOut["config"]
 }
 
 // Round-flow layer for the "fixed number of rounds, one picker per round, auto-advance after a
@@ -73,8 +65,8 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
   // One in-flight ref for guesses - start/resume have their own inside useGameSession, and don't
   // need to block a guess (they can't overlap in practice, but each action guards independently).
   const guessInFlightRef = useRef(false)
-  // Kept in a ref so the reveal-hold effect below can call the latest onNewRound without listing it
-  // as a dependency (which would re-run the timer on every render).
+  // Kept in a ref so applyGame (called from async start/resume, outside any effect) always reaches
+  // the latest onNewRound.
   const onNewRoundRef = useRef(onNewRound)
   onNewRoundRef.current = onNewRound
   const onResumeRef = useRef(onResume)
@@ -85,16 +77,13 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
   // construction for a fresh game, and true for an unfinished one per games/base.py's play_round,
   // which always appends a fresh pending round unless the game just finished).
   function applyGame(g: GameOut, isResume: boolean): boolean {
-    const currentRound = g.rounds[g.rounds.length - 1]
-    if (!isRound(currentRound)) return false
+    const currentRound = g.rounds.at(-1)
+    if (!currentRound || !isRound(currentRound)) return false
     setGame({
       id: g.id,
       score: g.score,
       finished: g.finished,
-      totalRounds: g.total_rounds,
-      totalPeople: g.total_people,
-      faceBoxGrowth: g.face_box_growth,
-      answerTimeSeconds: g.answer_time_seconds,
+      config: g.config,
     })
     setRound(currentRound)
     setPendingNextRound(null)
@@ -109,10 +98,7 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
       id: g.id,
       score: g.score,
       finished: true,
-      totalRounds: g.total_rounds,
-      totalPeople: g.total_people,
-      faceBoxGrowth: g.face_box_growth,
-      answerTimeSeconds: g.answer_time_seconds,
+      config: g.config,
     })
     return true
   }
@@ -162,20 +148,24 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
 
   // Once a guess is revealed, wait a beat so the player can read the result, then auto-advance to
   // the next round (or the finished screen) - no explicit "next round" click.
+  // The timer's body is an effect event so it reads game/pendingNextRound as they are when it fires,
+  // while the timer itself only re-arms when the phase changes - listing them as deps would restart
+  // the hold whenever anything re-rendered mid-reveal, stretching it (or never letting it end).
+  const onRevealHoldElapsed = useEffectEvent(() => {
+    if (!game || game.finished || !pendingNextRound) {
+      setScreen("finished")
+      return
+    }
+    setRound(pendingNextRound)
+    setPendingNextRound(null)
+    onNewRound()
+    setPhase("guessing")
+  })
   useEffect(() => {
     if (phase !== "revealed") return
-    const timer = setTimeout(() => {
-      if (!game || game.finished || !pendingNextRound) {
-        setScreen("finished")
-        return
-      }
-      setRound(pendingNextRound)
-      setPendingNextRound(null)
-      onNewRoundRef.current()
-      setPhase("guessing")
-    }, revealHoldMs)
+    const timer = setTimeout(() => onRevealHoldElapsed(), revealHoldMs)
     return () => clearTimeout(timer)
-  }, [phase, game, pendingNextRound, revealHoldMs, setScreen])
+  }, [phase, revealHoldMs])
 
   return {
     screen,

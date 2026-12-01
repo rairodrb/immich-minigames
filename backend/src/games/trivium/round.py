@@ -33,26 +33,6 @@ class Answer:
     elapsed_ms: int
 
 
-def media_to_payload(media: MediaSpec) -> dict[str, Any]:
-    payload: dict[str, Any] = {"kind": media.kind}
-    if media.asset_id is not None:
-        payload["asset_id"] = str(media.asset_id)
-    if media.person_id is not None:
-        payload["person_id"] = str(media.person_id)
-    if media.person_ids is not None:
-        payload["person_ids"] = [str(p) for p in media.person_ids]
-    return payload
-
-
-def media_from_payload(payload: dict[str, Any]) -> MediaSpec:
-    return MediaSpec(
-        kind=payload["kind"],
-        asset_id=UUID(payload["asset_id"]) if "asset_id" in payload else None,
-        person_id=UUID(payload["person_id"]) if "person_id" in payload else None,
-        person_ids=[UUID(p) for p in payload["person_ids"]] if "person_ids" in payload else None,
-    )
-
-
 class TriviumRound(BaseRound):
     def __init__(
         self,
@@ -126,7 +106,7 @@ class TriviumRound(BaseRound):
             "params": self.params,
             "alternatives": self.alternatives,
             "correct_index": self.correct_index,
-            "media": media_to_payload(self.media),
+            "media": self.media.to_dict(),
             "guess": (
                 {"alternative": self.guess.alternative, "elapsed_ms": self.guess.elapsed_ms}
                 if self.guess is not None
@@ -147,7 +127,7 @@ class TriviumRound(BaseRound):
             params=payload["params"],
             alternatives=payload["alternatives"],
             correct_index=payload["correct_index"],
-            media=media_from_payload(payload["media"]),
+            media=MediaSpec.from_dict(payload["media"]),
         )
         guess_payload = payload["guess"]
         round_.guess = (

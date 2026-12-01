@@ -10,6 +10,7 @@
   "settings": {
     "title": "Paramètres",
     "language": "Langue",
+    "languageError": "Impossible de charger cette langue - vérifiez votre connexion",
     "theme": "Thème",
     "themeOptions": {
       "light": "Clair",
@@ -23,6 +24,9 @@
       "denied": "Vous avez bloqué les notifications pour cette application - réactivez-les depuis les paramètres de votre navigateur",
       "enablePush": "Notifications push",
       "activationError": "Impossible d'activer les notifications - réessayez",
+      "deactivationError": "Impossible de désactiver complètement les notifications sur cet appareil - réessayez",
+      "loadError": "Impossible de charger vos paramètres de notification.",
+      "saveError": "Impossible d'enregistrer ce changement - réessayez",
       "dailyReminders": "Rappels du jeu quotidien",
       "birthdays": "Anniversaires",
       "albumAnniversary": "Anniversaires d'albums",
@@ -50,7 +54,7 @@
       "button": "Partager",
       "copyButton": "Copier",
       "copied": "Copié dans le presse-papiers!",
-      "error": "Impossible de copier - réessayez",
+      "buildError": "Impossible de préparer le résumé - réessayez",
       "header": "{{game}} - {{date}}",
       "allHeader": "Résultats quotidiens - {{date}}",
       "moreOrLess": "📈 Série: {{score}} 📉",
@@ -93,6 +97,7 @@
     "leaderboards": "Classements",
     "previousPhoto": "Photo précédente",
     "nextPhoto": "Photo suivante",
+    "photoFailed": "Impossible de charger cette photo.",
     "previousRound": "Manche précédente",
     "nextRound": "Manche suivante",
     "viewInImmich": "Voir dans Immich",
@@ -120,6 +125,10 @@
       "message": "Quelque chose s'est mal passé lors de la communication avec le serveur.",
       "retry": "Réessayer"
     },
+    "connectionError": {
+      "message": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez."
+    },
+    "loadMoreFailed": "Impossible d'en charger plus.",
     "exitConfirm": {
       "title": "Êtes-vous sûr de vouloir quitter?",
       "message": "Vous laisserez cette manche sans réponse, mais vous pourrez continuer ce jeu plus tard depuis son menu.",
@@ -323,6 +332,8 @@
       "title": "Profil",
       "memberSince": "Membre depuis {{date}}",
       "logout": "Se déconnecter",
+      "logoutEverywhere": "Se déconnecter de tous les appareils",
+      "logoutError": "Impossible de se déconnecter - vous êtes toujours connecté. Réessayez.",
       "edit": "Éditer le profil",
       "save": "Enregistrer les modifications",
       "saved": "Profil mis à jour",
@@ -509,5 +520,35 @@
       "asset_date": "Date incorrecte",
       "asset_face_mismatch": "Le visage ne correspond pas à cette personne"
     }
+  },
+  "apiErrors": {
+    "unsupported_game": "Ce jeu ou ce mode n'est pas disponible.",
+    "not_enough_content": "Il n'y a pas encore assez de photos ou de personnes dans Immich pour ce jeu.",
+    "duplicate_guess": "Vous avez déjà essayé celle-ci.",
+    "invalid_guess": "Ce n'est pas une réponse valide.",
+    "incomplete_guess": "Complétez tous les visages cachés avant d'envoyer.",
+    "game_not_owned": "Cette partie appartient à un autre compte.",
+    "game_not_found": "Cette partie n'existe pas.",
+    "round_not_pending": "Cette manche a déjà reçu une réponse.",
+    "invalid_credentials": "E-mail ou mot de passe incorrect.",
+    "unauthorized": "Votre session a expiré. Veuillez vous reconnecter.",
+    "email_taken": "Cet e-mail est déjà enregistré.",
+    "username_taken": "Ce nom d'utilisateur est déjà pris.",
+    "unknown_game_setting": "Ce paramètre n'existe pas pour ce jeu.",
+    "invalid_game_setting_value": "Cette valeur n'est pas autorisée pour ce paramètre.",
+    "daily_not_enabled": "Ce jeu ne fait pas partie des défis du jour.",
+    "daily_already_played": "Vous avez déjà joué le défi du jour.",
+    "invalid_invite": "Le code d'invitation est invalide, déjà utilisé ou expiré.",
+    "invite_not_found": "Cette invitation n'existe pas ou a déjà été utilisée.",
+    "job_already_running": "Une tâche de ce type est déjà en cours.",
+    "report_not_found": "Ce signalement n'existe pas.",
+    "invalid_report_reason": "Ce motif ne s'applique pas à cet élément.",
+    "push_endpoint_rejected": "Le service de notifications de cet appareil n'est pas pris en charge.",
+    "push_not_configured": "Les notifications ne sont pas configurées sur ce serveur.",
+    "no_push_subscriptions": "Aucun appareil n'a activé les notifications.",
+    "person_not_found": "Cette personne n'est plus dans Immich.",
+    "push_send_failed": "La notification n'a pas pu être envoyée.",
+    "push_subscription_taken": "Cet appareil reçoit déjà les notifications d'un autre compte.",
+    "rate_limited": "Trop de tentatives. Attendez une minute et réessayez."
   }
 }

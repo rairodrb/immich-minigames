@@ -15,7 +15,7 @@ import {
 // CLUE_COLUMNS) - the 6th, dominant face, isn't here since it renders through
 // AlbumDominantFaceCell instead (see AlbumGuessTable.tsx/AlbumAnimatedGuessRow.tsx, which each
 // split this array around it - the first 2 entries render before it, the remaining 3 after) so the
-// on-screen order matches ROADMAP.md's own listing exactly: first_asset_date, assets, dominant
+// on-screen order is fixed by design: first_asset_date, assets, dominant
 // face, common names, similarity, unique faces.
 export const ALBUM_CLUE_COLUMNS = [
   {

@@ -29,7 +29,7 @@ export function SegmentedControl<T extends string>({
           type="button"
           onClick={() => onChange(opt.value)}
           className={`flex-1 rounded-full font-semibold transition-colors ${sizeClass[size]} ${
-            value === opt.value ? "bg-primary text-white" : "text-body hover:bg-hover-tint"
+            value === opt.value ? "bg-primary text-on-primary" : "text-body hover:bg-hover-tint"
           }`}
         >
           {opt.label}

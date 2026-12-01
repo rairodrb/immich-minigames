@@ -1,6 +1,6 @@
 """Admin REST endpoints that let an is_admin account list and edit any user's full name/username/
 skin. Mounted under /admin by api/api.py. Reuses auth_api.py's
-get_current_user dependency and auth_schemas.py's DTOs (UpdateProfileIn/UpdateSkinIn/UserOut) -
+get_current_user dependency and api/dto/auth.py's DTOs (UpdateProfileIn/UpdateSkinIn/UserOut) -
 these are the same shapes the self-service /auth/me routes already accept/return, just applied to
 an arbitrary user_id instead of the caller's own account."""
 
@@ -10,11 +10,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api.auth_api import get_auth_service, get_current_user
-from api.auth_schemas import UpdateProfileIn, UpdateSkinIn, UserOut
 from api.deps import get_immich_service, get_invite_service
 from api.dto.admin import CreateInviteOut
-from audit import audit
+from api.dto.auth import UpdateProfileIn, UpdateSkinIn, UserOut
+from observability.audit import audit
 from persistence.users import UserModel
+from services import skin_service
 from services.auth_service import AuthService
 from services.immich import ImmichService
 from services.invite_service import InviteService
@@ -42,7 +43,7 @@ def list_users(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=50)] = 5,
 ) -> list[UserOut]:
-    return [UserOut.from_user(u) for u in auth_service.list_users(offset=offset, limit=limit)]
+    return [UserOut.model_validate(u) for u in auth_service.list_users(offset=offset, limit=limit)]
 
 
 @router.patch("/users/{user_id}", response_model=UserOut)
@@ -54,7 +55,7 @@ def update_user(
 ) -> UserOut:
     target = _get_target_user(auth_service, user_id)
     updated = auth_service.update_profile(target, username=body.username, full_name=body.full_name)
-    return UserOut.from_user(updated)
+    return UserOut.model_validate(updated)
 
 
 @router.post("/users/{user_id}/password-reset", response_model=CreateInviteOut, status_code=201)
@@ -86,9 +87,5 @@ def update_user_skin(
     immich_service: Annotated[ImmichService, Depends(get_immich_service)],
 ) -> UserOut:
     target = _get_target_user(auth_service, user_id)
-    if body.person_id is not None:
-        found = immich_service.get_persons(ids=frozenset({body.person_id}), limit=1)
-        if not found:
-            raise HTTPException(status_code=404, detail=f"person {body.person_id} not found")
-    updated = auth_service.set_skin(target, body.person_id)
-    return UserOut.from_user(updated)
+    updated = skin_service.set_skin(auth_service, immich_service, target, body.person_id)
+    return UserOut.model_validate(updated)

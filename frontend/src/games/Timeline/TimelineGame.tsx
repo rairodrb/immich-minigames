@@ -1,5 +1,5 @@
 import type { TransitionEvent } from "react"
-import { useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
@@ -23,6 +23,10 @@ const GAME_TYPE = GameType.Timeline
 const MODE = Mode.Arcade
 const REVEAL_HOLD_MS = 2200
 const FLY_TRANSITION_MS = 500
+// How long past the fly-in's own duration to wait for transitionend before finishing it anyway - it
+// never fires when the transition doesn't actually run (zero offset, transitions disabled), which
+// would leave the flying card covering the track and the result never focused.
+const TRANSITION_END_FALLBACK_MARGIN_MS = 150
 
 // The strip pinned to the bottom of the screen (TimelineTrack.tsx) and the amount of space
 // reserved above it for the big card - one h-*/bottom-* pair per breakpoint, kept next to each
@@ -56,8 +60,8 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
   const [viewingAssetId, setViewingAssetId] = useState<string | null>(null)
 
   // Reveal fly-in animation: the big card animates toward the track slot the player guessed, its
-  // offset measured for real via getBoundingClientRect (never a fixed pixel constant - the same
-  // limitation ROADMAP.md documents for MoreOrLess's slide). flyReady gates the CSS transition so
+  // offset measured for real via getBoundingClientRect (never a fixed pixel constant, which
+  // would only hold at one screen size - same as MoreOrLess's slide). flyReady gates the CSS transition so
   // the very first paint after measuring still shows the identity transform, then a rAF flips it to
   // the computed target - transitionEnabled/revealDone mirror MoreOrLessGame.tsx's own
   // transitionEnabled toggle so resetting for the next round never itself animates.
@@ -144,8 +148,10 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
     return () => cancelAnimationFrame(raf)
   }, [transitionEnabled])
 
-  function handleFlyTransitionEnd(e: TransitionEvent<HTMLDivElement>) {
-    if (e.target !== e.currentTarget || e.propertyName !== "transform" || !flyReady) return
+  // Shared by transitionend and the fallback timer below; the revealDone guard makes whichever
+  // arrives second a no-op.
+  function finishFly() {
+    if (revealDone) return
     setRevealDone(true)
     if (!round || round.guess_slot === null) return
     if (round.correct) {
@@ -158,6 +164,21 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
     }
     setFocusToken((n) => n + 1)
   }
+
+  function handleFlyTransitionEnd(e: TransitionEvent<HTMLDivElement>) {
+    if (e.target !== e.currentTarget || e.propertyName !== "transform" || !flyReady) return
+    finishFly()
+  }
+
+  const onFlyFallback = useEffectEvent(() => finishFly())
+  useEffect(() => {
+    if (!flyReady) return
+    const timer = setTimeout(
+      () => onFlyFallback(),
+      FLY_TRANSITION_MS + TRANSITION_END_FALLBACK_MARGIN_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [flyReady])
 
   function registerSlotRef(kind: TrackSlotKind, index: number, el: HTMLDivElement | null) {
     if (kind !== "card") return
@@ -188,7 +209,7 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
   }
 
   if (screen === "error") {
-    return <ErrorScreen onRetry={startGame} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
   if (screen === "finished") {
@@ -249,7 +270,7 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
     <div className="relative h-dvh w-full overflow-hidden bg-app-bg">
       {/* Fullscreen photo while guessing - same "fixed inset-0 down to the controls below it"
           sizing Geoguessr/Dateguessr use for their own AssetCarousel, not a small boxed-in card
-          (the roadmap's own complaint: it should look like a photo here, not a cropped card). Once
+          (it should look like a photo here, not a cropped card). Once
           submitted (phase leaves "guessing"), it "becomes a card" - rounded corners + a
           correct/wrong ring appear, and the same element scales/translates itself down into its
           track slot via bigCardTransform below - the DOM box itself never changes size, only its
@@ -288,13 +309,15 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
       <GuardedBackButton onExit={backToIdle} />
       <ScoreBadge label={t("common.score")} score={game.score} />
 
-      {phase === "guessing" && (
+      {/* Stays mounted while the guess is submitting, so its spinner shows; gone once revealed. */}
+      {phase !== "revealed" && (
         <div className={`fixed ${ABOVE_TRACK_BOTTOM_CLASS} left-[18px] z-30 md:left-10`}>
           <Button
             variant="primary"
             className="px-6 py-3 shadow-card"
             onClick={() => selectedSlot !== null && submitGuess(selectedSlot)}
             disabled={selectedSlot === null || busy}
+            loading={phase === "submitting"}
           >
             {t("timeline.confirmSlot")}
           </Button>

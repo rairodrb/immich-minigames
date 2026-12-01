@@ -1,18 +1,16 @@
 """Personal-best records DTOs (see ScoresService.get_personal_records)."""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from services.scores_service import GameRecord
 
 
 class GameRecordOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     game_type: str
     mode: str
     best_score: int
-
-    @classmethod
-    def from_record(cls, record: GameRecord) -> "GameRecordOut":
-        return cls(game_type=record.game_type, mode=record.mode, best_score=record.best_score)
 
 
 class GameRecordsOut(BaseModel):
@@ -20,4 +18,4 @@ class GameRecordsOut(BaseModel):
 
     @classmethod
     def from_records(cls, records: list[GameRecord]) -> "GameRecordsOut":
-        return cls(records=[GameRecordOut.from_record(r) for r in records])
+        return cls(records=[GameRecordOut.model_validate(r) for r in records])

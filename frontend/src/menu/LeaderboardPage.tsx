@@ -9,11 +9,17 @@ import { GAME_CATALOG } from "../games/catalog"
 import { BackButton } from "../games/shared/BackButton"
 import { PersonAvatar } from "../games/shared/PersonAvatar"
 import { SegmentedControl } from "../games/shared/SegmentedControl"
+import { LeaderboardError, LeaderboardSkeleton } from "./LeaderboardStates"
 import { LeaderboardTitleNav } from "./LeaderboardTitleNav"
 import { useLeaderboardNav } from "./leaderboardNav"
 
-// Roadmap point F - top 15 per (gameType, mode), reached from that mode's idle/finished screens
-// (see games/shared/GameScreens.tsx). The [‹] game [›] / [‹] mode [›] header (roadmap point k)
+type LoadState =
+  | { status: "loading" }
+  | { status: "error"; error: unknown }
+  | { status: "ready"; entries: LeaderboardEntryOut[] }
+
+// Top 15 per (gameType, mode), reached from that mode's idle/finished screens
+// (see games/shared/GameScreens.tsx). The [‹] game [›] / [‹] mode [›] header
 // walks every board in the app from here, daily ones included - see menu/leaderboardNav.ts.
 export function LeaderboardPage() {
   const { t } = useTranslation()
@@ -21,7 +27,9 @@ export function LeaderboardPage() {
   const { gameType, mode } = useParams<{ gameType: string; mode: string }>()
   const { user } = useAuth()
   const [window_, setWindow] = useState<LeaderboardWindow>("all")
-  const [entries, setEntries] = useState<LeaderboardEntryOut[] | null>(null)
+  const [state, setState] = useState<LoadState>({ status: "loading" })
+  // Bumped by the error state's retry, re-running the fetch below for the same board.
+  const [attempt, setAttempt] = useState(0)
 
   const game = GAME_CATALOG.find((g) => g.gameType === gameType)
   const catalogMode = game?.modes.find((m) => m.mode === mode)
@@ -31,18 +39,18 @@ export function LeaderboardPage() {
   useEffect(() => {
     if (!gameType || !mode) return
     let cancelled = false
-    setEntries(null)
+    setState({ status: "loading" })
     getLeaderboard(gameType, mode, window_)
       .then(({ entries }) => {
-        if (!cancelled) setEntries(entries)
+        if (!cancelled) setState({ status: "ready", entries })
       })
-      .catch(() => {
-        if (!cancelled) setEntries([])
+      .catch((error: unknown) => {
+        if (!cancelled) setState({ status: "error", error })
       })
     return () => {
       cancelled = true
     }
-  }, [gameType, mode, window_])
+  }, [gameType, mode, window_, attempt])
 
   if (!catalogMode || !game || !gameType || !mode) return <Navigate to="/" replace />
 
@@ -70,11 +78,15 @@ export function LeaderboardPage() {
       </div>
 
       <div className="w-full max-w-md rounded-3xl border border-line bg-surface p-4 shadow-card">
-        {entries === null ? null : entries.length === 0 ? (
+        {state.status === "loading" ? (
+          <LeaderboardSkeleton />
+        ) : state.status === "error" ? (
+          <LeaderboardError error={state.error} onRetry={() => setAttempt((n) => n + 1)} />
+        ) : state.entries.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">{t("leaderboard.empty")}</p>
         ) : (
           <ol className="flex flex-col gap-1">
-            {entries.map((entry) => (
+            {state.entries.map((entry) => (
               <li
                 key={entry.rank}
                 className={`flex items-center gap-3 rounded-2xl px-3 py-2 ${

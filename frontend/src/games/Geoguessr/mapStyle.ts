@@ -68,6 +68,11 @@ export function buildGeoguessrMapStyle(resolved: ResolvedTheme): StyleSpecificat
       openmaptiles: {
         type: "vector",
         url: "https://tiles.openfreemap.org/planet",
+        // OpenFreeMap's own requested credit line. Its TileJSON (the url above) carries one too and
+        // takes precedence once loaded; this one covers the moments before that, so the control
+        // MapPicker.tsx shows is never empty.
+        attribution:
+          '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
       },
     },
     layers: [

@@ -28,7 +28,15 @@ function round(id: string, answered: boolean): TimelineRoundOut {
 const foreignRound = { game_type: GameType.Geoguessr, id: "x" } as unknown as RoundOut
 
 function game(rounds: RoundOut[]): GameOut {
-  return { id: "g1", type: GameType.Timeline, mode: "arcade", score: 0, finished: true, rounds }
+  return {
+    id: "g1",
+    type: GameType.Timeline,
+    mode: "arcade",
+    score: 0,
+    finished: true,
+    rounds,
+    config: {},
+  }
 }
 
 describe("useRoundStepper", () => {

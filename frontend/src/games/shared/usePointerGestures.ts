@@ -72,7 +72,7 @@ export function usePointerGestures({
       dragStartRef.current = null
       pinchActiveRef.current = true
       const [a, b] = [...activePointersRef.current.values()]
-      onPinchStart?.(a, b)
+      if (a && b) onPinchStart?.(a, b)
     }
   }
 
@@ -82,7 +82,7 @@ export function usePointerGestures({
 
     if (activePointersRef.current.size >= 2 && pinchActiveRef.current) {
       const [a, b] = [...activePointersRef.current.values()]
-      onPinchMove?.(a, b)
+      if (a && b) onPinchMove?.(a, b)
       return
     }
 
@@ -112,7 +112,8 @@ export function usePointerGestures({
     } else if (activePointersRef.current.size === 1) {
       // One finger remains after a pinch ends - restart drag tracking from it, marked as already
       // past any tap threshold (Infinity) so lifting that finger next doesn't misfire a tap.
-      const [[, remaining]] = activePointersRef.current
+      const remaining = activePointersRef.current.values().next().value
+      if (!remaining) return
       dragStartRef.current = remaining
       movedRef.current = Infinity
       onDragStart?.(remaining)

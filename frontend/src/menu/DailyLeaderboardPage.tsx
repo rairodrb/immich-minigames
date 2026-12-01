@@ -4,13 +4,14 @@ import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-
 
 import { getDailyLeaderboard } from "../api/daily"
 import { personThumbnailUrl } from "../api/games"
-import type { DailyLeaderboardEntryOut } from "../api/types/leaderboard"
+import type { DailyLeaderboardOut } from "../api/types/leaderboard"
 import { useAuth } from "../auth/useAuth"
 import { GAME_CATALOG } from "../games/catalog"
 import { BackButton } from "../games/shared/BackButton"
 import { CycleNav } from "../games/shared/CycleNav"
 import { PersonAvatar } from "../games/shared/PersonAvatar"
 import { DAILY_CATEGORY, useLeaderboardNav } from "./leaderboardNav"
+import { LeaderboardError, LeaderboardSkeleton } from "./LeaderboardStates"
 import { LeaderboardTitleNav } from "./LeaderboardTitleNav"
 
 function toLocalIso(d: Date): string {
@@ -18,10 +19,6 @@ function toLocalIso(d: Date): string {
   const month = String(d.getMonth() + 1).padStart(2, "0")
   const day = String(d.getDate()).padStart(2, "0")
   return `${year}-${month}-${day}`
-}
-
-function todayIso(): string {
-  return toLocalIso(new Date())
 }
 
 function shiftDate(iso: string, days: number): string {
@@ -41,8 +38,16 @@ export function DailyLeaderboardPage() {
   const { gameType, mode } = useParams<{ gameType: string; mode: string }>()
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
-  const date = searchParams.get("date") || todayIso()
-  const [entries, setEntries] = useState<DailyLeaderboardEntryOut[] | null>(null)
+  // No ?date means "today" - and only the server knows which day that is (its daily reset follows
+  // its own zone, not the browser's), so the request leaves it out and the response says which day
+  // it answered for.
+  const urlDate = searchParams.get("date")
+  const [board, setBoard] = useState<DailyLeaderboardOut | null>(null)
+  // The last failure (null when the current load hasn't failed) - its own state rather than part
+  // of `board`, since date navigation keeps reading the last good board while a new one loads.
+  const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
+  // Bumped by the error state's retry, re-running the fetch below for the same day.
+  const [attempt, setAttempt] = useState(0)
 
   const game = GAME_CATALOG.find((g) => g.gameType === gameType)
   const catalogMode = game?.modes.find((m) => m.mode === mode)
@@ -52,28 +57,42 @@ export function DailyLeaderboardPage() {
     DAILY_CATEGORY,
     gameType ?? "",
     mode ?? "",
-    date === todayIso() ? "" : `?date=${date}`,
+    urlDate ? `?date=${urlDate}` : "",
   )
 
   useEffect(() => {
     if (!gameType || !mode) return
     let cancelled = false
-    setEntries(null)
-    getDailyLeaderboard(gameType, mode, date)
-      .then(({ entries }) => {
-        if (!cancelled) setEntries(entries)
+    setBoard(null)
+    setLoadError(null)
+    getDailyLeaderboard(gameType, mode, urlDate ?? undefined)
+      .then((response) => {
+        if (!cancelled) setBoard(response)
       })
-      .catch(() => {
-        if (!cancelled) setEntries([])
+      .catch((cause: unknown) => {
+        if (!cancelled) setLoadError({ cause })
       })
     return () => {
       cancelled = true
     }
-  }, [gameType, mode, date])
+  }, [gameType, mode, urlDate, attempt])
 
   if (!catalogMode || !game || !gameType || !mode) return <Navigate to="/" replace />
 
-  const isToday = date >= todayIso()
+  const date = board?.date ?? urlDate
+  // Until the response says otherwise, a board with no ?date is today's.
+  const isToday = board ? board.date >= board.today : urlDate === null
+  const entries = board?.entries ?? null
+
+  // Back to today drops the param instead of spelling out the date, so the URL keeps meaning
+  // "whatever today is" (and today's board keeps its streaks).
+  function goTo(target: string) {
+    if (board && target >= board.today) {
+      setSearchParams({})
+    } else {
+      setSearchParams({ date: target })
+    }
+  }
 
   return (
     <div className="flex min-h-screen flex-col items-center gap-6 bg-app-bg px-6 py-10">
@@ -92,16 +111,21 @@ export function DailyLeaderboardPage() {
         <CycleNav
           prevLabel={t("daily.leaderboard.previousDay")}
           nextLabel={t("daily.leaderboard.nextDay")}
-          onPrev={() => setSearchParams({ date: shiftDate(date, -1) })}
-          onNext={() => setSearchParams({ date: shiftDate(date, 1) })}
-          nextDisabled={isToday}
+          onPrev={() => date && goTo(shiftDate(date, -1))}
+          onNext={() => date && goTo(shiftDate(date, 1))}
+          prevDisabled={!date}
+          nextDisabled={isToday || !board}
         >
-          <span className="font-mono text-sm font-semibold text-ink">{date}</span>
+          <span className="font-mono text-sm font-semibold text-ink">{date ?? "\u00a0"}</span>
         </CycleNav>
       </div>
 
       <div className="w-full max-w-md rounded-3xl border border-line bg-surface p-4 shadow-card">
-        {entries === null ? null : entries.length === 0 ? (
+        {loadError ? (
+          <LeaderboardError error={loadError.cause} onRetry={() => setAttempt((n) => n + 1)} />
+        ) : entries === null ? (
+          <LeaderboardSkeleton />
+        ) : entries.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">{t("leaderboard.empty")}</p>
         ) : (
           <ol className="flex flex-col gap-1">

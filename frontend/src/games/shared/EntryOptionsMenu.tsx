@@ -43,13 +43,25 @@ export function EntryOptionsMenu({ children, triggerClassName = "" }: EntryOptio
   const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const popoverRef = useRef<HTMLDivElement>(null)
 
   // Measured synchronously before paint so the popover never flashes at the wrong spot on open.
+  // Opens below the trigger, or above it when it doesn't fit below (the last rows on screen) -
+  // scrolling closes it, so a popover cut off at the bottom edge could never be reached. The
+  // popover is already rendered (hidden) by now, so its real height is what decides.
   useLayoutEffect(() => {
-    if (!open || !buttonRef.current) return
+    if (!open) {
+      setPopoverPosition(null)
+      return
+    }
+    if (!buttonRef.current || !popoverRef.current) return
     const rect = buttonRef.current.getBoundingClientRect()
+    const height = popoverRef.current.offsetHeight
+    const spaceBelow = window.innerHeight - rect.bottom - POPOVER_GAP_PX * 2
+    const spaceAbove = rect.top - POPOVER_GAP_PX * 2
+    const openUp = height > spaceBelow && spaceAbove > spaceBelow
     setPopoverPosition({
-      top: rect.bottom + POPOVER_GAP_PX,
+      top: openUp ? rect.top - POPOVER_GAP_PX - height : rect.bottom + POPOVER_GAP_PX,
       left: Math.max(POPOVER_GAP_PX, rect.right - POPOVER_WIDTH_PX),
     })
   }, [open])
@@ -106,9 +118,15 @@ export function EntryOptionsMenu({ children, triggerClassName = "" }: EntryOptio
         <DotsIcon />
       </button>
 
-      {open && popoverPosition && (
+      {open && (
         <div
-          style={{ top: popoverPosition.top, left: popoverPosition.left, width: POPOVER_WIDTH_PX }}
+          ref={popoverRef}
+          style={
+            popoverPosition
+              ? { top: popoverPosition.top, left: popoverPosition.left, width: POPOVER_WIDTH_PX }
+              : // First pass, only to be measured by the layout effect above - never painted.
+                { top: 0, left: 0, width: POPOVER_WIDTH_PX, visibility: "hidden" }
+          }
           className="fixed z-40 rounded-2xl border border-line bg-surface p-2 shadow-card"
         >
           {children}

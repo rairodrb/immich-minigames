@@ -18,6 +18,7 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from domain.person import Person
+from games.errors import NotEnoughContentError
 from games.immichdle.game import (
     MODE_PERSON,
     STARTING_SCORE,
@@ -26,10 +27,9 @@ from games.immichdle.game import (
     InvalidGuessError,
     is_close,
 )
+from games.ports import ContentQueries, SimilarityQueries
 from games.shared.serialization import DictCodec
-from perf import timed
-from services.immich import ContentQueries, ImmichService
-from services.ml_service import MLService
+from observability.perf import timed
 
 # Exponent `w` in `peso = c_fotos ^ w` (services/immich/persons.py's get_persons
 # asset_count_weight), applied only to the target person's selection at game start
@@ -195,8 +195,8 @@ class PersondleGame(BaseImmichdleGame):
         self,
         id: UUID,
         rounds: list[PersondleRound],
-        immich_service: ImmichService,
-        ml_service: MLService | None = None,
+        immich_service: ContentQueries,
+        ml_service: SimilarityQueries,
         score: int = STARTING_SCORE,
         finished: bool = False,
         settings: dict[str, float] | None = None,
@@ -216,8 +216,8 @@ class PersondleGame(BaseImmichdleGame):
     def start(
         cls,
         id: UUID,
-        immich_service: ImmichService,
-        ml_service: MLService | None = None,
+        immich_service: ContentQueries,
+        ml_service: SimilarityQueries,
         settings: dict[str, float] | None = None,
         target: PersonSnapshot | None = None,
     ) -> "PersondleGame":
@@ -227,41 +227,7 @@ class PersondleGame(BaseImmichdleGame):
         # so nothing downstream of this needs to know whether the target came from a live sample or
         # a frozen spec.
         if target is None:
-            asset_count_weight = float((settings or {}).get("asset_count_weight", ASSET_COUNT_WEIGHT_EXPONENT))
-            if (settings or {}).get("require_birth_date", 0):
-                # The requirement is "the target has a birth date", not "two people with a birth
-                # date exist" - the alternative-exists check below stays unfiltered (any named
-                # person makes the target non-trivially guessable), so this can't reuse the single
-                # fused query below. Two queries instead of one, only when the setting is active.
-                target_people = immich_service.get_persons(
-                    named_only=True,
-                    with_birthdate=True,
-                    randomize=True,
-                    limit=1,
-                    asset_count_weight=asset_count_weight,
-                )
-                if not target_people:
-                    raise ValueError(
-                        "no named person with a birth date in Immich to start a Persondle game "
-                        "(require_birth_date is enabled)"
-                    )
-                if len(immich_service.get_persons(named_only=True, limit=2)) < 2:
-                    raise ValueError("not enough named people in Immich to start a Persondle game")
-                target_person = target_people[0]
-            else:
-                # limit=2 in one call instead of a second get_persons just to check an alternative
-                # exists - that second query repeated the full asset_face aggregation for nothing
-                # more than an existence check.
-                target_people = immich_service.get_persons(
-                    named_only=True, randomize=True, limit=2, asset_count_weight=asset_count_weight
-                )
-                if len(target_people) < 2:
-                    raise ValueError("not enough named people in Immich to start a Persondle game")
-                target_person = target_people[0]
-
-            target = PersonSnapshot.of(
-                target_person, first_asset_date=immich_service.get_person_first_asset_date(target_person.id)
-            )
+            target = pick_target(immich_service, settings or {}, purpose="start a Persondle game")
 
         first_round = PersondleRound(id=uuid4(), game_id=id, round_index=1, target=target)
         starting_score = int((settings or {}).get("starting_score", STARTING_SCORE))
@@ -275,8 +241,8 @@ class PersondleGame(BaseImmichdleGame):
         )
 
     def _resolve_and_score_guess(self, guess: UUID) -> tuple[PersonSnapshot, PersonClues]:
-        # Four queries timed individually at DEBUG to find out which one actually dominates a
-        # big-person guess (roadmap #15's homelab-crash diagnosis).
+        # Four queries timed individually at DEBUG, so a slow guess on a person with many photos
+        # can be traced to the query that dominates it.
         with timed("persondle.get_persons", person_id=str(guess)):
             matches = self._immich_service.get_persons(named_only=True, ids=frozenset({guess}), limit=1)
         if not matches:
@@ -302,38 +268,62 @@ class PersondleGame(BaseImmichdleGame):
         return PersondleRound(id=uuid4(), game_id=self.id, round_index=previous.round_index + 1, target=self.target)
 
 
-def build_spec(immich_service: ContentQueries, settings: dict[str, float]) -> dict[str, Any]:
-    # Replicates PersondleGame.start()'s target-selection directly rather than driving a full game
-    # instance, since there's no round sequence to precompute.
-    weight = float(settings.get("asset_count_weight", ASSET_COUNT_WEIGHT_EXPONENT))
-    require_birth_date = bool(settings.get("require_birth_date", 0))
-    targets = immich_service.get_persons(
-        named_only=True,
-        with_birthdate=True if require_birth_date else None,
-        randomize=True,
-        limit=1,
-        asset_count_weight=weight,
-    )
-    if not targets:
-        message = (
-            "no named person with a birth date in Immich to generate a daily Persondle challenge "
-            "(require_birth_date is enabled)"
-            if require_birth_date
-            else "not enough named people in Immich to generate a daily Persondle challenge"
+def _has_other_named_person(immich_service: ContentQueries, target_id: UUID) -> bool:
+    """Whether any named person besides the target exists - the target would otherwise be
+    trivially guessable. Phrased as "excluding the target, is anyone left" rather than "are there
+    at least 2" on purpose: through the reports wrapper (services/excluding_content_queries.py),
+    only an *empty* result retries without the report exclusion, so "limit=2" coming back with a
+    single unreported person would wrongly fail even with plenty of (reported, but still
+    guessable) people left."""
+    return bool(immich_service.get_persons(named_only=True, limit=1, exclude_ids=frozenset({target_id})))
+
+
+def pick_target(immich_service: ContentQueries, settings: dict[str, float], *, purpose: str) -> PersonSnapshot:
+    """A random named person (weighted by photo count, see ASSET_COUNT_WEIGHT_EXPONENT) to be the
+    hidden target - shared by a live game's start() and the daily's build_spec, so both refuse the
+    same libraries. `purpose` only completes the error message."""
+    asset_count_weight = float(settings.get("asset_count_weight", ASSET_COUNT_WEIGHT_EXPONENT))
+    not_enough = f"not enough named people in Immich to {purpose}"
+    if settings.get("require_birth_date", 0):
+        # The requirement is "the target has a birth date", not "two people with a birth date
+        # exist" - the alternative-exists check below stays unfiltered (any named person makes the
+        # target non-trivially guessable), so this can't reuse the single fused query below. Two
+        # queries instead of one, only when the setting is active.
+        target_people = immich_service.get_persons(
+            named_only=True, with_birthdate=True, randomize=True, limit=1, asset_count_weight=asset_count_weight
         )
-        raise ValueError(message)
-    [target_person] = targets
-    # Mirrors PersondleGame.start()'s has_alternative check - with exactly one named person the
-    # normal game refuses to start (the target would be trivially guessable), so the daily must
-    # too. Phrased as "at least two named people exist" - equivalent to "someone besides the
-    # (named) target exists". When a no-repeat-window wrapper widens this query's exclusions the
-    # check can come out stricter than the real game's, but a failure then just triggers
-    # get_or_create_challenge's no-exclusion retry, where it's exact.
-    if len(immich_service.get_persons(named_only=True, limit=2)) < 2:
-        raise ValueError("not enough named people in Immich to generate a daily Persondle challenge")
-    target = PersonSnapshot.of(
+        if not target_people:
+            raise NotEnoughContentError(
+                f"no named person with a birth date in Immich to {purpose} (require_birth_date is enabled)"
+            )
+        target_person = target_people[0]
+        if not _has_other_named_person(immich_service, target_person.id):
+            raise NotEnoughContentError(not_enough)
+    else:
+        # limit=2 in one call instead of a second get_persons just to check an alternative exists -
+        # that second query repeated the full asset_face aggregation for nothing more than an
+        # existence check. Only falls back to the exact check when this one comes back short, which
+        # an exclusion wrapper can cause without the library actually lacking people (see
+        # _has_other_named_person). With exactly one named person there's no game: the target would
+        # be trivially guessable. When the daily's no-repeat window widens these exclusions the
+        # check can come out stricter than a live game's, but a failure there just triggers
+        # get_or_create_challenge's no-exclusion retry, where it's exact.
+        target_people = immich_service.get_persons(
+            named_only=True, randomize=True, limit=2, asset_count_weight=asset_count_weight
+        )
+        if not target_people:
+            raise NotEnoughContentError(not_enough)
+        target_person = target_people[0]
+        if len(target_people) < 2 and not _has_other_named_person(immich_service, target_person.id):
+            raise NotEnoughContentError(not_enough)
+
+    return PersonSnapshot.of(
         target_person, first_asset_date=immich_service.get_person_first_asset_date(target_person.id)
     )
+
+
+def build_spec(immich_service: ContentQueries, settings: dict[str, float]) -> dict[str, Any]:
+    target = pick_target(immich_service, settings, purpose="generate a daily Persondle challenge")
     return {"target": target.to_dict()}
 
 
@@ -342,8 +332,8 @@ def game_kwargs(
     settings: dict[str, float],
     *,
     rounds_played: int,
-    immich_service: ImmichService,
-    ml_service: MLService,
+    immich_service: ContentQueries,
+    ml_service: SimilarityQueries,
 ) -> dict[str, Any]:
     kwargs: dict[str, Any] = {"immich_service": immich_service, "ml_service": ml_service, "settings": settings}
     # Only the very first round needs the target explicitly - PersondleRound.from_payload already

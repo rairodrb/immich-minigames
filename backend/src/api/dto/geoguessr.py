@@ -3,8 +3,10 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from api.dto.round_dto import RoundDto
+from games.base import BaseRound
 from games.geoguessr import GAME_TYPE as GEOGUESSR_TYPE
 from games.geoguessr import GeoguessrRound, LatLng
 
@@ -42,8 +44,15 @@ class GeoguessrRoundOut(BaseModel):
 
 
 class GeoguessrPlayRoundIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
 
     def to_domain(self) -> LatLng:
         return LatLng(latitude=self.latitude, longitude=self.longitude)
+
+
+ROUND_DTOS: dict[type[BaseRound], RoundDto] = {
+    GeoguessrRound: RoundDto(GeoguessrPlayRoundIn, GeoguessrRoundOut, has_binary_correctness=False),
+}

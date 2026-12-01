@@ -17,6 +17,7 @@ from collections.abc import Mapping
 from uuid import UUID, uuid4
 
 from games.base import BaseGame, BaseRound
+from games.errors import NotEnoughContentError
 from games.timeline.content import TimelineContent
 from games.timeline.round import TOLERANCE_DAYS, CardSnapshot, TimelineRound
 
@@ -69,7 +70,7 @@ class TimelineGame(BaseGame):
             next_board.insert(round_.correct_slot, round_.card)
             board = next_board
 
-    # -- admin-configurable (see games/settings_registry.py) ----------
+    # -- admin-configurable (see games/registry.py) ----------
 
     @property
     def _tolerance_days(self) -> int:
@@ -103,14 +104,14 @@ class TimelineGame(BaseGame):
 
         initial = content.pick_card(frozenset(), [], min_separation_days=min_separation_days)
         if initial is None:
-            raise ValueError(cls._not_enough_assets_message)
+            raise NotEnoughContentError(cls._not_enough_assets_message)
         initial_card = CardSnapshot.of(initial)
 
         next_card = content.pick_card(
             frozenset({initial.id}), [initial_card.date], min_separation_days=min_separation_days
         )
         if next_card is None:
-            raise ValueError(cls._not_enough_assets_message)
+            raise NotEnoughContentError(cls._not_enough_assets_message)
 
         first_round = TimelineRound(
             id=uuid4(),
@@ -143,7 +144,7 @@ class TimelineGame(BaseGame):
             exclude_ids, [c.date for c in board], min_separation_days=self._min_separation_days
         )
         if next_card is None:
-            raise ValueError("no more eligible assets left - has_next_round() should have returned False")
+            raise NotEnoughContentError("no more eligible assets left - has_next_round() should have returned False")
 
         return TimelineRound(
             id=uuid4(),

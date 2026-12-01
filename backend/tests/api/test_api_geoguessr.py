@@ -14,7 +14,7 @@ class TestCreateGame:
         assert game["score"] == 0
         assert game["finished"] is False
         # The live configured total, not a hardcoded frontend mirror.
-        assert game["total_rounds"] == 5
+        assert game["config"] == {"total_rounds": 5}
         assert len(game["rounds"]) == 1
         round_ = game["rounds"][0]
         assert round_["game_type"] == "geoguessr"
@@ -60,10 +60,19 @@ class TestPlayRound:
 
         response = logged_client.post(
             f"/api/v1/games/{game['id']}/rounds/{uuid4()}",
-            json={"game_type": "geoguessr", "latitude": 0.0, "longitude": 0.0},
+            json={"latitude": 0.0, "longitude": 0.0},
         )
 
         assert response.status_code == 409
+
+    def test_a_guess_shaped_for_another_game_returns_422(self, logged_client):
+        # Valid as a MoreOrLess guess, so it passes the request-body union - the round decides.
+        game = _create_game(logged_client)
+        pending = game["rounds"][-1]
+
+        response = logged_client.post(f"/api/v1/games/{game['id']}/rounds/{pending['id']}", json={"guess": "more"})
+
+        assert response.status_code == 422
 
     def test_out_of_range_latitude_returns_422(self, logged_client):
         game = _create_game(logged_client)

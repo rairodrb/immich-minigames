@@ -3,7 +3,9 @@ import uuid
 from uuid import UUID
 
 from conftest import mint_invite_code
+from sqlalchemy import select
 
+from persistence.notifications import PushSubscriptionModel
 from persistence.users import UserModel
 
 
@@ -139,6 +141,59 @@ class TestLogin:
         # cookie_secure defaults to False in this test env (see config.py) - Secure is omitted
         # from the header entirely when False, never written as "Secure=False".
         assert "Secure" not in set_cookie
+
+
+class TestLoginEmailCase:
+    def test_login_ignores_the_email_casing(self, client):
+        body = _register(client, email=f"{_unique('Mixed')}@Example.com")
+        client.cookies.clear()
+
+        response = client.post(
+            "/api/v1/auth/login", json={"email": body["email"].upper(), "password": body["password"]}
+        )
+
+        assert response.status_code == 200
+        assert response.json()["email"] == body["email"].lower()
+
+
+class TestLogoutAll:
+    def test_revokes_other_sessions_and_clears_this_one(self, client):
+        body = _register(client)
+        other_device_cookie = client.cookies["access_token"]
+        # Integer-second iat, strict `<` - same reason as the change-password revocation test below.
+        time.sleep(1.1)
+        client.post("/api/v1/auth/login", json={"email": body["email"], "password": body["password"]})
+
+        response = client.post("/api/v1/auth/logout-all")
+
+        assert response.status_code == 204
+        assert "access_token" not in client.cookies
+        client.cookies.set("access_token", other_device_cookie)
+        assert client.get("/api/v1/auth/me").status_code == 401
+
+    def test_drops_every_push_subscription_of_the_account(self, client, db_session):
+        _register(client)
+        user_id = UUID(client.get("/api/v1/auth/me").json()["id"])
+        db_session.add(
+            PushSubscriptionModel(
+                id=uuid.uuid4(),
+                user_id=user_id,
+                endpoint=f"https://fcm.googleapis.com/send/{_unique('d')}",
+                p256dh="p",
+                auth="a",
+            )
+        )
+        db_session.commit()
+
+        client.post("/api/v1/auth/logout-all")
+
+        db_session.expire_all()
+        remaining = db_session.scalar(select(PushSubscriptionModel.id).where(PushSubscriptionModel.user_id == user_id))
+        assert remaining is None
+
+    def test_without_cookie_returns_401(self, client):
+        client.cookies.clear()
+        assert client.post("/api/v1/auth/logout-all").status_code == 401
 
 
 class TestLogout:

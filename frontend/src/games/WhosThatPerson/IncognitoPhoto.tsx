@@ -2,12 +2,13 @@ import type { CSSProperties } from "react"
 import { useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
-import { assetThumbnailUrl, personThumbnailUrl } from "../../api/games"
+import { assetThumbnailUrl } from "../../api/games"
 import type { HiddenFaceOut } from "../../api/types/whosThatPerson"
 import { AssetPhoto } from "../shared/AssetPhoto"
 import type { RoundPhase } from "../shared/useRoundGame"
 import { boxStyle } from "./faceBoxMath"
 import { FaceGuessPopover } from "./FaceGuessPopover"
+import { GuessedFace } from "./GuessedFace"
 
 interface IncognitoPhotoProps {
   assetId: string
@@ -23,7 +24,7 @@ interface IncognitoPhotoProps {
 // The popover's own footprint, mirroring its old `w-[min(80vw,280px)]` Tailwind class now that
 // width is computed in JS instead.
 const POPOVER_MAX_WIDTH_PX = 280
-const POPOVER_GAP_PX = 8 // mirrors the old mt-2/mb-2 (0.5rem)
+const POPOVER_GAP_PX = 8 // same as Tailwind's mt-2/mb-2 (0.5rem)
 const POPOVER_VIEWPORT_MARGIN_PX = 12
 // The search input's own height - the minimum slice of the popover that must stay on-screen for it
 // to still be usable, even when the tapped box leaves near-zero room on both sides (see
@@ -58,8 +59,8 @@ function popoverFixedStyle(anchor: DOMRect): CSSProperties {
   // (e.g. a box whose visible top sits at 36% down the screen but whose visible bottom already
   // touches the viewport's edge has zero room below despite failing that ratio check).
   //
-  // Clamped so at least POPOVER_MIN_VISIBLE_PX stays on-screen on the chosen side - previously this
-  // only capped at POPOVER_VIEWPORT_MARGIN_PX past the box's own edge, so a box that left almost no
+  // Clamped so at least POPOVER_MIN_VISIBLE_PX stays on-screen on the chosen side - capping only at
+  // POPOVER_VIEWPORT_MARGIN_PX past the box's own edge isn't enough, since a box that left almost no
   // room on either side (any face box once zoomed in enough) could pin the popover's top edge just
   // shy of the opposite edge of the screen, pushing its whole body - search input included - off
   // the visible viewport.
@@ -150,13 +151,7 @@ function FaceBox({
           <div
             className={`h-full w-full bg-blackout transition-opacity duration-700 ease-out ${revealed ? "opacity-0" : "opacity-100"}`}
           >
-            {guessedPersonId && (
-              <img
-                src={personThumbnailUrl(guessedPersonId)}
-                alt=""
-                className="h-full w-full object-cover"
-              />
-            )}
+            {guessedPersonId && <GuessedFace personId={guessedPersonId} />}
           </div>
         </button>
 

@@ -1,7 +1,26 @@
 import { AxiosError, AxiosHeaders } from "axios"
 import type { AxiosResponse } from "axios"
-import { describe, expect, it } from "vitest"
+import i18n from "i18next"
+import { beforeAll, describe, expect, it } from "vitest"
 import { apiErrorMessage, apiErrorStatus } from "./errors"
+
+// A bare i18next instance with just the keys under test, standing in for the app's real setup
+// (i18n/index.ts), which also reads localStorage and lazy-loads every bundle.
+beforeAll(async () => {
+  await i18n.init({
+    lng: "es",
+    resources: {
+      es: {
+        translation: {
+          apiErrors: {
+            email_taken: "Ese correo ya está registrado.",
+            rate_limited: "Demasiados intentos.",
+          },
+        },
+      },
+    },
+  })
+})
 
 // The one place in the suite where axios itself is exercised rather than mocked - these two
 // helpers exist precisely to recognize an AxiosError, so a hand-rolled fake would test nothing.
@@ -28,7 +47,26 @@ function networkError(): AxiosError {
 }
 
 describe("apiErrorMessage", () => {
-  it("surfaces the backend's own detail string", () => {
+  it("translates the backend's error code into the UI language", () => {
+    const err = axiosErrorWith(409, {
+      detail: "email a@b.c is already registered",
+      code: "email_taken",
+    })
+    expect(apiErrorMessage(err)).toBe("Ese correo ya está registrado.")
+  })
+
+  it("falls back to detail for a code it has no translation for", () => {
+    const err = axiosErrorWith(400, { detail: "something new went wrong", code: "brand_new_code" })
+    expect(apiErrorMessage(err)).toBe("something new went wrong")
+  })
+
+  it("treats a 429 without a code as rate limited", () => {
+    // The per-email login limit is a plain HTTPException, so it carries no code of its own.
+    const err = axiosErrorWith(429, { detail: "too many login attempts for this email" })
+    expect(apiErrorMessage(err)).toBe("Demasiados intentos.")
+  })
+
+  it("surfaces the backend's own detail string when there is no code", () => {
     expect(apiErrorMessage(axiosErrorWith(409, { detail: "email already registered" }))).toBe(
       "email already registered",
     )

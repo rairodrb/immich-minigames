@@ -289,7 +289,7 @@ class TestTriviumGame:
         assert game.current_round.subject_id == subject_b
 
     def test_a_subject_can_repeat_once_the_eligible_pool_is_exhausted(self):
-        # Confirmed by the owner: the game should be able to keep going indefinitely, repeating a
+        # The game should be able to keep going indefinitely, repeating a
         # subject if the library doesn't have enough distinct ones left - a single-subject pool is
         # the smallest case that forces a repeat on the very next round.
         subject = uuid4()

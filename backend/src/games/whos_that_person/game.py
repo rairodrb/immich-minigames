@@ -20,26 +20,20 @@ daily spec for the daily flow (games/whos_that_person/daily.py's ScriptedContent
 """
 
 from collections.abc import Mapping
-from typing import Any
 from uuid import UUID, uuid4
 
+from app_errors import UnprocessableError
 from games.base import BaseGame, PlayRoundResult
+from games.errors import NotEnoughContentError
+from games.ports import ContentQueries
 from games.whos_that_person.content import WhosThatPersonContent
 from games.whos_that_person.round import WhosThatPersonRound
-from services.immich import ContentQueries
-from services.ml_service import MLService
 
 GAME_TYPE = "whos-that-person"
 MODE_NAMED_FACES = "namedFaces"
 
 
-def extra_kwargs(content_source: ContentQueries, ml_service: MLService, mode: str) -> dict[str, Any]:
-    """games/registry.py's GameSpec.extra_kwargs for WhosThatPersonGame - needs immich_service
-    directly (live guess-name resolution) on top of the `content` object GameFactory.kwargs_for
-    already builds from this mode's content_factory."""
-    return {"immich_service": content_source}
-
-# Admin feature - public (no leading underscore) since games/settings_registry.py assembles these
+# Admin feature - public (no leading underscore) since games/registry.py assembles these
 # as defaults for the admin-configurable total_people/max_hidden_faces/face_box_growth settings, same
 # convention already used by e.g. games/geoguessr/game.py's TOTAL_ROUNDS/MAX_SCORE.
 TOTAL_PEOPLE = 15
@@ -49,8 +43,8 @@ MAX_HIDDEN_FACES = 5
 FACE_BOX_GROWTH = 1.3
 
 
-class IncompleteGuessError(Exception):
-    pass
+class IncompleteGuessError(UnprocessableError):
+    code = "incomplete_guess"
 
 
 class WhosThatPersonGame(BaseGame):
@@ -83,13 +77,11 @@ class WhosThatPersonGame(BaseGame):
     def _people_asked(self) -> int:
         return sum(len(round_.faces) for round_ in self.rounds)
 
-    # -- admin-configurable (see games/settings_registry.py) ----------
+    # -- admin-configurable (see games/registry.py) ----------
 
     @property
     def total_people(self) -> int:
-        # Public (no leading underscore) - api/dto/common.py's GameOut reads this to show the
-        # frontend the *live* total instead of the hardcoded display-only constant it used to
-        # mirror.
+        # Public: daily.py reads it to size a daily challenge.
         return int(self._settings.get("total_people", TOTAL_PEOPLE))
 
     @property
@@ -97,10 +89,13 @@ class WhosThatPersonGame(BaseGame):
         return int(self._settings.get("max_hidden_faces", MAX_HIDDEN_FACES))
 
     @property
-    def face_box_growth(self) -> float:
-        # Public (no leading underscore) - same rationale as total_people above, but purely visual:
-        # the value itself is never used backend-side, only threaded through to the frontend.
+    def _face_box_growth(self) -> float:
         return float(self._settings.get("face_box_growth", FACE_BOX_GROWTH))
+
+    def client_config(self) -> dict[str, int | float]:
+        # The live people count for the "N of M" counter, and the face-box expansion factor - purely
+        # visual, never used backend-side.
+        return {"total_people": self.total_people, "face_box_growth": self._face_box_growth}
 
     @property
     def _shown_asset_ids(self) -> frozenset[UUID]:
@@ -119,7 +114,7 @@ class WhosThatPersonGame(BaseGame):
         game = cls(id=id, rounds=[], immich_service=immich_service, content=content, settings=settings)
         picked = game._content.pick_round(min(game._max_hidden_faces, game.total_people), frozenset())
         if picked is None:
-            raise ValueError("not enough named faces in Immich to start a Who'sThatPerson game")
+            raise NotEnoughContentError("not enough named faces in Immich to start a Who'sThatPerson game")
 
         asset_id, faces = picked
         first_round = WhosThatPersonRound(id=uuid4(), game_id=id, round_index=1, asset_id=asset_id, faces=faces)
@@ -154,7 +149,7 @@ class WhosThatPersonGame(BaseGame):
         max_faces = min(self._max_hidden_faces, self.total_people - self._people_asked)
         picked = self._content.pick_round(max_faces, self._shown_asset_ids)
         if picked is None:
-            raise ValueError("no more eligible photos left - has_next_round() should have returned False")
+            raise NotEnoughContentError("no more eligible photos left - has_next_round() should have returned False")
         asset_id, faces = picked
 
         return WhosThatPersonRound(

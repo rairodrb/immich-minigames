@@ -7,6 +7,7 @@ import { apiErrorMessage } from "../api/errors"
 import { personThumbnailUrl } from "../api/games"
 import type { User } from "../api/types/auth"
 import { AuthField } from "../auth/AuthField"
+import { buildLinkWithSecret } from "../auth/linkSecret"
 import { Button } from "../games/shared/Button"
 import { PersonAvatar } from "../games/shared/PersonAvatar"
 import { PersonSearchInput } from "../games/shared/PersonSearchInput"
@@ -72,7 +73,7 @@ export function AdminUserRow({ user, onUpdated }: AdminUserRowProps) {
     setError(null)
     try {
       const created = await createPasswordReset(user.id)
-      setResetLink(`${window.location.origin}/reset-password?token=${created.token}`)
+      setResetLink(buildLinkWithSecret("/reset-password", "token", created.token))
     } catch (err) {
       setError(apiErrorMessage(err) ?? t("auth.error.generic"))
     } finally {

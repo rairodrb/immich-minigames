@@ -2,14 +2,9 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { assetThumbnailUrl } from "../../api/games"
+import { PhotoError } from "../shared/PhotoError"
 import { Spinner } from "../shared/Spinner"
 import { useQueuedThumbnail } from "../shared/thumbnailQueue"
-
-// Mirrors MoreOrLess/PersonPhoto.tsx's failed-image placeholder pattern.
-const placeholderStyle = {
-  backgroundImage:
-    "repeating-linear-gradient(135deg, var(--color-placeholder-a), var(--color-placeholder-a) 10px, var(--color-placeholder-b) 10px, var(--color-placeholder-b) 20px)",
-}
 
 // The central "card to place" is a plain AssetPhoto now (TimelineGame.tsx), not a TimelineCard -
 // this component only renders track cards: the live-play track's small cards ("sm") and the
@@ -70,10 +65,14 @@ export function TimelineCard({
   onClick,
 }: TimelineCardProps) {
   const { i18n } = useTranslation()
-  const { url, failed } = useQueuedThumbnail(assetThumbnailUrl(assetId))
+  const { url, failed, retry } = useQueuedThumbnail(
+    // A small card is at most ~128 CSS px wide - the ~250px derivative is plenty there; the large
+    // one needs ~600px on a 3x phone screen, so it keeps the full preview.
+    assetThumbnailUrl(assetId, size === "sm" ? "thumbnail" : "preview"),
+  )
 
-  // Two lines - "month, day" on top, "year" below - rather than one combined string, per the
-  // roadmap's request for a taller/more legible date strip.
+  // Two lines - "month, day" on top, "year" below - rather than one combined string, for a taller,
+  // more legible date strip.
   const monthDay = date
     ? new Intl.DateTimeFormat(i18n.language, {
         month: "short",
@@ -88,8 +87,22 @@ export function TimelineCard({
     : null
 
   return (
+    // Keyboard-operable whenever it's clickable (role/tabIndex/onKeyDown below), but the role is
+    // conditional on onClick, which the rule can't see statically.
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
+              e.preventDefault()
+              onClick()
+            }
+          : undefined
+      }
       className={`relative flex flex-none flex-col overflow-hidden rounded-2xl border-2 bg-surface shadow-card ${VARIANT_BORDER[variant]} ${SIZE_CLASS[size]} ${onClick ? "cursor-pointer" : ""} ${className}`}
     >
       {badge && (
@@ -100,10 +113,11 @@ export function TimelineCard({
       {actions && (
         // Just the dark circular backdrop for legibility over the photo - the trigger's own icon
         // color is forced white via EntryOptionsMenu's triggerClassName prop (TimelineRounds.tsx),
-        // not a blanket `[&_button]` descendant selector here: that used to also catch the
+        // not a blanket `[&_button]` descendant selector here: that would also catch the
         // popover's own row buttons (ImmichLink/ReportMenuItem) once opened, since they're still
         // DOM descendants of this div despite the popover itself being `position: fixed`.
         <div
+          role="presentation"
           onClick={(e) => e.stopPropagation()}
           className="absolute top-1.5 right-1.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/40"
         >
@@ -112,7 +126,11 @@ export function TimelineCard({
       )}
       <div className="relative flex-1 overflow-hidden bg-app-bg">
         {failed ? (
-          <div className="absolute inset-0" style={placeholderStyle} />
+          // stopPropagation so tapping "Reintentar" doesn't also fire the card's own onClick (which
+          // opens the full-photo modal), same as the actions menu above.
+          <div className="absolute inset-0" role="presentation" onClick={(e) => e.stopPropagation()}>
+            <PhotoError onRetry={retry} compact={size === "sm"} />
+          </div>
         ) : url ? (
           <img
             src={url}

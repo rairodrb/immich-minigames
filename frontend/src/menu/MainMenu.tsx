@@ -1,6 +1,7 @@
-import { GAME_RECORDS_KEY, getGameRecords } from "../api/games"
-import { useLiveQuery } from "../api/queryCache"
-import type { GameRecordsOut } from "../api/types/records"
+import { useQuery } from "@tanstack/react-query"
+
+import { getGameRecords } from "../api/games"
+import { queryKeys } from "../api/queryClient"
 import { GAME_CATALOG } from "../games/catalog"
 import { AppHeader } from "./AppHeader"
 import { DailySection } from "./DailySection"
@@ -15,8 +16,10 @@ export function MainMenu() {
   // "Show cached now, always ask" - games/shared/useGameSession.ts's
   // markRecordBeaten optimistically updates this same cache entry when a finished game beats the
   // stored best, so a beaten record shows here without waiting for this to remount and revalidate.
-  const { state } = useLiveQuery<GameRecordsOut>(GAME_RECORDS_KEY, getGameRecords)
-  const recordsOut = state.status === "loading" ? undefined : state.value
+  const { data: recordsOut } = useQuery({
+    queryKey: queryKeys.gameRecords,
+    queryFn: getGameRecords,
+  })
   const records = new Map(
     (recordsOut?.records ?? []).map((r) => [`${r.game_type}:${r.mode}`, r.best_score]),
   )

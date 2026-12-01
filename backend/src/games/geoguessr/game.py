@@ -18,6 +18,7 @@ from uuid import UUID, uuid4
 
 from domain.asset import Asset
 from games.base import BaseGame, BaseRound
+from games.errors import NotEnoughContentError
 from games.geoguessr.content import GeoguessrContent
 from games.geoguessr.round import AssetSnapshot, GeoguessrRound
 
@@ -57,14 +58,15 @@ class GeoguessrGame(BaseGame):
         )
         self._content = content
 
-    # -- admin-configurable (see games/settings_registry.py) --------------------------------------
+    # -- admin-configurable (see games/registry.py) --------------------------------------
 
     @property
     def total_rounds(self) -> int:
-        # Public (no leading underscore) - api/dto/common.py's GameOut reads this to show the
-        # frontend the *live* round count instead of the hardcoded display-only constant it used to
-        # mirror.
         return int(self._settings.get("total_rounds", TOTAL_ROUNDS))
+
+    def client_config(self) -> dict[str, int | float]:
+        # The live round count, so "Round 2 of N" follows an admin override.
+        return {"total_rounds": self.total_rounds}
 
     @property
     def _max_extra_assets(self) -> int:
@@ -103,7 +105,7 @@ class GeoguessrGame(BaseGame):
         game = cls(id=id, rounds=[], content=content, settings=settings)
         asset = game._pick_asset(exclude_ids=frozenset())
         if asset is None:
-            raise ValueError(cls._not_enough_assets_message)
+            raise NotEnoughContentError(cls._not_enough_assets_message)
         extras = game._pick_extras(asset, exclude_ids=frozenset({asset.id}))
         game.rounds.append(game._make_round(round_index=1, asset=asset, extras=extras))
         return game
@@ -116,6 +118,6 @@ class GeoguessrGame(BaseGame):
     def create_next_round(self) -> BaseRound:
         asset = self._pick_asset(self._shown_asset_ids)
         if asset is None:
-            raise ValueError("no more eligible assets left - has_next_round() should have returned False")
+            raise NotEnoughContentError("no more eligible assets left - has_next_round() should have returned False")
         extras = self._pick_extras(asset, exclude_ids=self._shown_asset_ids | {asset.id})
         return self._make_round(round_index=self.current_round.round_index + 1, asset=asset, extras=extras)

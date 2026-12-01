@@ -4,8 +4,10 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
+from api.dto.round_dto import RoundDto
+from games.base import BaseRound
 from games.dateguessr import GAME_TYPE as DATEGUESSR_TYPE
 from games.dateguessr import DateguessrRound
 
@@ -39,7 +41,14 @@ class DateguessrRoundOut(BaseModel):
 
 
 class DateguessrPlayRoundIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     date: date
 
     def to_domain(self) -> date:
         return self.date
+
+
+ROUND_DTOS: dict[type[BaseRound], RoundDto] = {
+    DateguessrRound: RoundDto(DateguessrPlayRoundIn, DateguessrRoundOut, has_binary_correctness=False),
+}

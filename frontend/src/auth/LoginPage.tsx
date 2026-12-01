@@ -1,18 +1,19 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { Link, Navigate, useNavigate } from "react-router-dom"
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom"
 
 import { apiErrorMessage } from "../api/errors"
 import { Button } from "../games/shared/Button"
 import { AuthCard } from "./AuthCard"
 import { AuthField } from "./AuthField"
-import { consumePendingRedirectFrom } from "./pendingRedirect"
+import { loginRedirectTarget } from "./loginRedirect"
 import { useAuth } from "./useAuth"
 
 export function LoginPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
   const { user, loading, login } = useAuth()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -27,11 +28,9 @@ export function LoginPage() {
     setError(null)
     try {
       await login({ email, password })
-      // A session that expired mid-use lands the user back where they were (the
-      // 401 interceptor in AuthProvider.tsx sets this via pendingRedirect.ts), otherwise the main
-      // menu rather than their profile.
-      const from = consumePendingRedirectFrom()
-      navigate(from ?? "/", { replace: true })
+      // Back to the page RequireAuth.tsx redirected from (a session that expired mid-use, or a
+      // link opened while logged out), otherwise the main menu rather than their profile.
+      navigate(loginRedirectTarget(location.state), { replace: true })
     } catch (err) {
       setError(apiErrorMessage(err) ?? t("auth.error.generic"))
     } finally {

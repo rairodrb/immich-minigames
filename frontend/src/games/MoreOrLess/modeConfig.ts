@@ -1,4 +1,4 @@
-import { albumThumbnailUrl, personThumbnailUrl } from "../../api/games"
+import { albumThumbnailUrl, personThumbnailUrl, type ThumbnailSize } from "../../api/games"
 import type { MoreOrLessGuess } from "../../api/types/moreOrLess"
 import { Mode } from "../../api/types/common"
 
@@ -9,7 +9,10 @@ import { Mode } from "../../api/types/common"
 // MoreOrLessRounds.tsx can import it too without also pulling in the game component (and to keep
 // MoreOrLessGame.tsx's exports Fast-Refresh-friendly - oxlint's react/only-export-components).
 export interface ModeConfig {
-  thumbnailUrl: (id: string) => string
+  // `size` only matters for album covers (a person thumbnail is always Immich's small face crop):
+  // the main card's photo is ~300 CSS px on desktop, so it keeps "preview"; small avatars pass
+  // "thumbnail".
+  thumbnailUrl: (id: string, size?: ThumbnailSize) => string
   modeTitleKey: string
   descriptionKey: string
   // Which ImmichLink kind this mode's entities are (rounds view) - person for
@@ -26,14 +29,14 @@ export interface ModeConfig {
   // Which wire guess ("more"/"less" - see round.py docstring, always this pair regardless of mode)
   // the primary (colored, up-arrow, left) button sends; the secondary (down-arrow, right) button
   // always sends the other one - see CandidateCard.tsx. Count modes keep the intuitive "more" on
-  // the up-arrow button; personBirthDate puts "less" (born before -> more age) there instead, on
-  // the owner's request, so the up-arrow slot still reads as "more" in the age sense.
+  // the up-arrow button; personBirthDate puts "less" (born before -> more age) there instead, so
+  // the up-arrow slot still reads as "more" in the age sense.
   primaryGuess: MoreOrLessGuess
   primaryLabelKey: string
   secondaryLabelKey: string
 }
 
-export const MODE_CONFIG: Record<string, ModeConfig> = {
+export const MODE_CONFIG = {
   [Mode.PersonAssets]: {
     thumbnailUrl: personThumbnailUrl,
     modeTitleKey: "moreOrLess.modes.personAssets",
@@ -70,4 +73,10 @@ export const MODE_CONFIG: Record<string, ModeConfig> = {
     primaryLabelKey: "moreOrLess.guessBefore",
     secondaryLabelKey: "moreOrLess.guessAfter",
   },
+} satisfies Record<string, ModeConfig>
+
+// GameRoute only renders a MoreOrLess screen for a mode that resolved in the catalog, so `mode`
+// is always one of MODE_CONFIG's keys in practice; PersonAssets is just a defensive default.
+export function modeConfigFor(mode: string): ModeConfig {
+  return (MODE_CONFIG as Record<string, ModeConfig | undefined>)[mode] ?? MODE_CONFIG[Mode.PersonAssets]
 }

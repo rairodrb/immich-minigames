@@ -1,5 +1,5 @@
 """
-Web Push facade (mirrors services/immich/ - one class re-exporting a package split by concern):
+Web Push facade - one class over a package split by concern:
 subscription/preference CRUD, a manual test send, and send_to_user - the per-device send-and-record
 loop both the manual test and runner.py's scheduled deliveries share. content.py/schedule.py decide
 *what*/*when*; runner.py orchestrates; this module is the only thing that actually touches
@@ -14,8 +14,9 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from audit import audit
+from app_errors import ConflictError, NotFoundError, UpstreamError
 from config import Settings
+from observability.audit import audit
 from persistence.notifications import NotificationPreferencesModel, PushSubscriptionModel
 from services.notifications.endpoint_safety import validate_push_endpoint
 from services.notifications.sender import TEST_TTL_SECONDS, send_push
@@ -23,15 +24,25 @@ from services.notifications.sender import TEST_TTL_SECONDS, send_push
 __all__ = ["NotificationPreferences", "NotificationService", "NoPushSubscriptionsError", "PushSendFailedError"]
 
 
-class NoPushSubscriptionsError(Exception):
-    """Raised by send_test when the account has no subscribed devices - mapped to 404."""
+class NoPushSubscriptionsError(NotFoundError):
+    """Raised by send_test when the account has no subscribed devices."""
+
+    code = "no_push_subscriptions"
 
 
-class PushSendFailedError(Exception):
+class PushSubscriptionOwnedByAnotherUserError(ConflictError):
+    """The endpoint being subscribed is already registered to a different account."""
+
+    code = "push_subscription_taken"
+
+
+class PushSendFailedError(UpstreamError):
     """Raised by send_test when every one of the account's subscriptions failed to receive the
-    push - mapped to 502. Distinct from NoPushSubscriptionsError (no devices at all) and
+    push. Distinct from NoPushSubscriptionsError (no devices at all) and
     PushNotConfiguredError (no VAPID keys) - this means the send was attempted and the push
     service rejected it (or was unreachable) for all of them."""
+
+    code = "push_send_failed"
 
 
 @dataclass(frozen=True)
@@ -115,7 +126,12 @@ class NotificationService:
         """Idempotent by endpoint - resubscribing (e.g. every app load calling subscribe() again)
         just refreshes the same row instead of accumulating duplicates. Raises
         PushEndpointRejectedError (services/notifications/endpoint_safety.py) before touching the
-        DB if the endpoint fails the SSRF allowlist/private-IP check."""
+        DB if the endpoint fails the SSRF allowlist/private-IP check.
+
+        Never moves an endpoint to another account: if it's already someone else's, raises
+        PushSubscriptionOwnedByAnotherUserError and changes nothing - the same guarantee
+        remove_subscription gives, for writes. Normal logout unsubscribes the device first
+        (frontend AuthProvider), so a second account on the same browser gets a fresh endpoint."""
         validate_push_endpoint(endpoint, self._settings)
 
         stmt = (
@@ -123,10 +139,18 @@ class NotificationService:
             .values(id=uuid4(), user_id=user_id, endpoint=endpoint, p256dh=p256dh, auth=auth)
             .on_conflict_do_update(
                 index_elements=["endpoint"],
-                set_={"user_id": user_id, "p256dh": p256dh, "auth": auth, "failure_count": 0},
+                set_={"p256dh": p256dh, "auth": auth, "failure_count": 0},
+                where=PushSubscriptionModel.user_id == user_id,
             )
+            # RETURNING, not rowcount - this driver reports -1 for INSERT ... ON CONFLICT whether
+            # or not a row was written (see runner.py's _mark_delivered). A conflict the WHERE
+            # refused returns no row.
+            .returning(PushSubscriptionModel.id)
         )
-        self._session.execute(stmt)
+        if self._session.execute(stmt).scalar() is None:
+            self._session.rollback()
+            audit("push_subscription_rejected", user_id=str(user_id), reason="endpoint owned by another user")
+            raise PushSubscriptionOwnedByAnotherUserError("this device is subscribed by another account")
         self._session.commit()
         audit("push_subscription_added", user_id=str(user_id))
 
@@ -139,6 +163,13 @@ class NotificationService:
         self._session.execute(stmt)
         self._session.commit()
         audit("push_subscription_removed", user_id=str(user_id))
+
+    def remove_all_subscriptions(self, user_id: UUID) -> None:
+        """Every device of this account - "log out everywhere" (api/auth_api.py's logout-all).
+        Flushed, not committed: the caller commits it together with the session revocation."""
+        self._session.execute(sa.delete(PushSubscriptionModel).where(PushSubscriptionModel.user_id == user_id))
+        self._session.flush()
+        audit("push_subscriptions_removed_all", user_id=str(user_id))
 
     def send_test(self, user_id: UUID) -> None:
         has_subscription = self._session.scalar(

@@ -14,8 +14,8 @@ import {
 } from "./clueColors"
 
 // Single source for column order/labels - drives GuessTable's header row and every body row (both
-// the static one and AnimatedGuessRow's), so they can't drift out of sync. computeTarget (roadmap
-// #10) is the target row's own value for that same column - kept paired here rather than as a
+// the static one and AnimatedGuessRow's), so they can't drift out of sync. computeTarget (used by the
+// rounds review) is the target row's own value for that same column - kept paired here rather than as a
 // second lookup, for the same reason. Split into its own module (not exported from GuessTable.tsx
 // itself) purely so oxlint's react-refresh rule doesn't flag a component file for exporting
 // non-component values.

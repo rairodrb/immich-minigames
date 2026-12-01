@@ -34,7 +34,7 @@ function modeStatus(overrides: Partial<DailyModeStatusOut> = {}): DailyModeStatu
 }
 
 function status(modes: DailyModeStatusOut[]): DailyStatusOut {
-  return { resets_at: "2026-08-24T00:00:00Z", server_now: "2026-08-23T10:00:00Z", modes }
+  return { resets_at: "2026-08-24T00:00:00Z", server_now: "2026-08-23T10:00:00Z", modes, received_at: 0 }
 }
 
 describe("pendingDailyModes", () => {
@@ -57,8 +57,8 @@ describe("pendingDailyModes", () => {
   it("resolves each pending mode's catalog entry", () => {
     const [pending] = pendingDailyModes(status([modeStatus()]), catalog)
 
-    expect(pending.game.gameTitleKey).toBe("moreOrLess.title")
-    expect(pending.mode.modeTitleKey).toBe("moreOrLess.modes.personAssets")
+    expect(pending!.game.gameTitleKey).toBe("moreOrLess.title")
+    expect(pending!.mode.modeTitleKey).toBe("moreOrLess.modes.personAssets")
   })
 
   it("drops a rotation mode this build's catalog doesn't know", () => {

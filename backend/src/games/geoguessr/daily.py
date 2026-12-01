@@ -7,11 +7,11 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from domain.asset import Asset
+from games.errors import NotEnoughContentError
 from games.geoguessr.content import LiveContent
 from games.geoguessr.game import GeoguessrGame
 from games.geoguessr.round import AssetSnapshot
-from services.immich import ContentQueries, ImmichService
-from services.ml_service import MLService
+from games.ports import ContentQueries, SimilarityQueries
 
 
 def _placeholder_asset(id: UUID, *, latitude: float, longitude: float) -> Asset:
@@ -75,7 +75,7 @@ def build_spec(mode: str, immich_service: ContentQueries, settings: dict[str, fl
     total_rounds = game.total_rounds
     while len(game.rounds) < total_rounds:
         if not game.has_next_round():
-            raise ValueError(f"not enough content to fill {total_rounds} daily rounds for geoguessr/{mode}")
+            raise NotEnoughContentError(f"not enough content to fill {total_rounds} daily rounds for geoguessr/{mode}")
         game.rounds.append(game.create_next_round())
     return {
         "rounds": [
@@ -95,7 +95,7 @@ def game_kwargs(
     settings: dict[str, float],
     *,
     rounds_played: int,
-    immich_service: ImmichService,
-    ml_service: MLService,
+    immich_service: ContentQueries,
+    ml_service: SimilarityQueries,
 ) -> dict[str, Any]:
     return {"content": ScriptedContent(spec["rounds"], next_index=rounds_played), "settings": settings}

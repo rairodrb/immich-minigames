@@ -63,7 +63,7 @@ describe("withCurrentTarget", () => {
   })
 
   it("leaves the list untouched when the target is already in it", () => {
-    expect(withCurrentTarget(dailyTargets, dailyTargets[0])).toBe(dailyTargets)
+    expect(withCurrentTarget(dailyTargets, dailyTargets[0]!)).toBe(dailyTargets)
   })
 })
 
@@ -129,7 +129,7 @@ describe("resolveNav", () => {
   })
 
   it("only names the game in the mode row for the daily category", () => {
-    expect(resolveNav(categories, DAILY_CATEGORY, dailyTargets[0], "")?.showGameInModeLabel).toBe(
+    expect(resolveNav(categories, DAILY_CATEGORY, dailyTargets[0]!, "")?.showGameInModeLabel).toBe(
       true,
     )
     expect(

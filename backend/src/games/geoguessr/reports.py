@@ -1,5 +1,5 @@
 """Which open-report reasons exclude a candidate from Geoguessr's live sampling, per mode - see
-games/reports_registry.py for how this assembles with every other game's, and
+games/registry.py for how this assembles with every other game's, and
 services/reports_service.py for the wrapper that actually applies it."""
 
 from games.geoguessr.game import MODE_DISTANCE_BETWEEN_GUESS

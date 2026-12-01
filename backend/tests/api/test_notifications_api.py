@@ -1,8 +1,17 @@
+import base64
 from uuid import UUID, uuid4
 
 from config import Settings, get_settings
 from main import app
 from persistence.notifications import PushSubscriptionModel
+
+
+def _b64url(n: int) -> str:
+    return base64.urlsafe_b64encode(bytes(range(n))).rstrip(b"=").decode()
+
+
+# Shaped like a real browser subscription: unpadded base64url, 65-byte p256dh and 16-byte auth.
+_VALID_KEYS = {"p256dh": _b64url(65), "auth": _b64url(16)}
 
 
 def _settings_with_push_disabled() -> Settings:
@@ -48,6 +57,13 @@ class TestPreferences:
         get_response = logged_client.get("/api/v1/notifications/preferences")
         assert get_response.json() == body
 
+    def test_put_rejects_an_unsupported_language(self, logged_client):
+        body = {"daily_reminders": True, "birthdays": False, "album_anniversary": False, "language": "it"}
+
+        response = logged_client.put("/api/v1/notifications/preferences", json=body)
+
+        assert response.status_code == 422
+
 
 class TestSetLanguage:
     def test_creates_the_row_with_every_toggle_off_when_none_existed(self, logged_client):
@@ -80,7 +96,7 @@ class TestSubscribe:
     def test_rejects_a_non_https_endpoint(self, logged_client):
         response = logged_client.post(
             "/api/v1/notifications/subscriptions",
-            json={"endpoint": "http://fcm.googleapis.com/send/abc", "keys": {"p256dh": "p", "auth": "a"}},
+            json={"endpoint": "http://fcm.googleapis.com/send/abc", "keys": _VALID_KEYS},
         )
 
         assert response.status_code == 400
@@ -88,10 +104,26 @@ class TestSubscribe:
     def test_rejects_an_endpoint_host_outside_the_allowlist(self, logged_client):
         response = logged_client.post(
             "/api/v1/notifications/subscriptions",
-            json={"endpoint": "https://evil.example.com/send/abc", "keys": {"p256dh": "p", "auth": "a"}},
+            json={"endpoint": "https://evil.example.com/send/abc", "keys": _VALID_KEYS},
         )
 
         assert response.status_code == 400
+
+    def test_rejects_keys_that_are_not_base64url(self, logged_client):
+        response = logged_client.post(
+            "/api/v1/notifications/subscriptions",
+            json={"endpoint": "https://fcm.googleapis.com/send/abc", "keys": {**_VALID_KEYS, "p256dh": "not base64!"}},
+        )
+
+        assert response.status_code == 422
+
+    def test_rejects_keys_of_the_wrong_length(self, logged_client):
+        response = logged_client.post(
+            "/api/v1/notifications/subscriptions",
+            json={"endpoint": "https://fcm.googleapis.com/send/abc", "keys": {**_VALID_KEYS, "auth": _b64url(15)}},
+        )
+
+        assert response.status_code == 422
 
     def test_unsubscribe_of_a_never_subscribed_endpoint_is_a_no_op_204(self, logged_client):
         response = logged_client.request(

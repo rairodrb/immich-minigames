@@ -82,6 +82,14 @@ export function TimelineRuler({
   )
   const [pxPerDay, setPxPerDay] = useState(DEFAULT_PX_PER_DAY)
   const [centerDayIndex, setCenterDayIndex] = useState(() => todayDayIndex())
+  // Read by the wheel handler below, which can fire several times between two renders (a trackpad
+  // easily does): each event has to build on the previous one's result, not on the render-time
+  // values all of them would otherwise share. The handler writes them straight away; every render
+  // re-syncs them with whatever the other gestures/animations set. Same pattern as AssetPhoto.tsx.
+  const pxPerDayRef = useRef(pxPerDay)
+  pxPerDayRef.current = pxPerDay
+  const centerDayIndexRef = useRef(centerDayIndex)
+  centerDayIndexRef.current = centerDayIndex
 
   // Start-of-gesture snapshots - captured in onDragStart/onPinchStart below, read in the matching
   // .../Move callback. usePointerGestures owns pointer capture/classification (drag vs. pinch,
@@ -116,19 +124,25 @@ export function TimelineRuler({
     // instead of zooming, the same gesture MoreOrLess/Geoguessr's own scroll areas don't need
     // (this is the one game screen with genuine horizontal content to pan).
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-      setCenterDayIndex((prev) => prev + e.deltaX / pxPerDay)
+      const nextCenter = centerDayIndexRef.current + e.deltaX / pxPerDayRef.current
+      centerDayIndexRef.current = nextCenter
+      setCenterDayIndex(nextCenter)
       return
     }
 
+    // Computed from the refs, not inside a setPxPerDay updater: updaters must be pure, and setting
+    // the center from inside one would read a center captured at render time.
     const rect = containerRef.current!.getBoundingClientRect()
     const cursorOffset = e.clientX - rect.left - rect.width / 2
-    setPxPerDay((prevPxPerDay) => {
-      const dayUnderCursor = centerDayIndex + cursorOffset / prevPxPerDay
-      const factor = Math.exp(-e.deltaY * WHEEL_ZOOM_SENSITIVITY)
-      const nextPxPerDay = clamp(prevPxPerDay * factor, MIN_PX_PER_DAY, MAX_PX_PER_DAY)
-      setCenterDayIndex(dayUnderCursor - cursorOffset / nextPxPerDay)
-      return nextPxPerDay
-    })
+    const prevPxPerDay = pxPerDayRef.current
+    const dayUnderCursor = centerDayIndexRef.current + cursorOffset / prevPxPerDay
+    const factor = Math.exp(-e.deltaY * WHEEL_ZOOM_SENSITIVITY)
+    const nextPxPerDay = clamp(prevPxPerDay * factor, MIN_PX_PER_DAY, MAX_PX_PER_DAY)
+    const nextCenter = dayUnderCursor - cursorOffset / nextPxPerDay
+    pxPerDayRef.current = nextPxPerDay
+    centerDayIndexRef.current = nextCenter
+    setPxPerDay(nextPxPerDay)
+    setCenterDayIndex(nextCenter)
   })
 
   function cancelRevealAnimation() {

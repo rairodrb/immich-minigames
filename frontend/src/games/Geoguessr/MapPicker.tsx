@@ -1,7 +1,7 @@
 import type { Feature, LineString } from "geojson"
 import { useEffect, useRef, useState } from "react"
 import type { MapMouseEvent } from "maplibre-gl"
-import { GeoJSONSource, LngLatBounds, MapLibreMap, Marker } from "maplibre-gl"
+import { AttributionControl, GeoJSONSource, LngLatBounds, MapLibreMap, Marker } from "maplibre-gl"
 import "maplibre-gl/dist/maplibre-gl.css"
 
 import { useTheme } from "../../theme/useTheme"
@@ -22,7 +22,7 @@ const REVEAL_LINE_SOURCE_ID = "geoguessr-reveal-line"
 
 // Post-reveal camera fit (see fitToBounds below) - starting points, tune against a real map if
 // they look too tight/loose in practice.
-const BASE_MAX_ZOOM = 16 // used when the guess isn't especially close - replaces the old flat 6
+const BASE_MAX_ZOOM = 16 // used when the guess isn't especially close
 const ABSOLUTE_MAX_ZOOM = 20 // hard ceiling, even the closest guess never zooms past this
 const MIN_PIN_SEPARATION_PX = 100 // target on-screen gap effectiveMaxZoom tries to guarantee
 
@@ -118,10 +118,8 @@ export function MapPicker({
       style: buildGeoguessrMapStyle(resolved),
       center: [0, 20],
       zoom: 1.2,
-      // Hidden per product decision - the OpenStreetMap attribution link made it hard to tap the
-      // small collapsed map to expand it on mobile. The underlying data is still OSM (ODbL), see
-      // mapStyle.ts - if this ever needs revisiting, a compact `{ compact: true }` control was
-      // here before.
+      // Not the built-in one: it would sit on the collapsed corner map too, where its link made
+      // the map hard to tap to expand on mobile. Added only while expanded - see the effect below.
       attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false,
@@ -175,6 +173,20 @@ export function MapPicker({
     }
   }, [expanded, resolved])
 
+  // OpenStreetMap (ODbL) and OpenFreeMap require visible attribution on the map itself. Shown
+  // whenever the map is big enough to actually be looked at (expanded, which includes the reveal),
+  // never on the collapsed corner map. Compact: an "i" button that MapLibre collapses to after the
+  // first drag. Re-added on `resolved` because a theme change remounts the whole map.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !expanded) return
+    const attribution = new AttributionControl({ compact: true })
+    map.addControl(attribution, "bottom-right")
+    return () => {
+      map.removeControl(attribution)
+    }
+  }, [expanded, resolved])
+
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
@@ -189,30 +201,43 @@ export function MapPicker({
     guessMarkerRef.current.setLngLat([pin.lng, pin.lat]).addTo(map)
   }, [pin, resolved])
 
+  // Only the dashed line needs the style - markers are plain DOM and the camera works from the
+  // moment the map exists, so both happen right away. Clearing the previous round's reveal must
+  // never wait on anything: behind the same "style loaded" gate as the line it could stall, since
+  // isStyleLoaded() is false while *any* tile is still loading (right after the reveal's own
+  // fitBounds zoom, typically), so the red pin and line could carry over into the next round.
+  // Removing the line is safe at any point: getLayer/getSource are plain lookups, and a layer
+  // can't exist before the style has loaded.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
 
-    function apply() {
-      if (!actual) {
-        actualMarkerRef.current?.remove()
-        actualMarkerRef.current = null
-        removeRevealLine(map!)
-        return
-      }
-      if (!actualMarkerRef.current) {
-        actualMarkerRef.current = new Marker({ color: ACTUAL_MARKER_COLOR })
-      }
-      actualMarkerRef.current.setLngLat([actual.lng, actual.lat]).addTo(map!)
-
-      if (pin) {
-        setRevealLine(map!, pin, actual)
-        fitToBounds(map!, pin, actual)
-      }
+    if (!actual) {
+      actualMarkerRef.current?.remove()
+      actualMarkerRef.current = null
+      removeRevealLine(map)
+      return
     }
+    if (!actualMarkerRef.current) {
+      actualMarkerRef.current = new Marker({ color: ACTUAL_MARKER_COLOR })
+    }
+    actualMarkerRef.current.setLngLat([actual.lng, actual.lat]).addTo(map)
 
-    if (map.isStyleLoaded()) apply()
-    else map.once("load", apply)
+    if (!pin) return
+    fitToBounds(map, pin, actual)
+
+    const drawLine = () => setRevealLine(map, pin, actual)
+    if (map.isStyleLoaded()) {
+      drawLine()
+      return
+    }
+    // "idle" rather than "load": "load" fires once in the map's lifetime, so a later round that
+    // finds tiles still loading would wait on it forever. "idle" fires every time the map settles.
+    // Unsubscribed on cleanup so a line queued for this round can't be drawn during the next one.
+    map.once("idle", drawLine)
+    return () => {
+      map.off("idle", drawLine)
+    }
   }, [actual, pin, resolved])
 
   function handleMouseEnter() {
@@ -259,6 +284,10 @@ export function MapPicker({
   }, [internalExpanded, forceExpanded])
 
   return (
+    // The click only expands the minimap on mobile; placing the pin itself is pointer-only (the
+    // map's own click listener), so a keyboard way to expand it wouldn't make the game playable
+    // without a pointer.
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       ref={containerRef}
       onMouseEnter={handleMouseEnter}

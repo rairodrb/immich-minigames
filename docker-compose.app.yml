@@ -73,6 +73,8 @@ services:
       DB_APP_DATABASE_NAME: ${DB_APP_DATABASE_NAME:-minigames}
       DB_APP_USERNAME: ${DB_APP_USERNAME}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      IMMICH_DB_STATEMENT_TIMEOUT_SECONDS: ${IMMICH_DB_STATEMENT_TIMEOUT_SECONDS:-30}
+      DAILY_PREGEN_ENABLED: ${DAILY_PREGEN_ENABLED:-true}
       IMMICH_SERVER_URL: ${IMMICH_SERVER_URL:-http://host.docker.internal:2283}
       IMMICH_EXTERNAL_URL: ${IMMICH_EXTERNAL_URL}
       IMMICH_API_KEY: ${IMMICH_API_KEY}
@@ -86,9 +88,9 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
       VAPID_CONTACT_EMAIL: ${VAPID_CONTACT_EMAIL}
       PUSH_ALLOWED_HOSTS: ${PUSH_ALLOWED_HOSTS:-*.googleapis.com,*.push.services.mozilla.com,web.push.apple.com,*.notify.windows.com}
-      # The four scheduled notification times (services/notifications/schedule.py) are server-
-      # local, not per-user - blank here (the container's own UTC default) unless set in .env,
-      # same opt-in as the commented-out TZ example there.
+      # The app's single timezone - daily reset, leaderboard windows, notification times (see
+      # src/clock.py). Blank here falls back to TZ, then the container's own UTC default.
+      APP_TIMEZONE: ${APP_TIMEZONE:-}
       TZ: ${TZ:-}
       # The default below (json) just restates the image's own Dockerfile ENV - listed explicitly
       # so LOG_FORMAT/LOG_LEVEL can be overridden from .env (e.g. LOG_FORMAT=console for more
@@ -96,6 +98,11 @@ services:
       # .env actually reaches this container (no env_file: .env here, see the comment above).
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_FORMAT: ${LOG_FORMAT:-json}
+      # Read by uvicorn itself: trust X-Forwarded-For from any peer. Safe only because this
+      # container publishes no port - the frontend's nginx is the one thing that reaches it, and it
+      # overwrites that header with the client IP it resolved (see TRUSTED_PROXIES below). Without
+      # this every request would look like it came from nginx and share one rate-limit budget.
+      FORWARDED_ALLOW_IPS: '*'
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     restart: unless-stopped
@@ -106,10 +113,17 @@ services:
     environment:
       BACKEND_HOST: backend
       BACKEND_PORT: '8000'
+      # Only when a reverse proxy (Caddy/Nginx/Traefik...) sits in front of this stack: its IP or
+      # CIDR, comma-separated, so nginx takes the client IP from its X-Forwarded-For instead of
+      # seeing every user as the proxy. Leave empty otherwise - trusting a proxy that isn't there
+      # lets any client fake its IP. See docs/INSTALL.md.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     depends_on:
       backend:
         condition: service_healthy
     ports:
-      - '${FRONTEND_PORT:-3000}:80'
+      # 8080 inside the container: the frontend image runs nginx as a non-root user since this
+      # release (it used to be 80) - see docs/INSTALL.md's upgrade notes.
+      - '${FRONTEND_PORT:-3000}:8080'
     restart: unless-stopped
     logging: *default-logging

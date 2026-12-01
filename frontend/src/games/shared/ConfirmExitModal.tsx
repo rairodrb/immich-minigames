@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 
 import { Button } from "./Button"
+import { useBackdropDismiss } from "./useBackdropDismiss"
 
 interface ConfirmExitModalProps {
   onConfirm: () => void
@@ -8,14 +9,16 @@ interface ConfirmExitModalProps {
 }
 
 export function ConfirmExitModal({ onConfirm, onCancel }: ConfirmExitModalProps) {
+  const backdrop = useBackdropDismiss(onCancel)
   const { t } = useTranslation()
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-6"
-      onClick={onCancel}
+      {...backdrop}
     >
       <div
         className="w-full max-w-sm rounded-2xl border border-line-soft bg-surface p-6 text-center shadow-card"
+        role="presentation"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-bold text-ink">{t("common.exitConfirm.title")}</h2>

@@ -1,6 +1,6 @@
 """Admin REST endpoints for daily-game config - lets an is_admin account enable/disable each mode's
 daily rotation and edit its daily-only settings (see
-services/daily_settings.py's DAILY_SETTING_SPECS for what's configurable and why). Mounted under
+services/daily/settings.py's DAILY_SETTING_SPECS for what's configurable and why). Mounted under
 /admin/daily by api/api.py. Mirrors api/admin_games_api.py's shape closely - same
 get_current_admin_user dependency, same list/update/reset routes - just against the daily config
 instead of the normal one."""
@@ -14,7 +14,7 @@ from api.admin_api import get_current_admin_user
 from api.deps import get_db_session
 from api.dto.admin import DailySettingsOut, UpdateDailySettingsIn
 from persistence.users import UserModel
-from services.daily_settings import DAILY_SETTING_SPECS, DailySettingsService
+from services.daily.settings import DAILY_SETTING_SPECS, DailySettingsService
 
 router = APIRouter(prefix="/admin/daily", tags=["admin"])
 

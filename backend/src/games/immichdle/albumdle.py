@@ -1,5 +1,5 @@
 """
-Albumdle (roadmap #14) - Immichdle's second mode. An album is secretly chosen as the target. The
+Albumdle - Immichdle's second mode. An album is secretly chosen as the target. The
 player guesses other albums (by id, searched by name) - each guess reveals comparative clues about
 how it relates to the target: FirstAssetDate, AssetCount, CommonNames, Similarity (averaged CLIP
 embedding, see services/ml_service.py's album_similarity), UniqueFaceCount (distinct named people
@@ -21,6 +21,7 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from domain.album import Album
+from games.errors import NotEnoughContentError
 from games.immichdle.game import (
     MODE_ALBUM,
     STARTING_SCORE,
@@ -29,9 +30,8 @@ from games.immichdle.game import (
     InvalidGuessError,
     is_close,
 )
+from games.ports import ContentQueries, SimilarityQueries
 from games.shared.serialization import DictCodec
-from services.immich import ContentQueries, ImmichService
-from services.ml_service import MLService
 
 # Floor applied whenever a target is sampled (start()/build_spec()) so an assetless album (every
 # clue would degenerate to "unknown"/0/no dominant face) can never be picked - not an admin
@@ -119,8 +119,8 @@ class AlbumClues(DictCodec):
 def _pick_dominant_persons(
     counts: list[tuple[UUID, str, int]], immich_service: ContentQueries
 ) -> list[tuple[UUID, str]]:
-    """The named person(s) appearing in the most of an album's assets (roadmap #14's "cara que más
-    se repite"). `counts` is already ordered by distinct_asset_count desc (see
+    """The named person(s) appearing in the most of an album's assets (the "most repeated face"
+    clue). `counts` is already ordered by distinct_asset_count desc (see
     services/immich/albums.py's get_album_named_face_counts) - ties (more than one person at the
     max count) are broken by each tied person's *global* asset_count (their total tagged-photo
     count across the whole library, not just this album) descending, then name ascending. Returns
@@ -265,13 +265,9 @@ class AlbumdleRound(BaseImmichdleRound):
     def from_payload(
         cls, id: UUID, game_id: UUID, round_index: int, payload: dict[str, Any], score_delta: int | None
     ) -> "AlbumdleRound":
-        round_ = cls(
-            id=id, game_id=game_id, round_index=round_index, target=AlbumSnapshot.from_dict(payload["target"])
-        )
+        round_ = cls(id=id, game_id=game_id, round_index=round_index, target=AlbumSnapshot.from_dict(payload["target"]))
         round_.guess = UUID(payload["guess"]) if payload["guess"] else None
-        round_.guessed_album = (
-            AlbumSnapshot.from_dict(payload["guessed_album"]) if payload["guessed_album"] else None
-        )
+        round_.guessed_album = AlbumSnapshot.from_dict(payload["guessed_album"]) if payload["guessed_album"] else None
         round_.clues = AlbumClues.from_dict(payload["clues"]) if payload["clues"] else None
         round_.score_delta = score_delta
         if round_.guessed_album is not None:
@@ -284,8 +280,8 @@ class AlbumdleGame(BaseImmichdleGame):
         self,
         id: UUID,
         rounds: list[AlbumdleRound],
-        immich_service: ImmichService,
-        ml_service: MLService | None = None,
+        immich_service: ContentQueries,
+        ml_service: SimilarityQueries,
         score: int = STARTING_SCORE,
         finished: bool = False,
         settings: dict[str, float] | None = None,
@@ -305,26 +301,15 @@ class AlbumdleGame(BaseImmichdleGame):
     def start(
         cls,
         id: UUID,
-        immich_service: ImmichService,
-        ml_service: MLService | None = None,
+        immich_service: ContentQueries,
+        ml_service: SimilarityQueries,
         settings: dict[str, float] | None = None,
         target: AlbumSnapshot | None = None,
     ) -> "AlbumdleGame":
         # A daily game hands in its pre-generated target (build_spec below) instead of sampling
         # one here - same pattern as PersondleGame.start(), including the asset-count weighting.
         if target is None:
-            asset_count_weight = float((settings or {}).get("asset_count_weight", ASSET_COUNT_WEIGHT_EXPONENT))
-            # limit=2 in one call instead of a second get_albums just to check an alternative
-            # exists - same reasoning as PersondleGame.start()'s identical trick.
-            target_albums = immich_service.get_albums(
-                randomize=True,
-                limit=2,
-                min_asset_count=_MIN_TARGET_ASSET_COUNT,
-                asset_count_weight=asset_count_weight,
-            )
-            if len(target_albums) < 2:
-                raise ValueError("not enough albums in Immich to start an Albumdle game")
-            target = _snapshot_album(immich_service, target_albums[0])
+            target = pick_target(immich_service, settings or {}, purpose="start an Albumdle game")
 
         first_round = AlbumdleRound(id=uuid4(), game_id=id, round_index=1, target=target)
         starting_score = int((settings or {}).get("starting_score", STARTING_SCORE))
@@ -352,21 +337,23 @@ class AlbumdleGame(BaseImmichdleGame):
         return AlbumdleRound(id=uuid4(), game_id=self.id, round_index=previous.round_index + 1, target=self.target)
 
 
-def build_spec(immich_service: ContentQueries, settings: dict[str, float]) -> dict[str, Any]:
-    # Replicates AlbumdleGame.start()'s target-selection directly rather than driving a full game
-    # instance, since there's no round sequence to precompute (same shape as persondle's
-    # build_spec).
-    weight = float(settings.get("asset_count_weight", ASSET_COUNT_WEIGHT_EXPONENT))
-    targets = immich_service.get_albums(
-        randomize=True, limit=1, min_asset_count=_MIN_TARGET_ASSET_COUNT, asset_count_weight=weight
+def pick_target(immich_service: ContentQueries, settings: dict[str, float], *, purpose: str) -> AlbumSnapshot:
+    """A random album (weighted by photo count, see ASSET_COUNT_WEIGHT_EXPONENT) to be the hidden
+    target - shared by a live game's start() and the daily's build_spec. `purpose` only completes
+    the error message."""
+    asset_count_weight = float(settings.get("asset_count_weight", ASSET_COUNT_WEIGHT_EXPONENT))
+    # limit=2 in one call instead of a second get_albums just to check an alternative exists - with
+    # a single eligible album the target would be trivially guessable.
+    target_albums = immich_service.get_albums(
+        randomize=True, limit=2, min_asset_count=_MIN_TARGET_ASSET_COUNT, asset_count_weight=asset_count_weight
     )
-    if not targets:
-        raise ValueError("not enough albums in Immich to generate a daily Albumdle challenge")
-    [target_album] = targets
-    # Mirrors AlbumdleGame.start()'s has_alternative check.
-    if len(immich_service.get_albums(min_asset_count=_MIN_TARGET_ASSET_COUNT, limit=2)) < 2:
-        raise ValueError("not enough albums in Immich to generate a daily Albumdle challenge")
-    target = _snapshot_album(immich_service, target_album)
+    if len(target_albums) < 2:
+        raise NotEnoughContentError(f"not enough albums in Immich to {purpose}")
+    return _snapshot_album(immich_service, target_albums[0])
+
+
+def build_spec(immich_service: ContentQueries, settings: dict[str, float]) -> dict[str, Any]:
+    target = pick_target(immich_service, settings, purpose="generate a daily Albumdle challenge")
     return {"target": target.to_dict()}
 
 
@@ -375,8 +362,8 @@ def game_kwargs(
     settings: dict[str, float],
     *,
     rounds_played: int,
-    immich_service: ImmichService,
-    ml_service: MLService,
+    immich_service: ContentQueries,
+    ml_service: SimilarityQueries,
 ) -> dict[str, Any]:
     kwargs: dict[str, Any] = {"immich_service": immich_service, "ml_service": ml_service, "settings": settings}
     # Only the very first round needs the target explicitly - AlbumdleRound.from_payload already

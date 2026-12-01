@@ -20,7 +20,7 @@ import { ABOVE_RULER_BOTTOM_CLASS, RULER_BOTTOM_CLASS, TimelineRuler } from "./T
 const GAME_TYPE = GameType.Dateguessr
 const MODE = Mode.DaysToDate
 // Fallback only - the real total (admin-configurable) comes from
-// game.totalRounds, read off the backend's live GameOut.total_rounds.
+// game.config.total_rounds, read off the backend's live GameOut.config.
 const DEFAULT_TOTAL_ROUNDS = 5
 // Same reveal-hold duration as GeoguessrGame - the ruler's own reveal animation is a bit shorter
 // (TimelineRuler.tsx's REVEAL_ANIMATION_MS) but the player still needs a beat to read the
@@ -91,7 +91,7 @@ export function DateguessrGame({ coverUrl, hasRoundsView, daily = false }: GameC
   }
 
   if (screen === "error") {
-    return <ErrorScreen onRetry={startGame} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
   if (screen === "finished") {
@@ -138,7 +138,7 @@ export function DateguessrGame({ coverUrl, hasRoundsView, daily = false }: GameC
       <RoundBadge
         label={t("common.roundOf", {
           current: round.round_index,
-          total: game.totalRounds ?? DEFAULT_TOTAL_ROUNDS,
+          total: game.config.total_rounds ?? DEFAULT_TOTAL_ROUNDS,
         })}
       />
 
@@ -149,13 +149,15 @@ export function DateguessrGame({ coverUrl, hasRoundsView, daily = false }: GameC
         disabled={phase !== "guessing"}
       />
 
-      {phase === "guessing" && (
+      {/* Stays mounted while the guess is submitting, so its spinner shows; gone once revealed. */}
+      {phase !== "revealed" && (
         <div className={`fixed ${ABOVE_RULER_BOTTOM_CLASS} left-[18px] z-30 md:left-10`}>
           <Button
             variant="primary"
             className="px-6 py-3 shadow-card flex items-center justify-center gap-2"
             onClick={() => selectedDate && submitGuess(selectedDate)}
             disabled={selectedDate === null || busy}
+            loading={phase === "submitting"}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" strokeWidth="0">
               <path d="M12 1C8.13 1 5 4.13 5 8c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />

@@ -18,6 +18,9 @@ export interface AuthContextValue {
   login: (body: LoginIn) => Promise<User>
   register: (body: RegisterIn) => Promise<User>
   logout: () => Promise<void>
+  // Same as logout, but also ends the session on every other device (and stops their push
+  // notifications) - the backend revokes every token issued so far.
+  logoutEverywhere: () => Promise<void>
   // Profile edit page - both update the same account and refresh `user` with
   // the server's response, same pattern as login/register.
   updateProfile: (body: UpdateProfileIn) => Promise<User>

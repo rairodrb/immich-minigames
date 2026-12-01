@@ -14,13 +14,13 @@ from games.settings_spec import NO_REPEAT_DAYS_SPEC, SettingSpec
 SETTING_SPECS: dict[str, list[SettingSpec]] = {
     MODE_PERSON: [
         SettingSpec("starting_score", STARTING_SCORE, "int", 1, 10000),
-        SettingSpec("wrong_guess_penalty", WRONG_GUESS_PENALTY, "int", 0, 1000),
+        SettingSpec("wrong_guess_penalty", WRONG_GUESS_PENALTY, "int", 1, 1000),
         SettingSpec("asset_count_weight", PERSON_ASSET_COUNT_WEIGHT_EXPONENT, "float", 0, 1),
         SettingSpec("require_birth_date", 0, "bool", 0, 1),
     ],
     MODE_ALBUM: [
         SettingSpec("starting_score", STARTING_SCORE, "int", 1, 10000),
-        SettingSpec("wrong_guess_penalty", WRONG_GUESS_PENALTY, "int", 0, 1000),
+        SettingSpec("wrong_guess_penalty", WRONG_GUESS_PENALTY, "int", 1, 1000),
         SettingSpec("asset_count_weight", ALBUM_ASSET_COUNT_WEIGHT_EXPONENT, "float", 0, 1),
     ],
 }

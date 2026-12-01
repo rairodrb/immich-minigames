@@ -1,0 +1,66 @@
+"""Pydantic request/response DTOs for the auth endpoints (api/auth_api.py) - separate from
+persistence.users.UserModel so the password hash never has a path to the HTTP response."""
+
+from datetime import datetime
+from typing import Annotated
+from uuid import UUID
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
+
+from services.auth_service import normalize_email
+
+# EmailStr only lowercases the domain; the whole address is lowercased so `Foo@x.com` and
+# `foo@x.com` are one account (and one login rate-limit bucket).
+NormalizedEmail = Annotated[EmailStr, AfterValidator(normalize_email)]
+
+
+class RegisterIn(BaseModel):
+    email: NormalizedEmail
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_-]+$")
+    full_name: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=8, max_length=128)
+    # Required except for the very first account (see AuthService.
+    # _authorize_registration's bootstrap).
+    invite_code: str | None = None
+
+
+class LoginIn(BaseModel):
+    email: NormalizedEmail
+    password: str
+
+
+class UpdateProfileIn(BaseModel):
+    # Both optional - PATCH semantics, only the fields the client sends get changed (see
+    # AuthService.update_profile).
+    username: str | None = Field(default=None, min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_-]+$")
+    full_name: str | None = Field(default=None, min_length=1, max_length=100)
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class ResetPasswordIn(BaseModel):
+    # The admin-issued password_reset invite token (see api/admin_api.py's
+    # create_password_reset), not a current password - the caller is by definition logged out.
+    token: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class UpdateSkinIn(BaseModel):
+    # None clears the cosmetic skin (see AuthService.set_skin) - a Person id from the Immich
+    # library otherwise, validated against Immich in the route handler before being saved.
+    person_id: UUID | None
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    email: str
+    username: str
+    full_name: str
+    skin_person_id: UUID | None
+    is_admin: bool
+    created_at: datetime

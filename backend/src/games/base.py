@@ -77,7 +77,7 @@ class BaseGame(ABC):
         self.score = score
         self.finished = finished
         # This game_type's live admin-configurable values (services/game_settings_service.py),
-        # injected by GamesService. Read fresh on every request (see GamesService._game_kwargs),
+        # injected by GameFactory. Read fresh on every request (see GameFactory.kwargs_for),
         # never snapshotted onto a round, so a change takes effect on the very next round played
         # rather than only on new games.
         self._settings: Mapping[str, float] = settings or {}
@@ -90,33 +90,11 @@ class BaseGame(ABC):
     def current_round(self) -> BaseRound:
         return self.rounds[-1]
 
-    @property
-    def total_rounds(self) -> int | None:
-        """Live fixed round count, for games that have one (Geoguessr/Dateguessr) - None for every
-        other game. Overridden by whoever has it; see api/dto/common.py's GameOut for why this is
-        public. Living here (rather than an `isinstance` check in the DTO layer) is what lets each
-        game define this independently without the DTO layer knowing which games happen to share
-        the concept."""
-        return None
-
-    @property
-    def total_people(self) -> int | None:
-        """Live target headcount for WhosThatPerson - None for every other game. Same rationale as
-        total_rounds above."""
-        return None
-
-    @property
-    def face_box_growth(self) -> float | None:
-        """Live face-box expansion factor for WhosThatPerson - None for every other game. Same
-        rationale as total_rounds above."""
-        return None
-
-    @property
-    def answer_time_seconds(self) -> int | None:
-        """Live per-round answer window for Trivium - None for every other game. Same rationale as
-        total_rounds above: the frontend needs this to run its own countdown/timeout in sync with
-        whatever an admin has it configured to right now, not a hardcoded mirror of the default."""
-        return None
+    def client_config(self) -> dict[str, int | float]:
+        """Live, admin-configurable values the client needs to render this game (a round count, a
+        countdown length...), keyed by name - sent as GameOut.config. Each game decides its own
+        keys; most games need none."""
+        return {}
 
     def play_round(self, guess: Any) -> PlayRoundResult:
         if self.finished:

@@ -27,7 +27,18 @@ export default defineConfig({
         // Only the hashed bundle - logo.svg/icons/covers get their own StaleWhileRevalidate route
         // in sw.ts and index.html gets its own NetworkFirst route, so neither should also sit in
         // the precache list under a second identity.
-        globPatterns: ['assets/**/*.{js,css,woff,woff2}'],
+        //
+        // And not all of it: the precache downloads in full on the first visit, whatever the
+        // player ends up opening. Left out, and cached on first use instead by sw.ts's /assets/
+        // route:
+        // - .woff: fontsource ships it only as a fallback for browsers without woff2, and every
+        //   browser that can run this service worker supports woff2.
+        // - Font subsets other than latin/latin-ext: the UI languages (en/es/fr/de) never need
+        //   them; only a person or album name in another script does, and the browser fetches
+        //   those on demand through the font's unicode-range.
+        // - MapPicker: MapLibre alone is ~1 MB and only Geoguessr uses it.
+        globPatterns: ['assets/**/*.{js,css,woff2}'],
+        globIgnores: ['**/*-cyrillic-*', '**/*-vietnamese-*', '**/MapPicker-*'],
       },
       devOptions: {
         // Runs the real src/sw.ts (push/notificationclick included) against an empty precache

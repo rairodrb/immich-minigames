@@ -25,9 +25,7 @@ class TestCreateReport:
         assert entity_id in {r.entity_id for r in reports}
 
     def test_reason_incoherent_with_entity_type_returns_400(self, logged_client):
-        response = logged_client.post(
-            "/api/v1/reports", json=_payload(entity_type="person", reasons=["asset_date"])
-        )
+        response = logged_client.post("/api/v1/reports", json=_payload(entity_type="person", reasons=["asset_date"]))
 
         assert response.status_code == 400
 

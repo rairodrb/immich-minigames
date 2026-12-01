@@ -3,14 +3,19 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
 
 _REPO_ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=_REPO_ROOT_ENV_FILE, extra="ignore")
+    # hide_input_in_errors: a startup validation error (e.g. a too-short JWT_SECRET) must not print
+    # the secret it rejected into the logs.
+    model_config = SettingsConfigDict(env_file=_REPO_ROOT_ENV_FILE, extra="ignore", hide_input_in_errors=True)
 
     # The backend's single DB role (see scripts/bootstrap_db_role.py, which provisions it): read-only
     # on Immich's own database, full control on this app's own database. Never
@@ -29,6 +34,18 @@ class Settings(BaseSettings):
     db_app_database_name: str = "minigames"
     db_host: str = "localhost"
     db_port: int = 5432
+    # Upper bound on any single query against Immich's database (persistence/immich_db.py), so a
+    # runaway query can't hold a worker thread and load the Postgres Immich itself depends on
+    # indefinitely. Generous on purpose - a big library's legitimate aggregations over asset_face
+    # must fit. 0 disables it. Not applied to this app's own database: there, requests
+    # legitimately wait on pg_advisory_xact_lock while another one builds the daily challenge, and
+    # a statement timeout would cancel that wait.
+    immich_db_statement_timeout_seconds: int = Field(default=30, ge=0)
+
+    # Background thread that builds each day's daily challenges ahead of the first player
+    # (services/daily/pregen.py). On by default; off turns generation back into "first player of
+    # the day pays for it", nothing else changes. The test suite turns it off (tests/conftest.py).
+    daily_pregen_enabled: bool = True
 
     # Used to call Immich's own REST API (not Postgres) to serve image bytes - see
     # docs/ARCHITECTURE/IMMICH.md's "Dos formas de hablar con Immich". Create the key from Immich
@@ -45,8 +62,10 @@ class Settings(BaseSettings):
 
     # Signs/verifies this app's own login JWT (services/auth_service.py) - unrelated to Immich.
     # Generate with `openssl rand -hex 32`. Rotating it invalidates every existing session (no
-    # server-side session table to selectively revoke, see docs/ARCHITECTURE/BACKEND.md).
-    jwt_secret: str
+    # server-side session table to selectively revoke, see docs/ARCHITECTURE/BACKEND.md). At least
+    # 32 characters, or the backend refuses to start: HS256 is only as strong as this secret, and
+    # anyone who brute-forces it can mint a session for any account.
+    jwt_secret: str = Field(min_length=32)
     jwt_expire_days: int = 30
     # Whether the session cookie is marked Secure (HTTPS-only). False by default because the dev
     # stack and docker-compose.app.yml both serve plain HTTP - set to true if this is deployed
@@ -73,6 +92,8 @@ class Settings(BaseSettings):
     # already registered (via /signup) with this email, services/admin_bootstrap.py flips their
     # is_admin flag to True on every backend startup. If no such account exists yet, it's a no-op
     # (register normally first, then restart the backend). None/unset means no admin is managed.
+    # Never demotes: changing or clearing it leaves the previous admin as admin (see
+    # services/admin_bootstrap.py).
     admin_email: str | None = None
 
     # Registration is invite-only (services/invite_service.py), but the very first
@@ -100,17 +121,44 @@ class Settings(BaseSettings):
     # register e.g. http://localhost:8000/... and turn the backend into an SSRF proxy into its own
     # network. Comma-separated, `*.` prefix matches any subdomain. Covers every push service in
     # practice as of writing; override only to add a new one, never to open it up.
-    push_allowed_hosts: str = (
-        "*.googleapis.com,*.push.services.mozilla.com,web.push.apple.com,*.notify.windows.com"
-    )
+    push_allowed_hosts: str = "*.googleapis.com,*.push.services.mozilla.com,web.push.apple.com,*.notify.windows.com"
+
+    # The one timezone that decides "today" everywhere: which daily challenge is current, streaks,
+    # the daily/weekly leaderboard windows and the notification schedule (src/clock.py). An IANA
+    # name (e.g. America/Santiago). Unset: the process's own zone - the TZ env var, else the host's
+    # /etc/localtime, else UTC - so existing installs that only set TZ keep their behavior.
+    app_timezone: str | None = None
+
+    @field_validator("immich_server_url")
+    @classmethod
+    def _strip_trailing_slash(cls, value: str) -> str:
+        # Every caller appends a path starting with "/" - a trailing slash here would produce
+        # "//api/...".
+        return value.rstrip("/")
+
+    @field_validator("app_timezone")
+    @classmethod
+    def _valid_timezone(cls, value: str | None) -> str | None:
+        if value:
+            try:
+                ZoneInfo(value)
+            except (ZoneInfoNotFoundError, ValueError) as exc:
+                raise ValueError(f"unknown timezone {value!r} - use an IANA name like America/Santiago") from exc
+        return value or None
 
     # Two databases, one role. Deliberately no single `db_url` property: an ambiguous name pointing
     # at one of two databases is exactly the class of mistake the split exists to rule out.
     def _db_url(self, database: str) -> str:
-        return (
-            f"postgresql+psycopg://{self.db_app_username}:{self.db_app_password}"
-            f"@{self.db_host}:{self.db_port}/{database}"
-        )
+        # URL.create + render_as_string percent-encodes each part - interpolating the raw values
+        # would let a password containing "@", "/", ":" or "%" be misparsed as part of the host.
+        return URL.create(
+            "postgresql+psycopg",
+            username=self.db_app_username,
+            password=self.db_app_password,
+            host=self.db_host,
+            port=self.db_port,
+            database=database,
+        ).render_as_string(hide_password=False)
 
     @property
     def immich_db_url(self) -> str:
@@ -132,7 +180,7 @@ class Settings(BaseSettings):
         address (e.g. host.docker.internal) that would otherwise leak into a browser-facing
         response."""
         if self.immich_external_url is None:
-            return self.immich_server_url.rstrip("/")
+            return self.immich_server_url
         return self.immich_external_url.rstrip("/") or None
 
     @property

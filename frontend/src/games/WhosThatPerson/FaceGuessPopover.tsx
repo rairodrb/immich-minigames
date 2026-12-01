@@ -60,6 +60,7 @@ export function FaceGuessPopover({ style, onGuess, onClose }: FaceGuessPopoverPr
   return (
     <div
       ref={containerRef}
+      role="presentation"
       onClick={(e) => e.stopPropagation()}
       style={style}
       className="z-40 rounded-2xl border border-line bg-surface p-2 shadow-card"

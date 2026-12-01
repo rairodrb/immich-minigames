@@ -1,10 +1,11 @@
 import type { ReactNode } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
 
 import { setNotificationLanguage } from "../api/notifications"
 import { SegmentedControl } from "../games/shared/SegmentedControl"
-import i18n, { loadLanguage } from "../i18n"
+import i18n, { loadLanguage, saveLanguagePreference } from "../i18n"
 import type { ThemePreference } from "../theme/themeContext"
 import { useTheme } from "../theme/useTheme"
 import { NotificationsCard } from "./NotificationsCard"
@@ -38,34 +39,45 @@ function BackArrowIcon() {
 }
 
 function LanguageSelector() {
+  const { t } = useTranslation()
+  // The bundle for the chosen language couldn't be fetched (offline, say). The select itself stays
+  // on the current language - it follows i18n.language, which never changed.
+  const [loadFailed, setLoadFailed] = useState(false)
   const current = (["en", "es", "fr", "de"].includes(i18n.language) ? i18n.language : "en") as "en" | "es" | "fr" | "de"
 
   function handleChange(lang: "en" | "es" | "fr" | "de") {
     // Loaded on demand (see i18n/index.ts) - awaited here so switching to a
     // language not loaded yet doesn't flash the fallback language while its bundle fetches.
-    void loadLanguage(lang).then(() => {
-      localStorage.setItem("minigames-lang", lang)
-      i18n.changeLanguage(lang)
-      // Keeps push notification copy (composed server-side, see api/dto/notifications.py's
-      // SetLanguageIn) in sync with the UI language - best-effort: the interface's own language
-      // switch can't depend on this backend call succeeding, and the worst case is just today's
-      // pre-existing gap (push stays in the old language until this succeeds).
-      setNotificationLanguage(lang).catch(() => {})
-    })
+    setLoadFailed(false)
+    loadLanguage(lang).then(
+      () => {
+        saveLanguagePreference(lang)
+        i18n.changeLanguage(lang)
+        // Keeps push notification copy (composed server-side, see api/dto/notifications.py's
+        // SetLanguageIn) in sync with the UI language - best-effort: the interface's own language
+        // switch can't depend on this backend call succeeding, and the worst case is that push stays
+        // in the previous language until a later change gets through.
+        setNotificationLanguage(lang).catch(() => {})
+      },
+      () => setLoadFailed(true),
+    )
   }
 
   return (
-    <select
-      value={current}
-      onChange={(e) => handleChange(e.target.value as "en" | "es" | "fr" | "de")}
-      className="h-11 w-full cursor-pointer rounded-xl border border-line-soft bg-surface px-3.5 text-[15px] font-semibold text-ink outline-none transition-colors hover:bg-hover-tint focus:border-primary"
-    >
-      {(["en", "es", "fr", "de"] as const).map((lang) => (
-        <option key={lang} value={lang}>
-          {LANGUAGE_LABELS[lang]}
-        </option>
-      ))}
-    </select>
+    <>
+      <select
+        value={current}
+        onChange={(e) => handleChange(e.target.value as "en" | "es" | "fr" | "de")}
+        className="h-11 w-full cursor-pointer rounded-xl border border-line-soft bg-surface px-3.5 text-[15px] font-semibold text-ink outline-none transition-colors hover:bg-hover-tint focus:border-primary"
+      >
+        {(["en", "es", "fr", "de"] as const).map((lang) => (
+          <option key={lang} value={lang}>
+            {LANGUAGE_LABELS[lang]}
+          </option>
+        ))}
+      </select>
+      {loadFailed && <p className="mt-2 text-sm text-danger">{t("settings.languageError")}</p>}
+    </>
   )
 }
 
@@ -89,8 +101,8 @@ export function SettingCard({ label, children }: { label: string; children: Reac
   )
 }
 
-// Standalone settings page (roadmap #g) - language/theme controls moved here out of
-// menu/UserMenu.tsx's popover, which now just links to this page. Same page shell as
+// Standalone settings page - language/theme controls live here rather than in
+// menu/UserMenu.tsx's popover, which just links to this page. Same page shell as
 // admin/AdminPage.tsx (sticky header + back link, max-w-3xl main) so it reads as a peer page.
 export function SettingsPage() {
   const { t } = useTranslation()

@@ -2,6 +2,7 @@ import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "./Button"
+import { useBackdropDismiss } from "./useBackdropDismiss"
 
 interface ShareModalProps {
   text: string
@@ -15,6 +16,7 @@ interface ShareModalProps {
 // the button is a one-click convenience that works whenever the Clipboard API is available.
 // Visual shell copied from auth/RecentGamesModal.tsx's overlay/card pattern.
 export function ShareModal({ text, onClose }: ShareModalProps) {
+  const backdrop = useBackdropDismiss(onClose)
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -32,10 +34,11 @@ export function ShareModal({ text, onClose }: ShareModalProps) {
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-6 animate-[modal-backdrop-in_200ms_ease-out]"
-      onClick={onClose}
+      {...backdrop}
     >
       <div
         className="w-full max-w-md rounded-2xl border border-line-soft bg-surface p-6 shadow-card animate-[modal-card-in_260ms_ease-out]"
+        role="presentation"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-bold text-ink">{t("daily.share.button")}</h2>

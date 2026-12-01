@@ -1,5 +1,5 @@
-"""Shared FastAPI dependencies used by more than one router (api/api.py, api/auth_api.py,
-api/daily_api.py)."""
+"""Shared FastAPI dependencies used by more than one router (api/games_api.py, api/media_api.py,
+api/auth_api.py, api/daily_api.py, ...)."""
 
 from collections.abc import Iterator
 from functools import lru_cache
@@ -11,9 +11,10 @@ from sqlalchemy.orm import Session
 from config import Settings, get_settings
 from persistence.base import get_session_factory
 from persistence.games_repository import GameRepository
-from services.daily_challenge_service import DailyChallengeService
-from services.daily_games_service import DailyGamesService
-from services.daily_settings import DailySettingsService
+from services.daily.challenge_service import DailyChallengeService
+from services.daily.games_service import DailyGamesService
+from services.daily.pregen import DailyPregenRunner
+from services.daily.settings import DailySettingsService
 from services.embedding_jobs import EmbeddingJobRunner
 from services.game_factory import GameFactory
 from services.game_settings_service import GameSettingsService
@@ -36,7 +37,9 @@ def get_db_session(request: Request) -> Iterator[Session]:
     # a UserModel loaded on that session, and a route that mutates it (e.g. change_password) needs
     # it attached to the *same* session it calls session.commit() on, or the mutation is silently
     # lost on a detached object nothing ever flushes. The middleware owns closing this one (after
-    # the whole request finishes, in its own finally) - only open+close a fresh session here for
+    # the whole request finishes, in its own finally). It arrives with no connection checked out
+    # (the middleware commits right after the lookup), so a route that never queries again holds
+    # none while it runs. Only open+close a fresh session here for
     # the few allow-listed routes the middleware never touches at all (login/register/etc).
     existing = getattr(request.state, "db_session", None)
     if existing is not None:
@@ -50,9 +53,8 @@ def get_db_session(request: Request) -> Iterator[Session]:
         session.close()
 
 
-# Here (not api/api.py) so api/auth_api.py can also depend on ImmichService (to validate a
-# skin's person_id, see PUT /auth/me/skin) without a circular import - api.py already imports
-# auth_api.py's router, so the reverse import would loop.
+# Shared by the media/game routes and api/auth_api.py (which validates a skin's person_id, see
+# PUT /auth/me/skin).
 @lru_cache(maxsize=1)
 def get_immich_service() -> ImmichService:
     return ImmichService()
@@ -63,10 +65,9 @@ def get_ml_service() -> MLService:
     return MLService()
 
 
-# Here (not private to a future api/admin_workers_api.py) so main.py's lifespan can also depend on
-# it (to cancel + join on shutdown) without importing an api/*_api.py router module for it. Reuses
-# get_ml_service()'s single memoized instance (see EmbeddingJobRunner's own docstring for why a
-# second, unmemoized MLService() here would mean a second pair of connection pools).
+# Here (not private to api/admin_workers_api.py) so main.py's lifespan can also depend on it (to
+# cancel + join on shutdown) without importing an api/*_api.py router module for it. Reuses
+# get_ml_service()'s single memoized instance (see EmbeddingJobRunner's own docstring for why).
 @lru_cache(maxsize=1)
 def get_embedding_job_runner() -> EmbeddingJobRunner:
     return EmbeddingJobRunner(get_ml_service())
@@ -101,7 +102,14 @@ def get_notifications_service(
 # pools that would otherwise sit idle next to the ones every request already uses.
 @lru_cache(maxsize=1)
 def get_notification_runner() -> NotificationRunner:
-    return NotificationRunner(_session_factory, get_settings(), get_immich_service(), get_ml_service())
+    return NotificationRunner(_session_factory, get_settings(), get_immich_service())
+
+
+# Same reasoning as get_notification_runner above: main.py's lifespan starts/stops it, and it reuses
+# the memoized ImmichService instead of a second connection pool.
+@lru_cache(maxsize=1)
+def get_daily_pregen_runner() -> DailyPregenRunner:
+    return DailyPregenRunner(_session_factory, get_immich_service(), enabled=get_settings().daily_pregen_enabled)
 
 
 def get_game_factory(
@@ -113,9 +121,7 @@ def get_game_factory(
     return GameFactory(session, immich_service, ml_service, GameSettingsService(session), reports_service)
 
 
-# Here (not private to api/api.py) so api/daily_api.py can also depend on it without api.py <->
-# daily_api.py becoming a circular import (api.py already imports daily_api.py's router to mount
-# it).
+# Here (not private to api/games_api.py) because api/daily_api.py depends on it too.
 def get_games_service(
     repository: Annotated[GameRepository, Depends(get_game_repository)],
     factory: Annotated[GameFactory, Depends(get_game_factory)],

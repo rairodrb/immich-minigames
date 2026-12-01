@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom"
 
 import { personThumbnailUrl } from "../api/games"
 import { useAuth } from "../auth/useAuth"
+import { useQueuedThumbnail } from "../games/shared/thumbnailQueue"
 
 function UserIcon() {
   return (
@@ -23,27 +24,20 @@ function UserIcon() {
   )
 }
 
-// Cosmetic skin - same img+onError fallback convention as
-// games/shared/PersonAvatar.tsx, just sized to fill this button's existing circle instead of
-// that component's own fixed h-10/md:h-14 sizing. Rendered with `key={personId}` by the caller so
-// switching skins resets `failed` instead of keeping a stale placeholder around.
+// Cosmetic skin - same thumbnail-queue convention as games/shared/PersonAvatar.tsx (retries
+// with backoff instead of giving up on the first error), just sized to fill this button's existing
+// circle instead of that component's own fixed h-10/md:h-14 sizing. Empty while loading rather
+// than flashing the generic icon first.
 function SkinAvatar({ personId }: { personId: string }) {
-  const [failed, setFailed] = useState(false)
+  const { url, failed } = useQueuedThumbnail(personThumbnailUrl(personId))
   if (failed) return <UserIcon />
-  return (
-    <img
-      src={personThumbnailUrl(personId)}
-      alt=""
-      onError={() => setFailed(true)}
-      className="h-full w-full rounded-full object-cover"
-    />
-  )
+  if (!url) return null
+  return <img src={url} alt="" className="h-full w-full rounded-full object-cover" />
 }
 
-// Replaces AppHeader's old inline "Log in"/username link with a circular trigger that opens a
-// popover holding the account-adjacent nav links (profile, settings, admin panel) - language/theme
-// moved out to their own settings page (roadmap #g), reached via the "Settings" row here rather
-// than living inline in this popover.
+// AppHeader's circular account trigger, opening a popover with the account-adjacent nav links
+// (profile, settings, admin panel). Language/theme live on their own settings page, reached via the
+// "Settings" row here rather than inline in this popover.
 export function UserMenu() {
   const { t } = useTranslation()
   const { user } = useAuth()

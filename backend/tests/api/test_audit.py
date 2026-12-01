@@ -11,8 +11,8 @@ from uuid import UUID
 import pytest
 from conftest import mint_invite_code
 
-from audit import audit
-from logging_setup import JsonFormatter
+from observability.audit import audit
+from observability.logging_setup import JsonFormatter
 from persistence.users import UserModel
 
 

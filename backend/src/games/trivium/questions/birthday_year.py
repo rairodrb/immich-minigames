@@ -6,17 +6,11 @@ distractors correspond to an actual person, so a familiar face can't be used to 
 import random
 from uuid import UUID
 
-from games.trivium.questions._shared import LIBRARY_SAMPLE_LIMIT, pick_distractor_years
+from games.ports import ContentQueries
+from games.trivium.questions._shared import pick_distractor_years
 from games.trivium.questions.base import GeneratedQuestion, MediaSpec
-from services.immich import ContentQueries
 
 KIND = "birthday_year"
-
-
-def _birth_years(immich_service: ContentQueries) -> list[int]:
-    # with_birthdate=True already filters out anyone with no birth_date, so it's never None here.
-    persons = immich_service.get_persons(named_only=True, with_birthdate=True, limit=LIBRARY_SAMPLE_LIMIT)
-    return [p.birth_date.year for p in persons]
 
 
 class BirthYearQuestion:
@@ -32,12 +26,14 @@ class BirthYearQuestion:
         # with_birthdate=True already filters out anyone with no birth_date, so it's never None here.
         correct_year = subject.birth_date.year
 
-        years = _birth_years(immich_service)
-        # A closed range of >= 4 distinct integer years always has >= 3 other than whichever one
-        # is correct - exactly what pick_distractor_years needs to terminate.
-        if not years or max(years) - min(years) < 3:
+        # The library-wide span distractors are drawn from - a range, not every birth year, since
+        # its two ends are all pick_distractor_years needs.
+        year_range = immich_service.get_birth_year_range()
+        if year_range is None:
             return None
-        distractor_years = pick_distractor_years(correct_year, min(years), max(years))
+        distractor_years = pick_distractor_years(correct_year, *year_range)
+        if distractor_years is None:
+            return None
 
         alternatives: list[int] = [*distractor_years, correct_year]
         random.shuffle(alternatives)
@@ -48,6 +44,6 @@ class BirthYearQuestion:
             params={"person_id": str(subject.id), "person_name": subject.name},
             alternatives=alternatives,
             correct_index=alternatives.index(correct_year),
-            # Confirmed by the owner: show the subject's face here too, not just the name.
+            # Show the subject's face too, not just the name.
             media=MediaSpec(kind="person_thumbnail", person_id=subject.id),
         )

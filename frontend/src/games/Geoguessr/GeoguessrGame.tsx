@@ -20,7 +20,7 @@ import { MapPicker } from "./MapPicker"
 const GAME_TYPE = GameType.Geoguessr
 const MODE = Mode.DistanceBetweenGuess
 // Fallback only - the real total (admin-configurable) comes from
-// game.totalRounds, read off the backend's live GameOut.total_rounds.
+// game.config.total_rounds, read off the backend's live GameOut.config.
 const DEFAULT_TOTAL_ROUNDS = 5
 // Longer than MoreOrLess's own REVEAL_HOLD_MS (1400ms) - there's more to take in here (the map's
 // own 600ms fitBounds animation, plus reading both the score and the distance).
@@ -93,7 +93,7 @@ export function GeoguessrGame({ coverUrl, hasRoundsView, daily = false }: GameCo
   }
 
   if (screen === "error") {
-    return <ErrorScreen onRetry={startGame} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
   if (screen === "finished") {
@@ -145,7 +145,7 @@ export function GeoguessrGame({ coverUrl, hasRoundsView, daily = false }: GameCo
       <RoundBadge
         label={t("common.roundOf", {
           current: round.round_index,
-          total: game.totalRounds ?? DEFAULT_TOTAL_ROUNDS,
+          total: game.config.total_rounds ?? DEFAULT_TOTAL_ROUNDS,
         })}
       />
 
@@ -157,13 +157,15 @@ export function GeoguessrGame({ coverUrl, hasRoundsView, daily = false }: GameCo
         forceExpanded={revealed}
       />
 
-      {phase === "guessing" && (
+      {/* Stays mounted while the guess is submitting, so its spinner shows; gone once revealed. */}
+      {phase !== "revealed" && (
         <div className="fixed bottom-[18px] left-[18px] z-30 md:bottom-7 md:left-10">
           <Button
             variant="primary"
             className="px-6 py-3 shadow-card flex items-center justify-center gap-2"
             onClick={() => pin && submitGuess(pin)}
             disabled={pin === null || busy}
+            loading={phase === "submitting"}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" strokeWidth="0">
               <path d="M12 1C8.13 1 5 4.13 5 8c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />

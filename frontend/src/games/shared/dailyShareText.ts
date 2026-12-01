@@ -43,7 +43,7 @@ function whosThatPersonCorrectTotal(game: GameOut): { correct: number; total: nu
     (sum, round) => sum + round.faces.filter((f) => f.correct === true).length,
     0,
   )
-  const total = game.total_people ?? rounds.reduce((sum, round) => sum + round.faces.length, 0)
+  const total = game.config.total_people ?? rounds.reduce((sum, round) => sum + round.faces.length, 0)
   return { correct, total }
 }
 

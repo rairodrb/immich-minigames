@@ -21,9 +21,8 @@ class TestPickDistractorYears:
             assert all(1990 <= year <= 2010 for year in distractors)
 
     def test_works_at_the_minimum_generatable_span(self):
-        # BirthYearQuestion.generate() only proceeds past its own range check when
-        # max_year - min_year >= 3, i.e. exactly 4 distinct integer years total - the tightest
-        # case that must still terminate.
+        # Exactly 4 distinct integer years total - the tightest range that still holds 3 years
+        # other than the correct one.
         for _ in range(200):
             distractors = pick_distractor_years(correct_year=2000, min_year=2000, max_year=2003)
             assert sorted({*distractors, 2000}) == [2000, 2001, 2002, 2003]
@@ -33,6 +32,31 @@ class TestPickDistractorYears:
             distractors = pick_distractor_years(correct_year=1990, min_year=1990, max_year=2010)
             assert len(set(distractors)) == 3
             assert 1990 not in distractors
+
+    def test_returns_none_when_the_range_holds_fewer_than_three_other_years(self):
+        assert pick_distractor_years(correct_year=2000, min_year=2000, max_year=2002) is None
+        assert pick_distractor_years(correct_year=2000, min_year=2000, max_year=2000) is None
+
+    def test_terminates_when_correct_year_is_far_outside_the_range(self):
+        # The subject and the range come from separate queries, so an outlier answer (a mistyped
+        # birth year) can sit well outside the range - this used to loop forever.
+        for _ in range(200):
+            distractors = pick_distractor_years(correct_year=1950, min_year=1990, max_year=2020)
+            assert len(set(distractors)) == 3
+            assert 1950 not in distractors
+            assert all(1950 <= year <= 2020 for year in distractors)
+
+    def test_an_outside_answer_can_widen_a_too_narrow_range_into_a_usable_one(self):
+        # min == max on its own has no room, but widened to include the answer it does.
+        distractors = pick_distractor_years(correct_year=1995, min_year=2000, max_year=2000)
+        assert distractors is not None
+        assert len(set(distractors)) == 3
+        assert all(1995 < year <= 2000 for year in distractors)
+
+    def test_prefers_years_close_to_the_correct_one(self):
+        for _ in range(200):
+            distractors = pick_distractor_years(correct_year=2000, min_year=1900, max_year=2100)
+            assert all(abs(year - 2000) <= 2 for year in distractors)
 
 
 class TestPickDayMonthDistractors:
@@ -46,7 +70,7 @@ class TestPickDayMonthDistractors:
             assert (correct.month, correct.day) not in keys
 
     def test_the_month_actually_varies_too_not_just_the_day(self):
-        # Confirmed by the owner: this type has no year to vary, so both fields it does have
+        # This type has no year to vary, so both fields it does have
         # (day and month) should move - a too-narrow window would rarely, if ever, cross into a
         # different month.
         correct = date(2001, 6, 15)
@@ -104,7 +128,7 @@ class TestPickFullDateDistractors:
         assert months_seen != {correct.month}
 
     def test_the_year_sometimes_differs_but_never_by_more_than_one(self):
-        # Confirmed by the owner: this is the most specific of the three birthday_* types, so its
+        # This is the most specific of the three birthday_* types, so its
         # year noise is the tightest (+/-1) - unlike birthday_year's own wider spread.
         correct = date(2001, 6, 15)
         years_seen = set()

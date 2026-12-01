@@ -33,6 +33,7 @@ function game(type: string, rounds: RoundOut[] = [], overrides: Partial<GameOut>
     mode: "whatever",
     score: 1234,
     finished: true,
+    config: {},
     rounds,
     daily_challenge_date: "2026-08-13",
     ...overrides,
@@ -121,7 +122,7 @@ const gamesByType: Record<GameType, GameOut> = {
   [GameType.WhosThatPerson]: game(
     GameType.WhosThatPerson,
     [whosThatPersonRound([face(true), face(false)])],
-    { total_people: 2 },
+    { config: { total_people: 2 } },
   ),
   [GameType.Timeline]: game(GameType.Timeline, [], { score: 7 }),
   [GameType.Trivium]: game(GameType.Trivium, [], { score: 250 }),
@@ -213,7 +214,7 @@ describe("buildDailyShareBody", () => {
     buildDailyShareBody(
       t,
       game(GameType.WhosThatPerson, [whosThatPersonRound([face(true), face(false)])], {
-        total_people: 9,
+        config: { total_people: 9 },
       }),
     )
     expect(optsFor("daily.share.whosThatPerson")).toEqual({ correct: 1, total: 9 })
@@ -226,7 +227,7 @@ describe("buildDailyShareBody", () => {
       game(
         GameType.WhosThatPerson,
         [whosThatPersonRound([face(true), face(false)]), whosThatPersonRound([face(true)])],
-        { total_people: null },
+        { config: {} },
       ),
     )
     expect(optsFor("daily.share.whosThatPerson")).toEqual({ correct: 2, total: 3 })

@@ -54,7 +54,7 @@ function AnimatedClueCell({ clue, revealed }: { clue: ClueResult; revealed: bool
 }
 
 // Albumdle's guess-reveal sequence - mirrors games/Immichdle/AnimatedGuessRow.tsx exactly, with
-// the dominant-face tile (not a ClueCell) revealed in its ROADMAP.md-ordered position (3rd) rather
+// the dominant-face tile (not a ClueCell) revealed in its fixed position (3rd) rather
 // than always first - see AlbumGuessTable.tsx for the same column order in the static table.
 export function AlbumAnimatedGuessRow({ round, onDone }: AlbumAnimatedGuessRowProps) {
   const [phase, setPhase] = useState<RowPhase>("entering")

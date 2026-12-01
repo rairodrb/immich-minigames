@@ -11,6 +11,7 @@ import { Button } from "./Button"
 import { PersonAvatar } from "./PersonAvatar"
 import { REASONS_FOR_KIND, reasonLabelKey } from "./reportReasons"
 import { Spinner } from "./Spinner"
+import { useBackdropDismiss } from "./useBackdropDismiss"
 
 const NOTE_MAX_LENGTH = 200
 
@@ -32,7 +33,7 @@ function formatDate(value: string, language: string): string {
 
 const PERSONS_PREVIEW_COUNT = 1
 
-// One name per line (confirmed by the owner - stacked, not comma-joined on one line); collapsed to
+// One name per line (stacked, not comma-joined on one line, so each name scans on its own); collapsed to
 // just PERSONS_PREVIEW_COUNT by default, "show N more" expands the rest in place instead of
 // truncating with an ellipsis - a name list is exactly the kind of content a player would want to
 // actually read (e.g. to recognize whose face is mislabeled), not just know exists.
@@ -86,7 +87,7 @@ function ContextPanel({ kind, id, context }: { kind: ReportEntity; id: string; c
   if (kind === ReportEntity.Album) {
     return (
       <div className="flex items-center gap-3">
-        <PersonAvatar src={albumThumbnailUrl(id)} alt="" size="md" />
+        <PersonAvatar src={albumThumbnailUrl(id, "thumbnail")} alt="" size="md" />
         <div className="min-w-0">
           {context.name && <p className="truncate font-semibold text-ink">{context.name}</p>}
           {context.start_date && context.end_date && (
@@ -103,7 +104,7 @@ function ContextPanel({ kind, id, context }: { kind: ReportEntity; id: string; c
   const place = [context.city, context.country].filter(Boolean).join(", ")
   return (
     <div className="flex items-start gap-3">
-      <PersonAvatar src={assetThumbnailUrl(id)} alt="" size="md" />
+      <PersonAvatar src={assetThumbnailUrl(id, "thumbnail")} alt="" size="md" />
       <div className="min-w-0 flex-1 text-sm text-muted">
         {hasLocation && (
           <p>
@@ -128,6 +129,7 @@ function ContextPanel({ kind, id, context }: { kind: ReportEntity; id: string; c
 // top of the whole page. Neither ShareModal nor ConfirmExitModal ever opens from inside a
 // z-indexed ancestor, so they don't need this.
 export function ReportModal({ kind, id, onClose }: ReportModalProps) {
+  const backdrop = useBackdropDismiss(onClose)
   const { t } = useTranslation()
   const [selected, setSelected] = useState<Set<ReportReason>>(new Set())
   const [note, setNote] = useState("")
@@ -183,10 +185,11 @@ export function ReportModal({ kind, id, onClose }: ReportModalProps) {
     <div
       data-report-modal
       className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-6"
-      onClick={onClose}
+      {...backdrop}
     >
       <div
         className="w-full max-w-sm rounded-2xl border border-line-soft bg-surface p-6 shadow-card"
+        role="presentation"
         onClick={(e) => e.stopPropagation()}
       >
         {sent ? (

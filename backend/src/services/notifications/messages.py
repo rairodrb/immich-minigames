@@ -131,9 +131,7 @@ def birthdays(language: str, entries: list[BirthdayEntry]) -> PushMessage:
 
 def album_anniversary(language: str, entries: list[AlbumAnniversaryEntry]) -> PushMessage:
     if len(entries) == 1:
-        body = _string(language, "album_anniversary_body_one").format(
-            name=entries[0].name, years=entries[0].years_ago
-        )
+        body = _string(language, "album_anniversary_body_one").format(name=entries[0].name, years=entries[0].years_ago)
     else:
         body = _string(language, "album_anniversary_body_many").format(count=len(entries))
     return PushMessage(_string(language, "album_anniversary_title"), body)

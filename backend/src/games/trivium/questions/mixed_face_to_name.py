@@ -7,8 +7,8 @@ import random
 from uuid import UUID
 
 from domain.person import Person
+from games.ports import ContentQueries
 from games.trivium.questions.base import GeneratedQuestion, MediaSpec
-from services.immich import ContentQueries
 
 KIND = "mixed_face_to_name"
 

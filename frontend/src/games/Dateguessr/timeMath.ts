@@ -23,7 +23,7 @@ export function isoFromDayIndex(dayIndex: number): string {
 }
 
 export function dayIndexFromIso(iso: string): number {
-  const [y, m, d] = iso.split("-").map(Number)
+  const [y = NaN, m = NaN, d = NaN] = iso.split("-").map(Number)
   return dayIndexOf(y, m - 1, d)
 }
 

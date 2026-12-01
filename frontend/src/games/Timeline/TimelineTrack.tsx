@@ -104,11 +104,16 @@ export function TimelineTrack({
       className={`flex w-full items-center overflow-x-auto px-4 py-3 [scrollbar-width:thin] md:px-8 ${TRACK_GAP_CLASS}`}
     >
       {Array.from({ length: cards.length + 1 }, (_, gapIndex) => gapIndex).map((gapIndex) => {
+        const card = cards[gapIndex]
         const highlighted = selectedSlot === gapIndex || markerSlot === gapIndex
         const gapWidthClass =
           hideNeutralGaps && !highlighted ? GAP_NEUTRAL_WIDTH_CLASS : GAP_FULL_WIDTH_CLASS[cardSize]
         return (
-          <div key={`slot-${gapIndex}`} className="flex flex-none items-center">
+          // Keyed by the card the slot carries, not by its index: inserting a card shifts every
+          // later index by one, and an index key would hand each of those slots a different card,
+          // remounting all of them. The last slot (a gap with no card after it) is the only one
+          // without an asset.
+          <div key={card?.assetId ?? "slot-end"} className="flex flex-none items-center">
             <div
               ref={(el) => setRef("gap", gapIndex, el)}
               className={`flex flex-none items-center justify-center ${GAP_HEIGHT_CLASS[cardSize]} ${gapWidthClass}`}
@@ -133,20 +138,20 @@ export function TimelineTrack({
                 )}
               </button>
             </div>
-            {cards[gapIndex] && (
+            {card && (
               <div
                 ref={(el) => setRef("card", gapIndex, el)}
-                className={cards[gapIndex].visible === false ? "opacity-0" : ""}
+                className={card.visible === false ? "opacity-0" : ""}
               >
                 <TimelineCard
-                  key={cards[gapIndex].assetId}
-                  assetId={cards[gapIndex].assetId}
-                  date={cards[gapIndex].date}
+                  key={card.assetId}
+                  assetId={card.assetId}
+                  date={card.date}
                   size={cardSize as TimelineCardSize}
-                  variant={cards[gapIndex].variant ?? "default"}
-                  badge={cards[gapIndex].badge}
-                  actions={cards[gapIndex].actions}
-                  onClick={onCardClick ? () => onCardClick(cards[gapIndex].assetId) : undefined}
+                  variant={card.variant ?? "default"}
+                  badge={card.badge}
+                  actions={card.actions}
+                  onClick={onCardClick ? () => onCardClick(card.assetId) : undefined}
                 />
               </div>
             )}

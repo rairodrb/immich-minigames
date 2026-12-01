@@ -73,7 +73,5 @@ class TestDecideDailyNotification:
         decision = decide_daily_notification([_GEO, _TIMELINE], [_GEO, _TIMELINE], {_GEO: 4, _TIMELINE: 4})
         assert decision.game_type == GEOGUESSR_TYPE
 
-        decision_reversed = decide_daily_notification(
-            [_TIMELINE, _GEO], [_TIMELINE, _GEO], {_TIMELINE: 4, _GEO: 4}
-        )
+        decision_reversed = decide_daily_notification([_TIMELINE, _GEO], [_TIMELINE, _GEO], {_TIMELINE: 4, _GEO: 4})
         assert decision_reversed.game_type == GEOGUESSR_TYPE

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
-import { getGame, personThumbnailUrl, playRound } from "../../api/games"
+import { personThumbnailUrl, playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
 import type { GameOut, RoundOut } from "../../api/types/common"
 import type { ImmichdleRoundOut, PersondleRevealOut } from "../../api/types/immichdle"
@@ -20,10 +20,9 @@ const MODE = Mode.Person
 
 // This component only ever creates/plays "immichdle" games in the "person" mode, so a mismatched
 // game_type/mode here means the backend returned something unexpected - the error screen (via
-// useGameSession's applyGame contract), not a thrown exception (D-4: this used to throw via an
-// assertImmichdle, the odd one out next to every other game's type-guard convention). The `mode`
-// check (not just game_type) is required now that Albumdle (roadmap #14) shares the same
-// game_type with a differently-shaped round - see api/types/immichdle.ts's mode field.
+// useGameSession's applyGame contract), not a thrown exception - the same type-guard convention
+// every other game uses. The `mode` check (not just game_type) is required because Albumdle shares
+// the same game_type with a differently-shaped round - see api/types/immichdle.ts's mode field.
 function isImmichdleRound(round: RoundOut): round is ImmichdleRoundOut {
   return round.game_type === GameType.Immichdle && round.mode === Mode.Person
 }
@@ -53,11 +52,9 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
   const [history, setHistory] = useState<ImmichdleRoundOut[]>([])
   // The guess-reveal sequence. `animatingRoundId` is the row
   // GuessTable/AnimatedGuessRow is currently running its own entrance/reveal timers for; the effect
-  // below only advances past it once that row reports done *and* (only relevant when this was the
-  // game's last guess) the target-person fetch below has also resolved - whichever finishes last.
+  // below only advances past it once that row reports done.
   const [animatingRoundId, setAnimatingRoundId] = useState<string | null>(null)
   const [rowAnimationDone, setRowAnimationDone] = useState(false)
-  const [targetFetchDone, setTargetFetchDone] = useState(true)
   // Stable reference across renders that don't change history - PersonSearchInput's debounced
   // search effect depends on excludeIds by reference (see its own docstring, and the other
   // consumers - EditProfilePage/AdminUserRow/FaceGuessPopover - that already follow this
@@ -74,8 +71,8 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
   function applyGame(g: GameOut, _isResume: boolean): boolean {
     const answered = g.rounds.slice(0, -1)
     if (!answered.every(isImmichdleRound)) return false
-    const pending = g.rounds[g.rounds.length - 1]
-    if (!isImmichdleRound(pending)) return false
+    const pending = g.rounds.at(-1)
+    if (!pending || !isImmichdleRound(pending)) return false
     setGame({
       id: g.id,
       score: g.score,
@@ -88,13 +85,12 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
     setHistory([...answered].reverse())
     setAnimatingRoundId(null)
     setRowAnimationDone(false)
-    setTargetFetchDone(true)
     return true
   }
 
   function hydrateFinishedDaily(g: GameOut): boolean {
-    const lastRound = g.rounds[g.rounds.length - 1]
-    if (!isImmichdleRound(lastRound)) return false
+    const lastRound = g.rounds.at(-1)
+    if (!lastRound || !isImmichdleRound(lastRound)) return false
     setGame({
       id: g.id,
       score: g.score,
@@ -141,7 +137,17 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
         setHistory((h) => [answeredRound, ...h])
         setGame((g) =>
           g
-            ? { ...g, score: result.score, finished: result.finished, won: result.correct === true }
+            ? {
+                ...g,
+                score: result.score,
+                finished: result.finished,
+                won: result.correct === true,
+                // Only set on the guess that finished the game - nothing to reveal before that.
+                ...(isPersondleReveal(result.reveal) && {
+                  targetName: result.reveal.person_name,
+                  targetPersonId: result.reveal.person_id,
+                }),
+              }
             : g,
         )
         setPendingRoundId(result.next_round ? result.next_round.id : null)
@@ -154,33 +160,6 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
         // watcher effect below advances the screen once it reports done.
         setAnimatingRoundId(answeredRound.id)
         setRowAnimationDone(false)
-
-        // The target-person fetch runs in parallel with that animation instead of blocking before
-        // it (so the row doesn't sit frozen waiting on the network) - only relevant when this guess
-        // just finished the game; otherwise there's nothing to fetch and the row alone gates the
-        // watcher effect below.
-        if (result.finished) {
-          setTargetFetchDone(false)
-          getGame(game.id)
-            .then((finalState) => {
-              if (!isCurrent(token)) return
-              setGame((g) =>
-                g
-                  ? {
-                      ...g,
-                      targetName: isPersondleReveal(finalState.reveal) ? finalState.reveal.person_name : null,
-                      targetPersonId: isPersondleReveal(finalState.reveal) ? finalState.reveal.person_id : null,
-                    }
-                  : g,
-              )
-              setTargetFetchDone(true)
-            })
-            .catch(() => {
-              if (isCurrent(token)) setScreen("error")
-            })
-        } else {
-          setTargetFetchDone(true)
-        }
       } catch {
         if (isCurrent(token)) setScreen("error")
       } finally {
@@ -189,14 +168,13 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
     })
   }
 
-  // Advances past the guess-reveal sequence once both the row's own animation and (only when this
-  // guess finished the game) the target fetch above have resolved - whichever finishes last is what
-  // actually triggers this, without branching on win/lose.
+  // Advances past the guess-reveal sequence once the row's own animation is done - the target, when
+  // this guess finished the game, already came with the guess's own response.
   useEffect(() => {
-    if (!animatingRoundId || !rowAnimationDone || !targetFetchDone) return
+    if (!animatingRoundId || !rowAnimationDone) return
     setAnimatingRoundId(null)
     if (game?.finished) setScreen("finished")
-  }, [animatingRoundId, rowAnimationDone, targetFetchDone, game?.finished, setScreen])
+  }, [animatingRoundId, rowAnimationDone, game?.finished, setScreen])
 
   // Daily's "already played today" check (useGameSession's idle effect) resolves async -
   // hasCurrentGame stays null until it does, so this avoids a beat of the idle/start screen before
@@ -221,7 +199,7 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
   }
 
   if (screen === "error") {
-    return <ErrorScreen onRetry={startGame} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
   if (screen === "finished" && game) {
@@ -273,13 +251,14 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
             (up to the outer max-w-5xl), matching the rest of the app's cards rather than smashdle's
             own full-bleed layout. max-w-5xl (not -4xl) is deliberate: GuessTable's own natural
             desktop width (PERSON_COL + 6*CLUE_COL = 224+672 = 896px, plus its border) lands right at
-            -4xl's 896px cap, so it used to clip by a couple pixels and trigger an unnecessary
+            -4xl's 896px cap, so at -4xl it clips by a couple pixels and triggers an unnecessary
             horizontal scrollbar on desktop even though the table visually "fits". */}
         <div className="w-full md:max-w-md">
           <PersonSearchInput
             excludeIds={guessedIds}
             onSelect={handleGuess}
             disabled={busy || !pendingRoundId || animatingRoundId !== null}
+            pending={busy}
             focusOnTypeAnywhere
           />
         </div>

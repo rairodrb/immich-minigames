@@ -10,6 +10,7 @@
   "settings": {
     "title": "Settings",
     "language": "Language",
+    "languageError": "Couldn't load that language - check your connection",
     "theme": "Theme",
     "themeOptions": {
       "light": "Light",
@@ -23,6 +24,9 @@
       "denied": "You've blocked notifications for this app - re-enable them from your browser settings",
       "enablePush": "Push notifications",
       "activationError": "Couldn't activate notifications - try again",
+      "deactivationError": "Couldn't fully turn off notifications on this device - try again",
+      "loadError": "Couldn't load your notification settings.",
+      "saveError": "Couldn't save that change - try again",
       "dailyReminders": "Daily game reminders",
       "birthdays": "Birthdays",
       "albumAnniversary": "Album anniversaries",
@@ -50,7 +54,7 @@
       "button": "Share",
       "copyButton": "Copy",
       "copied": "Copied to clipboard!",
-      "error": "Couldn't copy - try again",
+      "buildError": "Couldn't put your results together - try again",
       "header": "{{game}} - {{date}}",
       "allHeader": "Daily results - {{date}}",
       "moreOrLess": "📈 Streak: {{score}} 📉",
@@ -93,6 +97,7 @@
     "leaderboards": "Leaderboards",
     "previousPhoto": "Previous photo",
     "nextPhoto": "Next photo",
+    "photoFailed": "Couldn't load this photo.",
     "previousRound": "Previous round",
     "nextRound": "Next round",
     "viewInImmich": "View in Immich",
@@ -120,6 +125,10 @@
       "message": "Something went wrong talking to the server.",
       "retry": "Retry"
     },
+    "connectionError": {
+      "message": "Couldn't reach the server. Check your connection and try again."
+    },
+    "loadMoreFailed": "Couldn't load more.",
     "exitConfirm": {
       "title": "Are you sure you want to exit?",
       "message": "You'll leave this round unanswered, but you can continue this game later from its menu.",
@@ -323,6 +332,8 @@
       "title": "Profile",
       "memberSince": "Member since {{date}}",
       "logout": "Log out",
+      "logoutEverywhere": "Log out on all devices",
+      "logoutError": "Couldn't log out - you're still logged in. Try again.",
       "edit": "Edit profile",
       "save": "Save changes",
       "saved": "Profile updated",
@@ -509,5 +520,35 @@
       "asset_date": "Wrong date",
       "asset_face_mismatch": "Face doesn't match this person"
     }
+  },
+  "apiErrors": {
+    "unsupported_game": "This game or mode isn't available.",
+    "not_enough_content": "There aren't enough photos or people in Immich for this game yet.",
+    "duplicate_guess": "You already tried that one.",
+    "invalid_guess": "That isn't a valid answer.",
+    "incomplete_guess": "Fill in every hidden face before submitting.",
+    "game_not_owned": "This game belongs to another account.",
+    "game_not_found": "This game doesn't exist.",
+    "round_not_pending": "This round has already been answered.",
+    "invalid_credentials": "Invalid email or password.",
+    "unauthorized": "Your session has ended. Please log in again.",
+    "email_taken": "That email is already registered.",
+    "username_taken": "That username is already taken.",
+    "unknown_game_setting": "That setting doesn't exist for this game.",
+    "invalid_game_setting_value": "That value isn't allowed for this setting.",
+    "daily_not_enabled": "This game isn't part of today's dailies.",
+    "daily_already_played": "You already played today's challenge.",
+    "invalid_invite": "The invite code is invalid, already used, or expired.",
+    "invite_not_found": "That invite doesn't exist or was already used.",
+    "job_already_running": "A job of this kind is already running.",
+    "report_not_found": "That report doesn't exist.",
+    "invalid_report_reason": "That reason doesn't apply to this item.",
+    "push_endpoint_rejected": "This device's push service isn't supported.",
+    "push_not_configured": "Notifications aren't set up on this server.",
+    "no_push_subscriptions": "No device has notifications turned on.",
+    "person_not_found": "That person isn't in Immich anymore.",
+    "push_send_failed": "The notification couldn't be sent.",
+    "push_subscription_taken": "This device already receives notifications for another account.",
+    "rate_limited": "Too many attempts. Wait a minute and try again."
   }
 }

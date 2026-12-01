@@ -19,10 +19,11 @@ from collections.abc import Mapping
 from uuid import UUID, uuid4
 
 from games.base import BaseGame
+from games.errors import NotEnoughContentError
+from games.ports import ContentQueries
 from games.trivium.modes import pick_question
 from games.trivium.questions.base import QuestionType
 from games.trivium.round import ANSWER_TIME_SECONDS, TriviumRound
-from services.immich import ContentQueries
 
 GAME_TYPE = "trivium"
 
@@ -69,13 +70,16 @@ class TriviumGame(BaseGame):
     def answer_time_seconds(self) -> int:
         return int(self._settings.get("answer_time_seconds", ANSWER_TIME_SECONDS))
 
+    def client_config(self) -> dict[str, int | float]:
+        # The client runs the countdown and the timeout itself, so it needs the live window.
+        return {"answer_time_seconds": self.answer_time_seconds}
+
     @property
     def _used_subject_ids(self) -> frozenset[UUID]:
         """Every subject shown so far this game - a person/asset doesn't repeat as a subject
         within the same game *as long as the library has enough of them*; once that pool is
         exhausted, _build_round falls back to ignoring this so the game stays infinite instead of
-        ending early against a small library (confirmed by the owner: it should be able to
-        repeat)."""
+        ending early against a small library - a repeat is preferable to a cut-short run."""
         return frozenset(r.subject_id for r in self.rounds)
 
     @classmethod
@@ -97,7 +101,7 @@ class TriviumGame(BaseGame):
         )
         first_round = game._build_round(round_index=1, exclude_subject_ids=frozenset())
         if first_round is None:
-            raise ValueError("not enough content in Immich to start a Trivium game")
+            raise NotEnoughContentError("not enough content in Immich to start a Trivium game")
         game.rounds.append(first_round)
         return game
 
@@ -133,5 +137,5 @@ class TriviumGame(BaseGame):
         # (has_next_round()'s other gate, meaningless before any guess exists yet).
         next_round = self._build_round(self.current_round.round_index + 1, self._used_subject_ids)
         if next_round is None:
-            raise ValueError("no more eligible content - has_next_round() should have returned False")
+            raise NotEnoughContentError("no more eligible content - has_next_round() should have returned False")
         return next_round

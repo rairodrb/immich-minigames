@@ -13,7 +13,7 @@ from services.ml_service import _parse_vector_text
 _CACHE_TABLE = PersonFaceEmbeddingCacheModel.__table__
 _ALBUM_CACHE_TABLE = AlbumEmbeddingCacheModel.__table__
 
-# Same shape as _AVG_EMBEDDING_QUERY (services/ml_service.py) but restricted to faces that existed
+# Same shape as _PERSON_AVG_EMBEDDING_QUERY (services/ml_service.py) but restricted to faces that existed
 # (by updatedAt) at some watermark - used to build a synthetic "cache row as it would have looked
 # right after a real computation at that watermark", entirely from real dev data, to exercise the
 # incremental path below without writing to Immich's own (read-only) database.
@@ -21,7 +21,7 @@ _PERSON_AVG_BEFORE_QUERY = text("""
     SELECT avg(fs.embedding)::text AS avg_embedding, count(*) AS n
     FROM asset_face af
     JOIN face_search fs ON fs."faceId" = af.id
-    WHERE af."personId" = :person_id AND af."deletedAt" IS NULL AND af."isVisible" AND af."updatedAt" <= :watermark
+    WHERE af."personGroupId" = :person_id AND af."deletedAt" IS NULL AND af."isVisible" AND af."updatedAt" <= :watermark
 """)
 
 
@@ -46,7 +46,7 @@ class TestFaceSimilarity:
         assert similarity is None or -1.0 <= similarity <= 1.0
 
 
-# _get_person_embedding is the caching layer behind face_similarity (services/ml_service.py) -
+# compute_person_embedding is the caching layer behind face_similarity (services/ml_service.py) -
 # tested directly here since these scenarios are about the cache's own contract (freshness,
 # recompute-on-miss, no-garbage-on-empty), not about face_similarity's already-covered behavior.
 class TestPersonEmbeddingCache:
@@ -78,7 +78,7 @@ class TestPersonEmbeddingCache:
         db_session.execute(sa.delete(_CACHE_TABLE).where(_CACHE_TABLE.c.person_id == person.id))
         db_session.commit()
 
-        embedding = ml_service._get_person_embedding(person.id)
+        embedding = ml_service.compute_person_embedding(person.id)
 
         assert embedding is not None
         assert embedding.shape == (EMBEDDING_DIM,)
@@ -91,7 +91,7 @@ class TestPersonEmbeddingCache:
         self, immich_service, ml_service, db_session, app_engine
     ):
         person = self._pick_person_with_faces(immich_service)
-        ml_service._get_person_embedding(person.id)  # warm the cache with a real row
+        ml_service.compute_person_embedding(person.id)  # warm the cache with a real row
         real_count = self._read_cache_row(app_engine, person.id).face_count
 
         # Overwrite the cached embedding with an obviously-fake sentinel, keeping face_count
@@ -105,14 +105,14 @@ class TestPersonEmbeddingCache:
         )
         db_session.commit()
 
-        embedding = ml_service._get_person_embedding(person.id)
+        embedding = ml_service.compute_person_embedding(person.id)
 
         assert embedding is not None
         assert embedding.tolist() == pytest.approx(sentinel)
 
     def test_stale_face_count_triggers_recomputation(self, immich_service, ml_service, db_session, app_engine):
         person = self._pick_person_with_faces(immich_service)
-        ml_service._get_person_embedding(person.id)  # warm the cache, learn the real counts
+        ml_service.compute_person_embedding(person.id)  # warm the cache, learn the real counts
         real_row = self._read_cache_row(app_engine, person.id)
 
         sentinel = [1.0] * EMBEDDING_DIM
@@ -124,7 +124,7 @@ class TestPersonEmbeddingCache:
                 face_count=real_row.face_count + 1,
                 # Also wrong, not just face_count: a mismatched embedding_count is what actually
                 # fails the incremental guard (the guard never looks at face_count - see
-                # _try_incremental_person_update) and forces the full recompute this test expects.
+                # MLService._try_incremental_update) and forces the full recompute this test expects.
                 # A face_count-only mismatch is what "some new face was added" looks like, which is
                 # exactly the case the incremental path exists to shortcut past the sentinel below.
                 embedding_count=real_row.embedding_count + 1,
@@ -132,7 +132,7 @@ class TestPersonEmbeddingCache:
         )
         db_session.commit()
 
-        embedding = ml_service._get_person_embedding(person.id)
+        embedding = ml_service.compute_person_embedding(person.id)
 
         assert embedding is not None
         assert embedding.tolist() != pytest.approx(sentinel)
@@ -151,7 +151,7 @@ class TestPersonEmbeddingCache:
         )
         db_session.commit()
 
-        embedding = ml_service._get_person_embedding(person_id)
+        embedding = ml_service.compute_person_embedding(person_id)
 
         assert embedding is None
         assert self._read_cache_row(app_engine, person_id) is None
@@ -165,7 +165,7 @@ class TestForceRecompute:
         self, immich_service, ml_service, db_session, app_engine
     ):
         person = TestPersonEmbeddingCache._pick_person_with_faces(immich_service)
-        ml_service._get_person_embedding(person.id)  # warm the cache with a real row
+        ml_service.compute_person_embedding(person.id)  # warm the cache with a real row
         real_count = TestPersonEmbeddingCache._read_cache_row(app_engine, person.id).face_count
         sentinel = [1.0] * EMBEDDING_DIM
         db_session.execute(
@@ -184,7 +184,7 @@ class TestForceRecompute:
         self, immich_service, ml_service, db_session, app_engine
     ):
         person = TestPersonEmbeddingCache._pick_person_with_faces(immich_service)
-        ml_service._get_person_embedding(person.id)
+        ml_service.compute_person_embedding(person.id)
         real_count = TestPersonEmbeddingCache._read_cache_row(app_engine, person.id).face_count
         sentinel = [1.0] * EMBEDDING_DIM
         db_session.execute(
@@ -197,6 +197,39 @@ class TestForceRecompute:
         embedding = ml_service.compute_person_embedding(person.id)
 
         assert embedding.tolist() == pytest.approx(sentinel)
+
+
+class TestImmichConnectionCheckouts:
+    """A recompute runs several Immich queries (fingerprint, watermark, vectors) - all on one
+    pooled connection, not a checkout (plus pool_pre_ping round-trip) per query."""
+
+    @staticmethod
+    def _count_checkouts(immich_engine, compute) -> int:
+        checkouts = []
+
+        def on_checkout(*_args):
+            checkouts.append(1)
+
+        sa.event.listen(immich_engine, "checkout", on_checkout)
+        try:
+            compute()
+        finally:
+            sa.event.remove(immich_engine, "checkout", on_checkout)
+        return len(checkouts)
+
+    def test_forced_person_recompute_uses_one_immich_connection(self, immich_service, ml_service, immich_engine):
+        person = TestPersonEmbeddingCache._pick_person_with_faces(immich_service)
+
+        count = self._count_checkouts(immich_engine, lambda: ml_service.compute_person_embedding(person.id, force=True))
+
+        assert count == 1
+
+    def test_forced_album_recompute_uses_one_immich_connection(self, immich_service, ml_service, immich_engine):
+        [album] = immich_service.get_albums(min_asset_count=1, limit=1)
+
+        count = self._count_checkouts(immich_engine, lambda: ml_service.compute_album_embedding(album.id, force=True))
+
+        assert count == 1
 
 
 # stale_person_ids/stale_album_ids - the two-query-plus-diff staleness check, exercised against
@@ -212,7 +245,11 @@ class TestStalePersonIds:
 
     def test_eligible_only_false_returns_the_full_person_universe(self, ml_service, immich_engine):
         with immich_engine.connect() as conn:
-            total_persons = conn.execute(sa.select(sa.func.count()).select_from(person_table)).scalar_one()
+            # One per person_group, not one per `person` row - several rows can share a group once
+            # people are shared between Immich users.
+            total_persons = conn.execute(
+                sa.select(sa.func.count(sa.distinct(person_table.c.personGroupId)))
+            ).scalar_one()
 
         result = ml_service.stale_person_ids(eligible_only=False)
 
@@ -229,7 +266,7 @@ class TestStalePersonIds:
 
     def test_freshly_cached_person_is_not_stale(self, immich_service, ml_service):
         person = TestPersonEmbeddingCache._pick_person_with_faces(immich_service)
-        ml_service._get_person_embedding(person.id)  # warm the cache
+        ml_service.compute_person_embedding(person.id)  # warm the cache
 
         result = ml_service.stale_person_ids(eligible_only=True)
 
@@ -237,7 +274,7 @@ class TestStalePersonIds:
 
     def test_wrong_cached_face_count_is_stale(self, immich_service, ml_service, db_session, app_engine):
         person = TestPersonEmbeddingCache._pick_person_with_faces(immich_service)
-        ml_service._get_person_embedding(person.id)
+        ml_service.compute_person_embedding(person.id)
         real_count = TestPersonEmbeddingCache._read_cache_row(app_engine, person.id).face_count
         db_session.execute(
             sa.update(_CACHE_TABLE).where(_CACHE_TABLE.c.person_id == person.id).values(face_count=real_count + 1)
@@ -310,7 +347,7 @@ class TestIncrementalMatchesFullRecompute:
                         text(
                             'SELECT DISTINCT af."updatedAt" FROM asset_face af '
                             'JOIN face_search fs ON fs."faceId" = af.id '
-                            'WHERE af."personId" = :person_id AND af."deletedAt" IS NULL AND af."isVisible" '
+                            'WHERE af."personGroupId" = :person_id AND af."deletedAt" IS NULL AND af."isVisible" '
                             'ORDER BY af."updatedAt"'
                         ),
                         {"person_id": str(candidate.id)},
@@ -341,7 +378,7 @@ class TestIncrementalMatchesFullRecompute:
 
         # The cache row as it would look right after a real computation at `watermark`, from only
         # the "old" subset - face_count deliberately left mismatched with reality (irrelevant to
-        # the incremental decision itself, see _try_incremental_person_update; only embedding_count
+        # the incremental decision itself, see MLService._try_incremental_update; only embedding_count
         # + computed_at matter) so the top-level freshness check doesn't short-circuit to a hit.
         db_session.execute(
             sa.update(_CACHE_TABLE)

@@ -6,6 +6,7 @@ import { getRecentGames } from "../api/games"
 import type { RecentGameOut } from "../api/types/common"
 import { findCatalogMode, GAME_CATALOG } from "../games/catalog"
 import { Button } from "../games/shared/Button"
+import { useBackdropDismiss } from "../games/shared/useBackdropDismiss"
 
 type LoadState =
   { status: "loading" } | { status: "error" } | { status: "ready"; games: RecentGameOut[] }
@@ -20,12 +21,16 @@ interface RecentGamesModalProps {
 // ConfirmExitModal.tsx's overlay/card pattern; loading/error/ready state machine modeled on
 // games/rounds/RoundsPage.tsx.
 export function RecentGamesModal({ onClose }: RecentGamesModalProps) {
+  const backdrop = useBackdropDismiss(onClose)
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [state, setState] = useState<LoadState>({ status: "loading" })
+  // Bumped by the error state's retry, re-running the fetch below.
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
+    setState({ status: "loading" })
     getRecentGames()
       .then((games) => {
         if (!cancelled) setState({ status: "ready", games })
@@ -36,7 +41,7 @@ export function RecentGamesModal({ onClose }: RecentGamesModalProps) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [attempt])
 
   function goToRounds(game: RecentGameOut) {
     onClose()
@@ -46,10 +51,11 @@ export function RecentGamesModal({ onClose }: RecentGamesModalProps) {
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-6"
-      onClick={onClose}
+      {...backdrop}
     >
       <div
         className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line-soft bg-surface p-6 shadow-card"
+        role="presentation"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-bold text-ink">{t("auth.profile.recentGames.title")}</h2>
@@ -58,7 +64,16 @@ export function RecentGamesModal({ onClose }: RecentGamesModalProps) {
           <p className="mt-4 text-sm text-muted">{t("auth.profile.recentGames.loading")}</p>
         )}
         {state.status === "error" && (
-          <p className="mt-4 text-sm text-muted">{t("common.error.message")}</p>
+          <div className="mt-4 text-sm text-muted">
+            <p>{t("common.error.message")}</p>
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="mt-1 font-semibold text-primary underline"
+            >
+              {t("common.error.retry")}
+            </button>
+          </div>
         )}
         {state.status === "ready" && state.games.length === 0 && (
           <p className="mt-4 text-sm text-muted">{t("auth.profile.recentGames.empty")}</p>

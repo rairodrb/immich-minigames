@@ -20,7 +20,7 @@ import { IncognitoPhoto } from "./IncognitoPhoto"
 const GAME_TYPE = GameType.WhosThatPerson
 const MODE = Mode.NamedFaces
 // Fallback only - the real total (admin-configurable) comes from
-// game.totalPeople, read off the backend's live GameOut.total_people.
+// game.config.total_people, read off the backend's live GameOut.config.
 const DEFAULT_TOTAL_PEOPLE = 15
 // Longer than Geoguessr/Dateguessr's 2400ms - a round can reveal several faces at once, so the
 // player needs more time to read all of them.
@@ -117,7 +117,7 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
   }
 
   if (screen === "error") {
-    return <ErrorScreen onRetry={handleStart} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
   if (screen === "finished") {
@@ -162,7 +162,7 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
           onSelectFace={setActiveFaceId}
           onGuess={handleGuess}
           phase={phase}
-          growthFactor={game.faceBoxGrowth ?? DEFAULT_FACE_BOX_GROWTH}
+          growthFactor={game.config.face_box_growth ?? DEFAULT_FACE_BOX_GROWTH}
         />
       </div>
 
@@ -171,17 +171,19 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
       <RoundBadge
         label={t("whosThatPerson.progress", {
           current: peopleAskedTotal,
-          total: game.totalPeople ?? DEFAULT_TOTAL_PEOPLE,
+          total: game.config.total_people ?? DEFAULT_TOTAL_PEOPLE,
         })}
       />
 
-      {phase === "guessing" && (
+      {/* Stays mounted while the guess is submitting, so its spinner shows; gone once revealed. */}
+      {phase !== "revealed" && (
         <div className="fixed bottom-[18px] left-[18px] z-30 md:bottom-7 md:left-10">
           <Button
             variant="primary"
             className="px-6 py-3 shadow-card"
             onClick={() => submitGuess(guesses)}
             disabled={!allAnswered || busy}
+            loading={phase === "submitting"}
           >
             {t("whosThatPerson.submit")}
           </Button>

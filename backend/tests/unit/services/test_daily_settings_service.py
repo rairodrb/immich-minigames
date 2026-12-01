@@ -7,7 +7,7 @@ from games.more_or_less import MODE_PERSON_ASSETS
 from games.timeline import GAME_TYPE as TIMELINE_TYPE
 from games.timeline import MODE_ARCADE as TIMELINE_MODE_ARCADE
 from persistence.daily import DailyConfigModel
-from services.daily_settings import InvalidGameSettingValueError, UnknownGameSettingError
+from services.game_settings_service import InvalidGameSettingValueError, UnknownGameSettingError
 
 
 @pytest.fixture(autouse=True)

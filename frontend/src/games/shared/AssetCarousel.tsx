@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { assetThumbnailUrl } from "../../api/games"
 import { AssetPhoto } from "./AssetPhoto"
-import { prefetchThumbnail } from "./thumbnailQueue"
+import { prefetchImage } from "./imageLoading"
 
 // Round-scoped photo browser: however many extra photos the round carries (each game caps this
 // itself, e.g. games/geoguessr/game.py's/games/dateguessr/game.py's MAX_EXTRA_ASSETS), main
@@ -12,8 +12,7 @@ import { prefetchThumbnail } from "./thumbnailQueue"
 // "Reportar" menu needs to know which photo is currently shown (GeoguessrRounds.tsx/
 // DateguessrRounds.tsx) would otherwise have no way to find out; a callback bolted on top of an
 // internal useState would just be two sources of truth for the same index. Every caller owns a
-// `useState(0)` and resets it itself on a new round (this component used to get that reset for
-// free via `key={round.id}` on itself - see each caller's own reset for how that moved).
+// `useState(0)` and resets it itself on a new round.
 export function AssetCarousel({
   assetIds,
   alt,
@@ -42,13 +41,15 @@ export function AssetCarousel({
   useEffect(() => {
     assetIds.forEach((assetId, i) => {
       if (i === 0) return
-      prefetchThumbnail(assetThumbnailUrl(assetId))
+      prefetchImage(assetThumbnailUrl(assetId))
     })
   }, [assetIds])
 
+  const assetId = assetIds[index]
+
   return (
     <div className="relative h-full w-full">
-      <AssetPhoto key={assetIds[index]} src={assetThumbnailUrl(assetIds[index])} alt={alt} />
+      {assetId && <AssetPhoto key={assetId} src={assetThumbnailUrl(assetId)} alt={alt} />}
       {showArrows && (
         <>
           <button

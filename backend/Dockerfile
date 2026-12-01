@@ -13,6 +13,14 @@ COPY alembic ./alembic
 COPY docker-entrypoint.sh ./
 RUN chmod +x docker-entrypoint.sh
 
+# Unprivileged runtime user - nothing here needs root, and a compromise of the app shouldn't come
+# with root inside the container. The app writes nothing to disk (logs go to stdout); the chown is
+# for uv, which may touch /app/.venv on `uv run`, and UV_CACHE_DIR gives it a writable cache since
+# this user has no home directory.
+RUN useradd --system --uid 10001 --no-create-home app && chown -R app:app /app
+ENV UV_CACHE_DIR=/tmp/uv-cache
+USER app
+
 # Packaged installs always emit structured JSON logs - config.py's
 # LOG_FORMAT default of "console" is for bare `uv run uvicorn` dev only.
 ENV LOG_FORMAT=json

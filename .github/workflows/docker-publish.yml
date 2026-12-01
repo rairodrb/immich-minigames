@@ -21,6 +21,18 @@ jobs:
       - run: npm ci
       - run: npx tsc -b
       - run: npx oxlint
+      # The API types in src/api/types/schema.d.ts are generated from the backend's OpenAPI schema
+      # (`npm run gen:api`) - regenerate them and fail if the committed copy is stale. Importing
+      # the app needs no database, only dummy values for Settings' required fields.
+      - uses: astral-sh/setup-uv@v5
+      - run: npm run gen:api
+        env:
+          DB_APP_USERNAME: smoke
+          DB_APP_PASSWORD: smoke
+          DB_DATABASE_NAME: smoke
+          IMMICH_API_KEY: smoke
+          JWT_SECRET: smoke
+      - run: git diff --exit-code src/api/types/schema.d.ts
 
   smoke-backend:
     runs-on: ubuntu-latest

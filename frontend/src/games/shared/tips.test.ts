@@ -8,7 +8,11 @@ const BARE: TipContext = { hasRoundsView: false, isDaily: false, canInstall: fal
 /** Feeds `pickTip` an exact sequence of "random" values, first the roll then the pick. */
 function rolls(...values: number[]) {
   let i = 0
-  return () => values[i++]
+  return () => {
+    const value = values[i++]
+    if (value === undefined) throw new Error("pickTip rolled more times than the test expected")
+    return value
+  }
 }
 
 describe("pickTip", () => {

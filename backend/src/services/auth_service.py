@@ -6,32 +6,49 @@ login is mandatory.
 
 Session model: stateless JWT in an httpOnly cookie, no server-side session table - "logout" just
 clears the cookie client-side, a token copied before logout stays valid until it expires
-(JWT_EXPIRE_DAYS). Accepted tradeoff - revisit if real revocation is
-ever needed.
+(JWT_EXPIRE_DAYS). Revocation is per account, not per token: "log out everywhere"
+(revoke_sessions) and every password change move users.sessions_valid_after forward, and any token
+issued before it is rejected.
+
+Emails are compared lowercased (callers pass them already normalized by api/dto/auth.py;
+normalize_email is applied again here for any other caller), usernames case-insensitively while
+keeping the owner's casing for display.
 """
 
 import secrets
-from calendar import timegm
 from collections.abc import Iterable
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from audit import audit
+from app_errors import AuthenticationError, ConflictError
 from config import Settings, get_settings
+from observability.audit import audit
 from persistence.users import UserModel
 from services.invite_service import InvalidInviteError, InviteService
 
-_JWT_ALGORITHM = "HS256"
+JWT_ALGORITHM = "HS256"
 
 _hasher = PasswordHasher()
+
+
+def normalize_email(email: str) -> str:
+    return email.strip().lower()
+
+
+def _username_taken(username: str):
+    """WHERE clause for "this username is already someone's", case-insensitively - matching the
+    unique index on lower(username)."""
+    return func.lower(UserModel.username) == username.lower()
+
 
 # Verified once, at import time, against an unknown-email login attempt below - so that branch
 # pays the same argon2 cost a real-user wrong-password attempt does instead of returning in ~1ms.
@@ -41,20 +58,38 @@ _hasher = PasswordHasher()
 _DUMMY_HASH = _hasher.hash(secrets.token_hex(32))
 
 
-class EmailAlreadyExistsError(Exception):
-    pass
+class EmailAlreadyExistsError(ConflictError):
+    code = "email_taken"
 
 
-class UsernameAlreadyExistsError(Exception):
-    pass
+class UsernameAlreadyExistsError(ConflictError):
+    code = "username_taken"
 
 
-class InvalidCredentialsError(Exception):
-    pass
+class InvalidCredentialsError(AuthenticationError):
+    code = "invalid_credentials"
 
 
-class UnauthorizedError(Exception):
-    pass
+class UnauthorizedError(AuthenticationError):
+    code = "unauthorized"
+
+
+@dataclass(frozen=True)
+class SessionClaims:
+    user_id: UUID
+    # Epoch seconds; None for tokens issued before the claim existed (see get_user_from_token).
+    issued_at: int | None
+
+
+def decode_session_token(token: str, secret: str) -> SessionClaims | None:
+    """A session token's claims, or None if it doesn't verify (bad signature, expired, malformed).
+    Signature and expiry only - whether the account still exists or the token was revoked needs
+    the database (AuthService.get_user_from_token)."""
+    try:
+        payload = jwt.decode(token, secret, algorithms=[JWT_ALGORITHM])
+        return SessionClaims(user_id=UUID(payload["sub"]), issued_at=payload.get("iat"))
+    except (jwt.InvalidTokenError, KeyError, ValueError):
+        return None
 
 
 class AuthService:
@@ -121,6 +156,7 @@ class AuthService:
     def register(
         self, email: str, username: str, full_name: str, password: str, invite_code: str | None = None
     ) -> UserModel:
+        email = normalize_email(email)
         via = self._authorize_registration(email, invite_code)
         # Roll back explicitly rather than relying on the caller's session lifecycle to undo the
         # invite consumption above (a flush, not a commit - see InviteService.consume_invite) -
@@ -130,7 +166,7 @@ class AuthService:
         if self._session.scalar(select(UserModel).where(UserModel.email == email)) is not None:
             self._session.rollback()
             raise EmailAlreadyExistsError(f"email {email} is already registered")
-        if self._session.scalar(select(UserModel).where(UserModel.username == username)) is not None:
+        if self._session.scalar(select(UserModel).where(_username_taken(username))) is not None:
             self._session.rollback()
             raise UsernameAlreadyExistsError(f"username {username} is already taken")
 
@@ -160,7 +196,8 @@ class AuthService:
         mirroring UpdateProfileIn."""
         changed = []
         if username is not None and username != user.username:
-            existing = self._session.scalar(select(UserModel).where(UserModel.username == username))
+            # Excluding the user themselves, so changing only the casing of their own name works.
+            existing = self._session.scalar(select(UserModel).where(_username_taken(username), UserModel.id != user.id))
             if existing is not None:
                 raise UsernameAlreadyExistsError(f"username {username} is already taken")
             user.username = username
@@ -182,15 +219,15 @@ class AuthService:
         return user
 
     def set_skin(self, user: UserModel, person_id: UUID | None) -> UserModel:
-        """Cosmetic avatar. Person existence against Immich is validated by the route handler
-        (api/auth_api.py), not here - AuthService has no ImmichService dependency by design, same
-        separation as the rest of this module."""
+        """Cosmetic avatar. Doesn't check the person exists in Immich - callers go through
+        services/skin_service.py's set_skin, which does (AuthService has no Immich dependency)."""
         user.skin_person_id = person_id
         self._session.commit()
         audit("skin_updated", target_user_id=str(user.id), fields=["skin_person_id"])
         return user
 
     def authenticate(self, email: str, password: str) -> UserModel:
+        email = normalize_email(email)
         user = self._session.scalar(select(UserModel).where(UserModel.email == email))
         # Same error whether the email doesn't exist or the password is wrong - never reveal
         # which one it was. The dummy verify below pays the same argon2 cost a real user's wrong-
@@ -212,39 +249,31 @@ class AuthService:
         now = datetime.now(UTC)
         expires_at = now + timedelta(days=self._settings.jwt_expire_days)
         payload = {"sub": str(user.id), "iat": now, "exp": expires_at}
-        return jwt.encode(payload, self._settings.jwt_secret, algorithm=_JWT_ALGORITHM)
+        return jwt.encode(payload, self._settings.jwt_secret, algorithm=JWT_ALGORITHM)
 
     def get_user_from_token(self, token: str) -> UserModel:
-        try:
-            payload = jwt.decode(token, self._settings.jwt_secret, algorithms=[_JWT_ALGORITHM])
-            user_id = UUID(payload["sub"])
-        except (jwt.InvalidTokenError, KeyError, ValueError) as exc:
-            raise UnauthorizedError("invalid or expired session") from exc
+        claims = decode_session_token(token, self._settings.jwt_secret)
+        if claims is None:
+            raise UnauthorizedError("invalid or expired session")
 
-        user = self._session.get(UserModel, user_id)
+        user = self._session.get(UserModel, claims.user_id)
         if user is None:
             raise UnauthorizedError("invalid or expired session")
 
-        # Session revocation: a token minted before the last password change is stale even if it
-        # hasn't expired yet - reject it so "change password" really does log out every other
-        # device. `iat` is read with .get, not [], because tokens issued before this revocation
-        # check existed have no `iat` claim at all - treating that as "nothing to compare, don't
-        # reject" avoids a mass forced-logout the moment this deploys; those old tokens just don't
-        # get revocation coverage until they naturally expire. Strict `<` with `password_changed_at`
-        # truncated to whole seconds: PATCH /auth/me/password re-issues the cookie in the same
-        # request that sets password_changed_at, so an iat equal to it (truncated) must still pass.
-        issued_at = payload.get("iat")
-        if user.password_changed_at is not None and issued_at is not None:
-            # timegm(...utctimetuple()), not .timestamp() - password_changed_at round-trips through
-            # a plain (non-timezone) DB column, same convention as every other timestamp column in
-            # this app (see persistence/users.py), so it can come back tz-naive. .timestamp() on a
-            # naive datetime interprets it in the *local* system timezone, silently corrupting this
-            # comparison by however many hours the host is offset from UTC. utctimetuple() treats a
-            # naive value as already-UTC (a no-op) and correctly converts an aware one - exactly what
-            # every value assigned to this column actually is (datetime.now(UTC), always) - and
-            # matches how PyJWT itself encodes the iat/exp claims being compared against.
-            changed_at = timegm(user.password_changed_at.utctimetuple())
-            if issued_at < changed_at:
+        # Session revocation: a token minted before sessions_valid_after (a password change or a
+        # "log out everywhere") is stale even if it hasn't expired yet. `iat` is read with .get,
+        # not [], because tokens issued before this revocation check existed have no `iat` claim at
+        # all - treating that as "nothing to compare, don't reject" avoids a mass forced-logout the
+        # moment this deploys; those old tokens just don't get revocation coverage until they
+        # naturally expire. Strict `<` with `sessions_valid_after` truncated to whole seconds:
+        # PATCH /auth/me/password re-issues the caller's cookie in the same request that moves the
+        # cutoff, so an iat equal to it (truncated) must still pass.
+        issued_at = claims.issued_at
+        if user.sessions_valid_after is not None and issued_at is not None:
+            # A timestamptz column, so always aware - .timestamp() is the exact epoch second, the
+            # same encoding PyJWT uses for iat (int() truncates, matching iat's whole seconds).
+            valid_after = int(user.sessions_valid_after.timestamp())
+            if issued_at < valid_after:
                 raise UnauthorizedError("invalid or expired session")
         return user
 
@@ -255,7 +284,8 @@ class AuthService:
             audit("password_change_failed", user_id=str(user.id))
             raise InvalidCredentialsError("current password is incorrect") from exc
         user.password_hash = _hasher.hash(new_password)
-        user.password_changed_at = datetime.now(UTC)
+        user.password_changed_at = user.sessions_valid_after = datetime.now(UTC)
+        self._invite_service.discard_pending_password_resets(user.id)
         self._session.commit()
         audit("password_change_ok", user_id=str(user.id))
         return user
@@ -272,8 +302,26 @@ class AuthService:
             audit("password_reset_failed", reason=str(exc))
             raise
         user = self._session.get(UserModel, invite.user_id)
+        if user is None:
+            # The account was deleted after the admin issued this reset link. Rolled back so the
+            # consumed token isn't burned for nothing - though it can't succeed later either.
+            self._session.rollback()
+            audit("password_reset_failed", reason="user no longer exists")
+            raise InvalidInviteError("invalid or expired reset link")
         user.password_hash = _hasher.hash(new_password)
-        user.password_changed_at = datetime.now(UTC)
+        user.password_changed_at = user.sessions_valid_after = datetime.now(UTC)
+        # The token just used is already marked used_at by consume_invite, so this only drops
+        # other links still pending for the account.
+        self._invite_service.discard_pending_password_resets(user.id)
         self._session.commit()
         audit("password_reset_ok", user_id=str(user.id))
         return user
+
+    def revoke_sessions(self, user: UserModel) -> None:
+        """Log out everywhere: every token issued up to now stops working, on every device,
+        the caller's own included (api/auth_api.py's logout-all also clears its cookie). Since
+        the check is a strict `<` on whole seconds, a token minted in this same second would
+        survive it - only possible if something logs in during this very call."""
+        user.sessions_valid_after = datetime.now(UTC)
+        self._session.commit()
+        audit("sessions_revoked", user_id=str(user.id))

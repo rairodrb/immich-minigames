@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { apiErrorMessage } from "../../api/errors"
+
 import { personThumbnailUrl, searchPersons } from "../../api/games"
 import type { PersonSearchResultOut } from "../../api/types/persons"
 import { PersonAvatar } from "./PersonAvatar"
+import { Spinner } from "./Spinner"
 
 const DEBOUNCE_MS = 400
 const PAGE_SIZE = 5
@@ -28,6 +31,9 @@ interface PersonSearchInputProps {
   // ambiguous which one a stray keypress should target) and the profile skin picker (a settings
   // page, not a type-to-search flow).
   focusOnTypeAnywhere?: boolean
+  // A pick made here is being submitted - shows a spinner inside the input, since the caller has no
+  // button of its own to show it on.
+  pending?: boolean
 }
 
 function isTextEntryElement(el: Element): boolean {
@@ -48,6 +54,7 @@ export function PersonSearchInput({
   onSelect,
   disabled,
   focusOnTypeAnywhere = false,
+  pending = false,
 }: PersonSearchInputProps) {
   const { t } = useTranslation()
   const [query, setQuery] = useState("")
@@ -56,6 +63,14 @@ export function PersonSearchInput({
   const [loading, setLoading] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(false)
+  // A failed search is shown as such (with a retry), never as "no results" - wrapped so the cause
+  // itself can be any value, including a falsy one.
+  const [searchError, setSearchError] = useState<{ cause: unknown } | null>(null)
+  // A failed next page keeps hasMore as it was and offers a retry row instead of silently ending
+  // the list; the auto-continue effect below stays off until the player retries.
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false)
+  // Bumped by the search error's retry button to re-run the search effect for the same query.
+  const [searchAttempt, setSearchAttempt] = useState(0)
   // -1 = nothing keyboard-selected yet. Index into `results` (the excludeIds-filtered, currently
   // rendered list), not the raw offset - see loadMore's own offsetRef for that distinction.
   const [selectedIndex, setSelectedIndex] = useState(-1)
@@ -72,13 +87,23 @@ export function PersonSearchInput({
   // Consecutive loadMore() calls (any trigger) that added zero visible rows - see
   // EMPTY_PAGE_STREAK_LIMIT above. Reset on every new search and whenever a page does add rows.
   const emptyPageStreakRef = useRef(0)
+  // The delayed close after a blur (it waits so a click on a result lands first). Cleared on
+  // re-focus - otherwise blurring and quickly focusing again closes the list under the cursor - and
+  // on unmount.
+  const blurCloseTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(blurCloseTimerRef.current), [])
 
   useEffect(() => {
     const trimmed = query.trim()
     advanceAfterLoadRef.current = false
     emptyPageStreakRef.current = 0
     setSelectedIndex(-1)
+    setSearchError(null)
+    setLoadMoreFailed(false)
     if (!trimmed) {
+      // Invalidates a search still in flight too, or its response would fill the list back in
+      // right after it was cleared.
+      requestTokenRef.current++
       setResults([])
       setHasMore(false)
       setLoading(false)
@@ -93,21 +118,25 @@ export function PersonSearchInput({
         offsetRef.current = found.length
         setHasMore(found.length === PAGE_SIZE)
         setResults(found.filter((p) => !excludeIds.has(p.id)))
-      } catch {
+      } catch (err) {
         if (requestTokenRef.current === token) {
           setResults([])
           setHasMore(false)
+          setSearchError({ cause: err })
         }
       } finally {
         if (requestTokenRef.current === token) setLoading(false)
       }
     }, DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [query, excludeIds])
+  }, [query, excludeIds, searchAttempt])
 
-  async function loadMore() {
+  // `retry` is the failed-page row's own button: the only caller allowed past loadMoreFailed.
+  async function loadMore({ retry = false } = {}) {
     const trimmed = query.trim()
     if (!trimmed || loading || loadingMore || !hasMore) return
+    if (loadMoreFailed && !retry) return
+    setLoadMoreFailed(false)
     setLoadingMore(true)
     const token = requestTokenRef.current
     try {
@@ -122,7 +151,7 @@ export function PersonSearchInput({
       emptyPageStreakRef.current = visible.length > 0 ? 0 : emptyPageStreakRef.current + 1
       setResults((prev) => [...prev, ...visible])
     } catch {
-      if (requestTokenRef.current === token) setHasMore(false)
+      if (requestTokenRef.current === token) setLoadMoreFailed(true)
       advanceAfterLoadRef.current = false
     } finally {
       // Unconditional: loadMore()'s own guard (loadingMore already true) prevents a second call
@@ -141,7 +170,7 @@ export function PersonSearchInput({
   // those are already rate-limited by human interaction, not a loop.
   useEffect(() => {
     const el = resultsBoxRef.current
-    if (!el || loading || loadingMore || !hasMore) return
+    if (!el || loading || loadingMore || !hasMore || loadMoreFailed) return
     if (emptyPageStreakRef.current >= EMPTY_PAGE_STREAK_LIMIT) return
     if (el.scrollHeight <= el.clientHeight) void loadMore()
   })
@@ -222,7 +251,8 @@ export function PersonSearchInput({
         // per the requested "select, then press again to confirm" keyboard flow.
         setSelectedIndex(0)
       } else {
-        pick(results[selectedIndex].id)
+        const selected = results[selectedIndex]
+        if (selected) pick(selected.id)
       }
     }
   }
@@ -232,6 +262,8 @@ export function PersonSearchInput({
     setQuery("")
     setResults([])
     setHasMore(false)
+    setSearchError(null)
+    setLoadMoreFailed(false)
     setSelectedIndex(-1)
     setOpen(false)
   }
@@ -255,21 +287,32 @@ export function PersonSearchInput({
         type="text"
         value={query}
         disabled={disabled}
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate: this input is the sole
-        // purpose of both Immichdle's guess bar and Who'sThatPerson's per-face popover (which
-        // mounts fresh every time a face box is clicked), so a ready-to-type cursor on open is the
-        // expected behavior, not a startle-the-user autofocus anti-pattern.
+        // Deliberate: this input is the sole purpose of both Immichdle's guess bar and
+        // Who'sThatPerson's per-face popover (which mounts fresh every time a face box is clicked),
+        // so a ready-to-type cursor on open is the expected behavior, not a startle-the-user
+        // autofocus anti-pattern.
+        // oxlint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
         onChange={(e) => setQuery(e.target.value)}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onFocus={() => {
+          clearTimeout(blurCloseTimerRef.current)
+          setOpen(true)
+        }}
+        onBlur={() => {
+          blurCloseTimerRef.current = setTimeout(() => setOpen(false), 150)
+        }}
         onKeyDown={handleInputKeyDown}
         placeholder={t("immichdle.searchPlaceholder")}
         role="combobox"
         aria-expanded={open && results.length > 0}
         aria-controls="person-search-results"
-        className="w-full rounded-full border border-line-soft bg-surface py-3 pr-5 pl-11 text-base font-semibold text-ink shadow-card outline-none placeholder:text-faint focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+        className="w-full rounded-full border border-line-soft bg-surface py-3 pr-11 pl-11 text-base font-semibold text-ink shadow-card outline-none placeholder:text-faint focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
       />
+      {pending && (
+        <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2">
+          <Spinner className="h-[18px] w-[18px]" />
+        </span>
+      )}
 
       {open && query.trim() && (
         // max-h + overflow-y-auto (not overflow-hidden) - the input above always stays put and
@@ -282,11 +325,26 @@ export function PersonSearchInput({
           ref={resultsBoxRef}
           onScroll={handleResultsScroll}
           id="person-search-results"
+          // A native <datalist>/<select> can't render avatar rows; this is the ARIA combobox
+          // pattern.
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
           role="listbox"
           className="absolute top-full z-40 mt-2 max-h-[180px] w-full overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface shadow-card md:max-h-[228px]"
         >
           {loading ? (
             <p className="px-4 py-3 text-sm text-muted">{t("immichdle.searching")}</p>
+          ) : searchError ? (
+            <div className="px-4 py-3 text-sm text-muted">
+              <p>{apiErrorMessage(searchError.cause) ?? t("common.error.message")}</p>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setSearchAttempt((n) => n + 1)}
+                className="mt-1 font-semibold text-primary underline"
+              >
+                {t("common.error.retry")}
+              </button>
+            </div>
           ) : results.length === 0 ? (
             <p className="px-4 py-3 text-sm text-muted">{t("immichdle.noResults")}</p>
           ) : (
@@ -296,6 +354,7 @@ export function PersonSearchInput({
                   key={person.id}
                   type="button"
                   data-index={index}
+                  // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
                   role="option"
                   aria-selected={index === selectedIndex}
                   onMouseDown={(e) => e.preventDefault()}
@@ -311,6 +370,19 @@ export function PersonSearchInput({
               ))}
               {loadingMore && (
                 <p className="px-4 py-2 text-sm text-muted">{t("immichdle.searching")}</p>
+              )}
+              {loadMoreFailed && !loadingMore && (
+                <p className="px-4 py-2 text-sm text-muted">
+                  {t("common.loadMoreFailed")}{" "}
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => void loadMore({ retry: true })}
+                    className="font-semibold text-primary underline"
+                  >
+                    {t("common.error.retry")}
+                  </button>
+                </p>
               )}
             </>
           )}

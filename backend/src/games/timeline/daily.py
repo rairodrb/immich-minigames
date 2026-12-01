@@ -7,11 +7,10 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from domain.asset import Asset
+from games.ports import ContentQueries, SimilarityQueries
 from games.timeline.content import LiveContent
 from games.timeline.game import TimelineGame
 from games.timeline.round import CardSnapshot
-from services.immich import ContentQueries, ImmichService
-from services.ml_service import MLService
 
 
 def _placeholder_asset(id: UUID, *, local_date: date) -> Asset:
@@ -86,8 +85,8 @@ def game_kwargs(
     settings: dict[str, float],
     *,
     rounds_played: int,
-    immich_service: ImmichService,
-    ml_service: MLService,
+    immich_service: ContentQueries,
+    ml_service: SimilarityQueries,
 ) -> dict[str, Any]:
     cards = [CardSnapshot.from_dict(c) for c in spec["cards"]]
     # start() consumes cards[0] (the initial board seed) *and* cards[1] (the first card to place)

@@ -108,7 +108,8 @@ class TestGetDailyLeaderboard:
         response = logged_client.get(f"/api/v1/daily/{GEOGUESSR_TYPE}/{MODE_DISTANCE_BETWEEN_GUESS}/leaderboard")
 
         assert response.status_code == 200
-        assert "date" in response.json()
+        body = response.json()
+        assert body["date"] == body["today"]
 
     def test_accepts_an_explicit_date(self, logged_client):
         response = logged_client.get(
@@ -116,4 +117,8 @@ class TestGetDailyLeaderboard:
         )
 
         assert response.status_code == 200
-        assert response.json() == {"date": "2020-01-01", "entries": []}
+        body = response.json()
+        assert body["date"] == "2020-01-01"
+        assert body["entries"] == []
+        # "today" stays the server's own day, not the one asked for.
+        assert body["today"] > "2020-01-01"
