@@ -1,12 +1,14 @@
 import i18n from "i18next"
 import { initReactI18next } from "react-i18next"
 
+import { readStorage, writeStorage } from "../safeStorage"
+
 const STORAGE_KEY = "minigames-lang"
 
 export type Language = "en" | "es" | "fr" | "de"
 
 function readStoredLanguage(): Language {
-  const stored = localStorage.getItem(STORAGE_KEY)
+  const stored = readStorage(STORAGE_KEY)
   return (["en", "es", "fr", "de"].includes(stored || "") ? stored : "en") as Language
 }
 
@@ -22,6 +24,10 @@ const loaders: Record<Language, () => Promise<{ default: Record<string, unknown>
   de: () => import("./locales/de.json"),
 }
 const loading = new Map<Language, Promise<void>>()
+
+export function saveLanguagePreference(lang: Language): void {
+  writeStorage(STORAGE_KEY, lang)
+}
 
 export function loadLanguage(lang: Language): Promise<void> {
   let promise = loading.get(lang)

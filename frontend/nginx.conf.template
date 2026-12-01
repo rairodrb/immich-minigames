@@ -7,32 +7,16 @@ map $http_x_forwarded_proto $forwarded_proto {
 }
 
 server {
-    listen 80;
+    # 8080, not 80: the image runs nginx as an unprivileged user, which can't bind ports below 1024.
+    listen 8080;
     server_name _;
     root /usr/share/nginx/html;
     index index.html;
 
-    # Defense in depth - `always` sends these on error responses too, not just 2xx. Location
-    # blocks below inherit these automatically unless they declare their own add_header (nginx
-    # only breaks that inheritance for a location that adds its own - see the asset-caching
-    # location's comment for where that matters here).
-    #
-    # CSP is scoped to exactly what this app needs, checked against the actual code: 'self' for
-    # everything by default; script/style need nothing beyond 'self' (the old dark/light
-    # flash-prevention snippet was moved from an inline <script> to public/theme-init.js so
-    # script-src doesn't need 'unsafe-inline', and React's style={{}} prop sets styles via the
-    # CSSOM, not style="" attributes, so style-src isn't affected by inline styles either); img-src
-    # needs data: for maplibre-gl's own CSS (data:image/svg+xml zoom-control icons) and blob: for
-    # games/shared/thumbnailQueue.ts - it fetches
-    # thumbnails through a dedupe+concurrency queue and hands `<img>` a `URL.createObjectURL()`
-    # blob: URL instead of the real endpoint URL, so img-src has to allow that scheme too, not just
-    # 'self'; connect-src and worker-src need to allow Geoguessr's map
-    # (games/Geoguessr/mapStyle.ts), which fetches vector tiles/glyphs live from
-    # tiles.openfreemap.org and parses them in a worker.
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy strict-origin-when-cross-origin always;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self';" always;
+    # Defense in depth - see nginx-security-headers.conf. Location blocks below inherit these
+    # automatically unless they declare their own add_header (nginx only breaks that inheritance
+    # for a location that adds its own), in which case they include the same file again.
+    include /etc/nginx/snippets/security-headers.conf;
 
     gzip on;
     gzip_min_length 512;
@@ -90,13 +74,10 @@ server {
     # Service worker script: must never sit in the browser's heuristic HTTP cache, or a stale
     # copy can hide a new deploy for up to a day. This location declares its own add_header, so
     # (same nginx quirk as /assets/ above) it does NOT inherit the server-level security headers -
-    # redeclared here since X-Content-Type-Options actually matters for a script response.
+    # included again here since X-Content-Type-Options actually matters for a script response.
     location = /sw.js {
         add_header Cache-Control "no-cache" always;
-        add_header X-Content-Type-Options nosniff always;
-        add_header X-Frame-Options DENY always;
-        add_header Referrer-Policy strict-origin-when-cross-origin always;
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self';" always;
+        include /etc/nginx/snippets/security-headers.conf;
         try_files $uri =404;
     }
 
@@ -111,23 +92,17 @@ server {
 
     # index.html and theme-init.js are the two remaining unhashed, fixed-name files (besides
     # sw.js and the manifest above) that point at hashed content - heuristically caching either
-    # lets a browser miss a deploy for up to a day. Same add_header/security-header redeclaration
-    # as /sw.js above, for the same reason.
+    # lets a browser miss a deploy for up to a day. Same security-header include as /sw.js above,
+    # for the same reason.
     location = /index.html {
         add_header Cache-Control "no-cache" always;
-        add_header X-Content-Type-Options nosniff always;
-        add_header X-Frame-Options DENY always;
-        add_header Referrer-Policy strict-origin-when-cross-origin always;
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self';" always;
+        include /etc/nginx/snippets/security-headers.conf;
         try_files $uri =404;
     }
 
     location = /theme-init.js {
         add_header Cache-Control "no-cache" always;
-        add_header X-Content-Type-Options nosniff always;
-        add_header X-Frame-Options DENY always;
-        add_header Referrer-Policy strict-origin-when-cross-origin always;
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self';" always;
+        include /etc/nginx/snippets/security-headers.conf;
         try_files $uri =404;
     }
 

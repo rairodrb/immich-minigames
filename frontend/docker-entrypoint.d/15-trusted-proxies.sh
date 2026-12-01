@@ -3,7 +3,8 @@
 # comma-separated list of IPs/CIDRs of the reverse proxy in front of this container, if any.
 # Unset or empty: an empty file, so $remote_addr stays the direct peer (right when nothing sits in
 # front, and the safe default otherwise - trusting a proxy that isn't there would let any client
-# spoof its IP). nginx:alpine's own entrypoint runs every /docker-entrypoint.d/*.sh before starting.
+# spoof its IP). The nginx image's own entrypoint runs every /docker-entrypoint.d/*.sh before
+# starting - as the image's unprivileged user, which owns /etc/nginx and so can still write here.
 set -eu
 
 out=/etc/nginx/real_ip.conf

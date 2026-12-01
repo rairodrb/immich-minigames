@@ -5,10 +5,10 @@ import { Spinner } from "./Spinner"
 type Variant = "primary" | "secondary" | "danger"
 
 const variantClass: Record<Variant, string> = {
-  primary: "bg-primary text-white hover:bg-primary-hover",
+  primary: "bg-primary text-on-primary hover:bg-primary-hover",
   secondary: "border border-line-soft bg-surface text-body hover:bg-hover-tint",
   danger:
-    "border border-danger bg-surface text-danger hover:border-danger-hover hover:bg-danger-hover hover:text-white",
+    "border border-danger bg-surface text-danger hover:border-danger-hover hover:bg-danger-hover hover:text-on-danger",
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

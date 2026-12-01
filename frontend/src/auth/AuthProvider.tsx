@@ -14,6 +14,7 @@ import {
 } from "../api/auth"
 import { apiClient } from "../api/client"
 import { clearCache } from "../api/queryCache"
+import { clearThumbnailCache } from "../games/shared/thumbnailQueue"
 import { clearApiCache } from "../pwa/clearApiCache"
 import { unsubscribeDeviceEverywhere } from "../pwa/unsubscribeDevice"
 import type {
@@ -31,6 +32,14 @@ import { isNoSessionError } from "./sessionError"
 // "unreachable": the startup session check got no usable answer (network down, backend restarting,
 // a 5xx from the proxy) - distinct from "no session", which is a real answer.
 type SessionCheck = "loading" | "ready" | "unreachable"
+
+// Everything cached on this device that belongs to whoever is logged in: API responses (memory and
+// Cache Storage) and thumbnail blobs.
+function clearSessionCaches() {
+  clearCache()
+  clearApiCache()
+  clearThumbnailCache()
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -84,8 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           !error.config?.skipAuthRedirect
         ) {
           setUser(null)
-          clearCache()
-          clearApiCache()
+          clearSessionCaches()
         }
         return Promise.reject(error)
       },
@@ -93,23 +101,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => apiClient.interceptors.response.eject(id)
   }, [])
 
-  // Both caches are cleared on every way a session can end or begin, not only on logout(): a
+  // These caches are cleared on every way a session can end or begin, not only on logout(): a
   // session that just expires never goes through logout(), and the next account to log in on the
   // same device would otherwise be served the previous one's private photos from Cache Storage
   // (per-origin, not per-session - see pwa/clearApiCache.ts). Cleared before setUser, so the first
   // screen of the new session doesn't start filling the cache that's about to be deleted.
   async function login(body: LoginIn) {
     const loggedInUser = await apiLogin(body)
-    clearCache()
-    clearApiCache()
+    clearSessionCaches()
     setUser(loggedInUser)
     return loggedInUser
   }
 
   async function register(body: RegisterIn) {
     const registeredUser = await apiRegister(body)
-    clearCache()
-    clearApiCache()
+    clearSessionCaches()
     setUser(registeredUser)
     return registeredUser
   }
@@ -118,16 +124,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await unsubscribeDeviceEverywhere()
     await apiLogout()
     setUser(null)
-    clearCache()
-    clearApiCache()
+    clearSessionCaches()
   }
 
   async function logoutEverywhere() {
     await unsubscribeDeviceEverywhere()
     await apiLogoutAll()
     setUser(null)
-    clearCache()
-    clearApiCache()
+    clearSessionCaches()
   }
 
   async function updateProfile(body: UpdateProfileIn) {

@@ -3,9 +3,8 @@
 // i18n/index.ts's own. Stores the *collapsed* ids, not the expanded ones: a game added to the
 // catalog later is simply never in this list, so it starts out expanded with no migration needed.
 //
-// Wrapped in try/catch (unlike ThemeProvider/i18n's own localStorage reads) - a private-browsing
-// tab or blocked storage makes localStorage throw rather than just return null, and the safe
-// fallback here is "nothing is collapsed", not a broken menu.
+// Wrapped in try/catch - a private-browsing tab or blocked storage makes localStorage throw rather
+// than just return null, and the safe fallback here is "nothing is collapsed", not a broken menu.
 
 const STORAGE_KEY = "minigames-collapsed-sections"
 

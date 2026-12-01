@@ -1,27 +1,27 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom"
+import { Link, Navigate, useNavigate } from "react-router-dom"
 
 import { apiErrorMessage } from "../api/errors"
 import { Button } from "../games/shared/Button"
 import { AuthCard } from "./AuthCard"
 import { AuthField } from "./AuthField"
+import { useLinkSecret } from "./linkSecret"
 import { useAuth } from "./useAuth"
 
 export function SignupPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { user, loading, register } = useAuth()
-  const [searchParams] = useSearchParams()
   const [email, setEmail] = useState("")
   const [username, setUsername] = useState("")
   const [fullName, setFullName] = useState("")
   const [password, setPassword] = useState("")
-  // Pre-filled from the admin-generated link's ?invite= query param (see
-  // admin/AdminInvitesSection.tsx) - still editable, so a code shared out-of-band (not via the
-  // link itself) can be pasted in directly too.
-  const [inviteCode, setInviteCode] = useState(searchParams.get("invite") ?? "")
+  // Pre-filled from the admin-generated link's #invite= (see admin/AdminInvitesSection.tsx) -
+  // still editable, so a code shared out-of-band (not via the link itself) can be pasted in
+  // directly too.
+  const [inviteCode, setInviteCode] = useLinkSecret("invite")
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 

@@ -7,7 +7,12 @@
 // script-src 'self' without 'unsafe-inline'.
 ;(function () {
   var KEY = "minigames-theme"
-  var stored = localStorage.getItem(KEY)
+  var stored = null
+  try {
+    stored = localStorage.getItem(KEY)
+  } catch {
+    // Storage blocked: follow the system theme rather than leave <html> without a theme class.
+  }
   var preference = stored === "light" || stored === "dark" ? stored : "system"
   var resolved =
     preference === "system"

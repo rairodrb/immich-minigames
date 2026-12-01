@@ -5,7 +5,7 @@ import { Link } from "react-router-dom"
 
 import { setNotificationLanguage } from "../api/notifications"
 import { SegmentedControl } from "../games/shared/SegmentedControl"
-import i18n, { loadLanguage } from "../i18n"
+import i18n, { loadLanguage, saveLanguagePreference } from "../i18n"
 import type { ThemePreference } from "../theme/themeContext"
 import { useTheme } from "../theme/useTheme"
 import { NotificationsCard } from "./NotificationsCard"
@@ -51,7 +51,7 @@ function LanguageSelector() {
     setLoadFailed(false)
     loadLanguage(lang).then(
       () => {
-        localStorage.setItem("minigames-lang", lang)
+        saveLanguagePreference(lang)
         i18n.changeLanguage(lang)
         // Keeps push notification copy (composed server-side, see api/dto/notifications.py's
         // SetLanguageIn) in sync with the UI language - best-effort: the interface's own language

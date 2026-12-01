@@ -46,6 +46,9 @@ const cache = new Map<string, CacheEntry>()
 const inFlight = new Map<string, Promise<CacheEntry>>()
 const controllers = new Map<string, AbortController>()
 const subscribers = new Map<string, Set<(entry: CacheEntry) => void>>()
+// Bumped by clearThumbnailCache(): a fetch that was already past its abort point when the cache was
+// cleared must not write the previous session's photo back into it.
+let generation = 0
 
 function touch(url: string, entry: CacheEntry): void {
   cache.delete(url)
@@ -115,9 +118,10 @@ function getQueuedThumbnail(url: string): Promise<CacheEntry> {
   if (!promise) {
     const controller = new AbortController()
     controllers.set(url, controller)
+    const startedIn = generation
     promise = fetchQueued(url, controller)
       .then((entry) => {
-        store(url, entry)
+        if (startedIn === generation) store(url, entry)
         return entry
       })
       .finally(() => {
@@ -174,6 +178,16 @@ function unsubscribe(url: string, listener: (entry: CacheEntry) => void): void {
       controllers.get(url)?.abort()
     }
   })
+}
+
+// Drops every cached thumbnail and cancels the ones still loading. Called whenever a session ends
+// or begins (auth/AuthProvider.tsx): the cache is per tab, not per account, so without this the
+// next account to log in on the same tab would be served the previous one's private photos.
+export function clearThumbnailCache(): void {
+  generation++
+  for (const controller of controllers.values()) controller.abort()
+  for (const entry of cache.values()) URL.revokeObjectURL(entry.objectUrl)
+  cache.clear()
 }
 
 interface QueuedThumbnail {

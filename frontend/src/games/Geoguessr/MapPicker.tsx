@@ -1,7 +1,7 @@
 import type { Feature, LineString } from "geojson"
 import { useEffect, useRef, useState } from "react"
 import type { MapMouseEvent } from "maplibre-gl"
-import { GeoJSONSource, LngLatBounds, MapLibreMap, Marker } from "maplibre-gl"
+import { AttributionControl, GeoJSONSource, LngLatBounds, MapLibreMap, Marker } from "maplibre-gl"
 import "maplibre-gl/dist/maplibre-gl.css"
 
 import { useTheme } from "../../theme/useTheme"
@@ -118,10 +118,8 @@ export function MapPicker({
       style: buildGeoguessrMapStyle(resolved),
       center: [0, 20],
       zoom: 1.2,
-      // Hidden per product decision - the OpenStreetMap attribution link made it hard to tap the
-      // small collapsed map to expand it on mobile. The underlying data is still OSM (ODbL), see
-      // mapStyle.ts - if this ever needs revisiting, a compact `{ compact: true }` control was
-      // here before.
+      // Not the built-in one: it would sit on the collapsed corner map too, where its link made
+      // the map hard to tap to expand on mobile. Added only while expanded - see the effect below.
       attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false,
@@ -172,6 +170,20 @@ export function MapPicker({
       map.scrollZoom.disable()
       map.touchZoomRotate.disable()
       map.doubleClickZoom.disable()
+    }
+  }, [expanded, resolved])
+
+  // OpenStreetMap (ODbL) and OpenFreeMap require visible attribution on the map itself. Shown
+  // whenever the map is big enough to actually be looked at (expanded, which includes the reveal),
+  // never on the collapsed corner map. Compact: an "i" button that MapLibre collapses to after the
+  // first drag. Re-added on `resolved` because a theme change remounts the whole map.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !expanded) return
+    const attribution = new AttributionControl({ compact: true })
+    map.addControl(attribution, "bottom-right")
+    return () => {
+      map.removeControl(attribution)
     }
   }, [expanded, resolved])
 

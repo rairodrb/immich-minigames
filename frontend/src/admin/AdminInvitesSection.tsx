@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { createInvite, listInvites } from "../api/admin"
 import { apiErrorMessage } from "../api/errors"
 import type { InviteOut } from "../api/types/admin"
+import { buildLinkWithSecret } from "../auth/linkSecret"
 import { Button } from "../games/shared/Button"
 import { ShareModal } from "../games/shared/ShareModal"
 import { AdminInviteRow } from "./AdminInviteRow"
@@ -34,7 +35,7 @@ export function AdminInvitesSection() {
     setGenerateError(null)
     try {
       const created = await createInvite()
-      setNewLink(`${window.location.origin}/signup?invite=${created.token}`)
+      setNewLink(buildLinkWithSecret("/signup", "invite", created.token))
       reload() // the fresh invite sorts first (newest-first order), so it lands on page 1
     } catch (err) {
       setGenerateError(apiErrorMessage(err) ?? t("auth.error.generic"))

@@ -27,6 +27,13 @@
   --color-danger: oklch(0.55 0.22 25);
   --color-danger-hover: oklch(0.48 0.22 25);
 
+  /* Text on a solid primary/danger fill (filled buttons, the selected SegmentedControl segment).
+     White in light mode; dark mode flips primary/danger to light tints, where white text drops to
+     ~1.7:1, so it becomes the near-black app background instead - the same flip Immich's own
+     filled buttons make in dark mode. */
+  --color-on-primary: oklch(1 0 0);
+  --color-on-danger: oklch(1 0 0);
+
   /* Immichdle's clue tiles (games/Immichdle/ClueCell.tsx) - solid fills paired with white text,
      unlike --color-primary/--color-danger which are foreground colors on a light surface. Generic
      names (not Immichdle-specific) so any future game's own match/close/miss clues can reuse them. */
@@ -181,6 +188,9 @@ body {
   --color-danger: oklch(0.72 0.17 25);
   --color-danger-hover: oklch(0.66 0.18 25);
 
+  --color-on-primary: oklch(0.16 0.006 260);
+  --color-on-danger: oklch(0.16 0.006 260);
+
   --color-clue-match: oklch(0.55 0.14 145);
   --color-clue-close: oklch(0.68 0.15 80);
   --color-clue-miss: oklch(0.5 0.19 25);
@@ -197,7 +207,7 @@ body {
   --color-ink: oklch(0.93 0.012 260);
   --color-body: oklch(0.85 0.012 260);
   --color-muted: oklch(0.68 0.015 260);
-  --color-faint: oklch(0.6 0.014 260);
+  --color-faint: oklch(0.64 0.014 260);
 
   --color-hover-tint: oklch(0.32 0.012 260);
   --color-count-bg: oklch(0.26 0.01 260);
