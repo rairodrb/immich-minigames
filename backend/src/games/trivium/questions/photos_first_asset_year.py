@@ -30,11 +30,11 @@ class PhotosFirstAssetYearQuestion:
         correct_year = correct_date.year
 
         year_range = immich_service.get_first_asset_year_range()
-        # Same rationale as BirthYearQuestion's own check - a closed range of >= 4 distinct years
-        # always leaves >= 3 valid distractor years besides the correct one.
-        if year_range is None or year_range[1] - year_range[0] < 3:
+        if year_range is None:
             return None
         distractor_years = pick_distractor_years(correct_year, *year_range)
+        if distractor_years is None:
+            return None
 
         alternatives: list[int] = [*distractor_years, correct_year]
         random.shuffle(alternatives)

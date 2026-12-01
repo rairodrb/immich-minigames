@@ -8,9 +8,11 @@ Multi-process safety: pg_try_advisory_lock (non-blocking - a tick that can't get
 skips this minute rather than queuing behind another process) with its own text-key namespace
 ("notif-tick", distinct from daily_challenge_service.py's "daily:..." keys, so hashtextextended
 can never collide the two locks). Unlike daily_challenge_service.py's pg_advisory_xact_lock (
-transaction-scoped, auto-released on commit), pg_try_advisory_lock is session-scoped - it has to be
-released explicitly with pg_advisory_unlock before the session's connection goes back to the pool,
-or a pooled connection would carry the lock into whatever unrelated session reuses it next.
+transaction-scoped, auto-released on commit), pg_try_advisory_lock is scoped to the Postgres
+session, i.e. to one physical connection - so it's taken and released on a dedicated connection
+held open for the whole tick (_locked_tick), never through the work Session: that one hands its
+connection back to the pool on every commit(), so an unlock issued through it would usually run on
+a different connection, fail, and leave the lock stuck on a pooled connection.
 
 Restart safety: notification_deliveries' unique (user_id, kind, day) index, INSERT ... ON CONFLICT
 DO NOTHING before sending - a tick that re-processes a day already delivered (a restart mid-grace-
@@ -162,6 +164,9 @@ def _process_daily(
                 user_id, title=message.title, body=message.body, url="/", tag=decision.kind, ttl=ttl
             )
         except Exception:
+            # Without the rollback a DB error would leave the session unusable and fail every
+            # remaining user of this tick too.
+            session.rollback()
             logger.exception("daily notification failed for user %s", user_id)
 
 
@@ -192,6 +197,7 @@ def _process_installation_wide(
                 user_id, title=message.title, body=message.body, url="/", tag=kind, ttl=ttl
             )
         except Exception:
+            session.rollback()
             logger.exception("%s notification failed for user %s", kind, user_id)
 
 
@@ -277,17 +283,20 @@ def _locked_tick(
     session = session_factory()
     try:
         lock_key = func.hashtextextended(_LOCK_KEY_TEXT, 0)
-        acquired = session.execute(select(func.pg_try_advisory_lock(lock_key))).scalar()
-        if not acquired:
-            return
-        try:
-            run_tick(session, settings, immich_service, ml_service, now, only_user_id)
-        finally:
-            # Explicit unlock, same session that acquired it - pg_try_advisory_lock is session-
-            # scoped, not transaction-scoped, so skipping this would leave the lock held by
-            # whatever connection this session's underlying connection becomes once returned to
-            # the pool, until that pooled connection happens to close outright.
-            session.execute(select(func.pg_advisory_unlock(lock_key)))
+        # A dedicated connection, held for the whole tick, separate from the work session - see the
+        # module docstring for why the lock can't go through `session`.
+        with session.get_bind().connect() as lock_conn:
+            acquired = lock_conn.execute(select(func.pg_try_advisory_lock(lock_key))).scalar()
+            # Ends the implicit transaction right away rather than leaving lock_conn "idle in
+            # transaction" for the whole tick - the advisory lock itself outlives the commit.
+            lock_conn.commit()
+            if not acquired:
+                return
+            try:
+                run_tick(session, settings, immich_service, ml_service, now, only_user_id)
+            finally:
+                lock_conn.execute(select(func.pg_advisory_unlock(lock_key)))
+                lock_conn.commit()
     finally:
         session.close()
 

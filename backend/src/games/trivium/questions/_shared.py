@@ -29,20 +29,31 @@ from datetime import date, timedelta
 LIBRARY_SAMPLE_LIMIT = 10_000
 
 
-def pick_distractor_years(correct_year: int, min_year: int, max_year: int) -> list[int]:
-    """3 distinct years, none equal to `correct_year`, clamped to [min_year, max_year] - the
-    library's own plausible range, never a year it couldn't actually contain."""
-    taken = {correct_year}
+def pick_distractor_years(correct_year: int, min_year: int, max_year: int) -> list[int] | None:
+    """3 distinct years, none equal to `correct_year`, inside [min_year, max_year] - the library's
+    own plausible range, never a year it couldn't actually contain - preferring years close to the
+    correct one (the search window starts at +/-2 and only widens when it runs dry).
+
+    The range is first widened to include `correct_year` itself: the subject and the range come
+    from two separate queries, so nothing guarantees the answer sits inside the range (an outlier
+    birth year from a reported person, say), and a search confined to a range the answer is far
+    outside of could never find 3 distinct years near it. None if the (widened) range simply holds
+    fewer than 3 other years - the caller's question type then sits this round out."""
+    min_year = min(min_year, correct_year)
+    max_year = max(max_year, correct_year)
+    candidates = [year for year in range(min_year, max_year + 1) if year != correct_year]
+    if len(candidates) < 3:
+        return None
+
     distractors: list[int] = []
     window = 2
-    span = max_year - min_year
     while len(distractors) < 3:
-        offsets = [o for o in range(-window, window + 1) if o != 0]
-        year = max(min_year, min(max_year, correct_year + random.choice(offsets)))
-        if year not in taken:
-            taken.add(year)
-            distractors.append(year)
-        elif window < span:
+        pool = [y for y in candidates if abs(y - correct_year) <= window and y not in distractors]
+        if pool:
+            distractors.append(random.choice(pool))
+        else:
+            # Always terminates: `candidates` holds >= 3 years, so once the window covers the
+            # whole range every one of them is in reach.
             window += 1
     return distractors
 

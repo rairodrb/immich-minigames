@@ -29,11 +29,11 @@ class BirthYearQuestion:
         # The library-wide span distractors are drawn from - a range, not every birth year, since
         # its two ends are all pick_distractor_years needs.
         year_range = immich_service.get_birth_year_range()
-        # A closed range of >= 4 distinct integer years always has >= 3 other than whichever one
-        # is correct - exactly what pick_distractor_years needs to terminate.
-        if year_range is None or year_range[1] - year_range[0] < 3:
+        if year_range is None:
             return None
         distractor_years = pick_distractor_years(correct_year, *year_range)
+        if distractor_years is None:
+            return None
 
         alternatives: list[int] = [*distractor_years, correct_year]
         random.shuffle(alternatives)

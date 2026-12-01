@@ -273,8 +273,8 @@ def _photos_mode_fake(num_persons: int = 12) -> _FakeContentQueries:
     photos_first_asset_year.py) to reliably generate() on the first attempt: distinct asset_counts
     (a random group of 4 always has a unique max), a full ring of distinct-count co-occurrence data
     per person (so photos_together never needs its filler/retry paths), and first-asset years
-    spread across `num_persons` distinct years (comfortably over pick_distractor_years' >= 4
-    requirement)."""
+    spread across `num_persons` distinct years (comfortably over the 4 pick_distractor_years needs
+    for 3 distractors besides the answer)."""
     persons = [_person(i, asset_count=100 + i) for i in range(num_persons)]
     co_occurring = {
         p.id: [

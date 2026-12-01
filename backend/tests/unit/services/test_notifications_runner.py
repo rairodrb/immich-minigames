@@ -2,11 +2,18 @@ import uuid
 from datetime import date, datetime, timedelta
 
 from conftest import mint_invite_code
-from sqlalchemy import func, select
+from sqlalchemy import create_engine, func, select
 
 from config import get_settings
+from persistence.base import get_session_factory
 from persistence.notifications import NotificationDeliveryModel
-from services.notifications.runner import _mark_delivered, _seconds_until_midnight, run_tick
+from services.notifications.runner import (
+    _LOCK_KEY_TEXT,
+    _locked_tick,
+    _mark_delivered,
+    _seconds_until_midnight,
+    run_tick,
+)
 
 
 def _register_user(auth_service):
@@ -88,3 +95,33 @@ class TestTestRunTick:
             select(NotificationDeliveryModel.id).where(NotificationDeliveryModel.user_id == user.id)
         )
         assert still_there is not None
+
+
+class TestLockedTick:
+    def test_the_advisory_lock_is_released_after_a_tick_that_commits(self, app_engine, immich_service, ml_service):
+        # Several idle connections in the pool: the work session's commits (the prune at least)
+        # hand its connection back and pick up a different one, which is exactly what used to make
+        # the unlock run on the wrong connection and leave the lock stuck.
+        engine = create_engine(app_engine.url, pool_size=4)
+        try:
+            warm = [engine.connect() for _ in range(4)]
+            for conn in warm:
+                conn.close()
+
+            # 14:00 is album_anniversary's slot, so the tick runs and prunes (= commits).
+            for _ in range(2):
+                _locked_tick(
+                    get_session_factory(engine),
+                    get_settings(),
+                    immich_service,
+                    ml_service,
+                    datetime(2026, 1, 5, 14, 0),
+                    None,
+                )
+
+            lock_key = func.hashtextextended(_LOCK_KEY_TEXT, 0)
+            with app_engine.connect() as other:
+                assert other.execute(select(func.pg_try_advisory_lock(lock_key))).scalar() is True
+                other.execute(select(func.pg_advisory_unlock(lock_key)))
+        finally:
+            engine.dispose()
