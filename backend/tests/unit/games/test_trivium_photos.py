@@ -209,6 +209,13 @@ class TestPhotosFirstAssetYearQuestionEdgeCases:
 
         assert PhotosFirstAssetYearQuestion().generate(immich, frozenset()) is None
 
+    def test_generate_returns_none_when_the_subject_has_no_visible_first_asset(self):
+        # A named person whose photos are all archived/trashed/locked has no first-asset date.
+        people = [_person(f"P{i}") for i in range(4)]
+        immich = _FakeImmich(persons=people, first_asset_dates={})
+
+        assert PhotosFirstAssetYearQuestion().generate(immich, frozenset()) is None
+
     def test_generate_succeeds_once_the_range_is_wide_enough(self):
         people = [_person(f"P{i}") for i in range(4)]
         dates = [date(2018, 1, 1), date(2019, 1, 1), date(2020, 1, 1), date(2021, 1, 1)]

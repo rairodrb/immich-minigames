@@ -354,6 +354,23 @@ class TestPooledContentQueriesGetAssets:
 
         assert fake.calls["get_assets"] == 1
 
+    def test_the_asset_pool_is_a_random_sample_not_the_oldest_assets(self):
+        # A non-random get_assets is ordered by date, so a truncated pool built that way would only
+        # ever cover the library's oldest photos.
+        fake = _FakeContentQueries(assets=[_asset(i, city="Santiago", country="Chile") for i in range(5)])
+        received: list[dict] = []
+        real_get_assets = fake.get_assets
+
+        def spy(**kwargs):
+            received.append(kwargs)
+            return real_get_assets(**kwargs)
+
+        fake.get_assets = spy
+        PooledContentQueries(fake).get_assets(with_location=True, limit=1, randomize=True)
+
+        assert len(received) == 1
+        assert received[0]["randomize"] is True
+
     def test_ids_lookup_always_bypasses_the_pool(self):
         assets = [_asset(i, city="Santiago", country="Chile") for i in range(5)]
         fake = _FakeContentQueries(assets=assets)

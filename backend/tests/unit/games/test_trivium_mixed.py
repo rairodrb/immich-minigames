@@ -98,3 +98,20 @@ class TestMixedNameToFaceQuestionEdgeCases:
         people = [_person(f"P{i}") for i in range(4)]
         immich = _FakeImmich(persons=people)
         assert MixedNameToFaceQuestion().generate(immich, frozenset(p.id for p in people)) is None
+
+    def test_a_namesake_of_the_subject_is_never_offered_as_a_distractor(self):
+        # The fake returns people in order, so twin_a is always the subject.
+        twin_a, twin_b = _person("Juan"), _person("Juan")
+        others = [_person("Ana"), _person("Luis"), _person("Eva")]
+        immich = _FakeImmich(persons=[twin_a, twin_b, *others])
+
+        question = MixedNameToFaceQuestion().generate(immich, frozenset())
+
+        assert question is not None
+        assert question.subject_id == twin_a.id
+        assert str(twin_b.id) not in {a["person_id"] for a in question.alternatives}
+        assert [a["person_name"] for a in question.alternatives].count("Juan") == 1
+
+    def test_generate_returns_none_when_namesakes_leave_fewer_than_three_distractors(self):
+        immich = _FakeImmich(persons=[_person("Juan"), _person("Juan"), _person("Ana"), _person("Luis")])
+        assert MixedNameToFaceQuestion().generate(immich, frozenset()) is None

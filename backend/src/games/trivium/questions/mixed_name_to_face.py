@@ -26,6 +26,9 @@ class MixedNameToFaceQuestion:
         others = immich_service.get_persons(
             named_only=True, randomize=True, limit=_CANDIDATE_POOL_LIMIT, exclude_ids=frozenset({subject.id})
         )
+        # Two people sharing the subject's name (relatives, or unmerged clusters of the same person)
+        # would make "who is {name}" offer two equally right faces with only one counted as correct.
+        others = [p for p in others if p.name != subject.name]
         if len(others) < 3:
             return None
         distractors = random.sample(others, 3)

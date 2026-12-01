@@ -24,9 +24,11 @@ class PhotosFirstAssetYearQuestion:
             return None
         subject = candidates[0]
         correct_date = immich_service.get_person_first_asset_date(subject.id)
-        # named_only already implies at least one tagged, visible asset (get_persons requires a
-        # thumbnailPath), so this is never None here.
-        assert correct_date is not None
+        # named_only does NOT guarantee a visible asset: get_persons counts faces regardless of the
+        # asset's state, while this only looks at active, non-deleted timeline assets - a named
+        # person whose photos are all archived, trashed or locked has no first-asset date at all.
+        if correct_date is None:
+            return None
         correct_year = correct_date.year
 
         year_range = immich_service.get_first_asset_year_range()

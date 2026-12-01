@@ -23,6 +23,12 @@ from domain.person import Person
 from games.trivium.questions._shared import LIBRARY_SAMPLE_LIMIT
 from services.immich import ContentQueries, LocationField, MediaType
 
+# Asset pools are a random sample, not "every asset" like the person pools: a library can hold far
+# more photos than LIBRARY_SAMPLE_LIMIT, and a non-random get_assets is ordered by date, so a
+# truncated pool would only ever cover the oldest ones. A daily chain of 100 questions needs nowhere
+# near this many.
+_ASSET_POOL_SAMPLE_SIZE = 2_000
+
 
 class PooledContentQueries:
     def __init__(self, inner: ContentQueries) -> None:
@@ -109,7 +115,7 @@ class PooledContentQueries:
         pool = self._asset_pools.get(key)
         if pool is None:
             pool = self._inner.get_assets(
-                media_type=media_type, with_location=with_location, limit=LIBRARY_SAMPLE_LIMIT, randomize=False
+                media_type=media_type, with_location=with_location, limit=_ASSET_POOL_SAMPLE_SIZE, randomize=True
             )
             self._asset_pools[key] = pool
         eligible = [a for a in pool if a.id not in exclude_ids]
