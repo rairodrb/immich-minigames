@@ -24,6 +24,9 @@
       "denied": "Vous avez bloqué les notifications pour cette application - réactivez-les depuis les paramètres de votre navigateur",
       "enablePush": "Notifications push",
       "activationError": "Impossible d'activer les notifications - réessayez",
+      "deactivationError": "Impossible de désactiver complètement les notifications sur cet appareil - réessayez",
+      "loadError": "Impossible de charger vos paramètres de notification.",
+      "saveError": "Impossible d'enregistrer ce changement - réessayez",
       "dailyReminders": "Rappels du jeu quotidien",
       "birthdays": "Anniversaires",
       "albumAnniversary": "Anniversaires d'albums",
@@ -51,7 +54,7 @@
       "button": "Partager",
       "copyButton": "Copier",
       "copied": "Copié dans le presse-papiers!",
-      "error": "Impossible de copier - réessayez",
+      "buildError": "Impossible de préparer le résumé - réessayez",
       "header": "{{game}} - {{date}}",
       "allHeader": "Résultats quotidiens - {{date}}",
       "moreOrLess": "📈 Série: {{score}} 📉",
@@ -125,6 +128,7 @@
     "connectionError": {
       "message": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez."
     },
+    "loadMoreFailed": "Impossible d'en charger plus.",
     "exitConfirm": {
       "title": "Êtes-vous sûr de vouloir quitter?",
       "message": "Vous laisserez cette manche sans réponse, mais vous pourrez continuer ce jeu plus tard depuis son menu.",
@@ -329,6 +333,7 @@
       "memberSince": "Membre depuis {{date}}",
       "logout": "Se déconnecter",
       "logoutEverywhere": "Se déconnecter de tous les appareils",
+      "logoutError": "Impossible de se déconnecter - vous êtes toujours connecté. Réessayez.",
       "edit": "Éditer le profil",
       "save": "Enregistrer les modifications",
       "saved": "Profil mis à jour",

@@ -175,13 +175,15 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
         })}
       />
 
-      {phase === "guessing" && (
+      {/* Stays mounted while the guess is submitting, so its spinner shows; gone once revealed. */}
+      {phase !== "revealed" && (
         <div className="fixed bottom-[18px] left-[18px] z-30 md:bottom-7 md:left-10">
           <Button
             variant="primary"
             className="px-6 py-3 shadow-card"
             onClick={() => submitGuess(guesses)}
             disabled={!allAnswered || busy}
+            loading={phase === "submitting"}
           >
             {t("whosThatPerson.submit")}
           </Button>

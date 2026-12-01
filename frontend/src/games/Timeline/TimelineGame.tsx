@@ -309,13 +309,15 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
       <GuardedBackButton onExit={backToIdle} />
       <ScoreBadge label={t("common.score")} score={game.score} />
 
-      {phase === "guessing" && (
+      {/* Stays mounted while the guess is submitting, so its spinner shows; gone once revealed. */}
+      {phase !== "revealed" && (
         <div className={`fixed ${ABOVE_TRACK_BOTTOM_CLASS} left-[18px] z-30 md:left-10`}>
           <Button
             variant="primary"
             className="px-6 py-3 shadow-card"
             onClick={() => selectedSlot !== null && submitGuess(selectedSlot)}
             disabled={selectedSlot === null || busy}
+            loading={phase === "submitting"}
           >
             {t("timeline.confirmSlot")}
           </Button>

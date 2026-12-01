@@ -24,6 +24,9 @@
       "denied": "Bloqueaste las notificaciones de esta app - reactívalas desde los ajustes de tu navegador",
       "enablePush": "Notificaciones push",
       "activationError": "No se pudieron activar las notificaciones - intenta de nuevo",
+      "deactivationError": "No se pudieron desactivar del todo las notificaciones en este dispositivo - intenta de nuevo",
+      "loadError": "No se pudieron cargar tus ajustes de notificaciones.",
+      "saveError": "No se pudo guardar el cambio - intenta de nuevo",
       "dailyReminders": "Recordatorios del juego diario",
       "birthdays": "Cumpleaños",
       "albumAnniversary": "Aniversarios de álbumes",
@@ -51,7 +54,7 @@
       "button": "Compartir",
       "copyButton": "Copiar",
       "copied": "¡Copiado al portapapeles!",
-      "error": "No se pudo copiar - intenta de nuevo",
+      "buildError": "No se pudo preparar el resumen - intenta de nuevo",
       "header": "{{game}} - {{date}}",
       "allHeader": "Resultados diarios - {{date}}",
       "moreOrLess": "📈 racha: {{score}} 📉",
@@ -125,6 +128,7 @@
     "connectionError": {
       "message": "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo."
     },
+    "loadMoreFailed": "No se pudieron cargar más.",
     "exitConfirm": {
       "title": "¿Seguro que quieres salir?",
       "message": "Esta ronda quedará sin responder, pero podrás continuar esta partida más tarde desde su menú.",
@@ -329,6 +333,7 @@
       "memberSince": "Miembro desde {{date}}",
       "logout": "Cerrar sesión",
       "logoutEverywhere": "Cerrar sesión en todos los dispositivos",
+      "logoutError": "No se pudo cerrar la sesión - sigues conectado. Intenta de nuevo.",
       "edit": "Editar perfil",
       "save": "Guardar cambios",
       "saved": "Perfil actualizado",

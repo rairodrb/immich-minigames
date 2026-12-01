@@ -235,6 +235,7 @@ export function AlbumdleGame({ coverUrl, hasRoundsView, daily = false }: GameCom
             excludeIds={guessedIds}
             onSelect={handleGuess}
             disabled={busy || !pendingRoundId || animatingRoundId !== null}
+            pending={busy}
             focusOnTypeAnywhere
           />
         </div>

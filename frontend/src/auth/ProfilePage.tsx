@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 
+import { apiErrorMessage } from "../api/errors"
 import { Button } from "../games/shared/Button"
 import { AuthCard } from "./AuthCard"
 import { ProfileAvatar, ProfileAvatarPlaceholder } from "./ProfileAvatar"
@@ -16,6 +17,9 @@ export function ProfilePage() {
   const navigate = useNavigate()
   const { user, logout, logoutEverywhere } = useAuth()
   const [busy, setBusy] = useState(false)
+  // Which logout button is in flight, for its spinner.
+  const [pendingLogout, setPendingLogout] = useState<"here" | "everywhere" | null>(null)
+  const [logoutError, setLogoutError] = useState<{ cause: unknown } | null>(null)
   const [showRecentGames, setShowRecentGames] = useState(false)
 
   // RequireAuth (App.tsx) already guarantees a session before this page ever
@@ -25,11 +29,18 @@ export function ProfilePage() {
 
   async function handleLogout(everywhere: boolean) {
     setBusy(true)
+    setPendingLogout(everywhere ? "everywhere" : "here")
+    setLogoutError(null)
     try {
       await (everywhere ? logoutEverywhere() : logout())
       navigate("/")
+    } catch (cause) {
+      // The session cookie is httpOnly, so a logout the server never confirmed can't be finished
+      // client-side - the player is still logged in and has to know it.
+      setLogoutError({ cause })
     } finally {
       setBusy(false)
+      setPendingLogout(null)
     }
   }
 
@@ -92,6 +103,7 @@ export function ProfilePage() {
         className="mt-3 w-full py-2.5"
         onClick={() => handleLogout(false)}
         disabled={busy}
+        loading={pendingLogout === "here"}
       >
         {t("auth.profile.logout")}
       </Button>
@@ -100,9 +112,15 @@ export function ProfilePage() {
         className="mt-3 w-full py-2.5"
         onClick={() => handleLogout(true)}
         disabled={busy}
+        loading={pendingLogout === "everywhere"}
       >
         {t("auth.profile.logoutEverywhere")}
       </Button>
+      {logoutError && (
+        <p className="mt-2 text-sm font-semibold text-rose-600">
+          {apiErrorMessage(logoutError.cause) ?? t("auth.profile.logoutError")}
+        </p>
+      )}
 
       {showRecentGames && <RecentGamesModal onClose={() => setShowRecentGames(false)} />}
     </AuthCard>

@@ -25,9 +25,12 @@ export function RecentGamesModal({ onClose }: RecentGamesModalProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [state, setState] = useState<LoadState>({ status: "loading" })
+  // Bumped by the error state's retry, re-running the fetch below.
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
+    setState({ status: "loading" })
     getRecentGames()
       .then((games) => {
         if (!cancelled) setState({ status: "ready", games })
@@ -38,7 +41,7 @@ export function RecentGamesModal({ onClose }: RecentGamesModalProps) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [attempt])
 
   function goToRounds(game: RecentGameOut) {
     onClose()
@@ -60,7 +63,16 @@ export function RecentGamesModal({ onClose }: RecentGamesModalProps) {
           <p className="mt-4 text-sm text-muted">{t("auth.profile.recentGames.loading")}</p>
         )}
         {state.status === "error" && (
-          <p className="mt-4 text-sm text-muted">{t("common.error.message")}</p>
+          <div className="mt-4 text-sm text-muted">
+            <p>{t("common.error.message")}</p>
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="mt-1 font-semibold text-primary underline"
+            >
+              {t("common.error.retry")}
+            </button>
+          </div>
         )}
         {state.status === "ready" && state.games.length === 0 && (
           <p className="mt-4 text-sm text-muted">{t("auth.profile.recentGames.empty")}</p>

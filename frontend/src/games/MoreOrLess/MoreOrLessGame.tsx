@@ -68,6 +68,8 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
     correct: boolean | null
     nextRound: MoreOrLessRoundOut | null
   } | null>(null)
+  // The guess whose request is in flight, for the buttons' own loading state (see CandidateCard).
+  const [pendingGuess, setPendingGuess] = useState<MoreOrLessGuess | null>(null)
   const [sliding, setSliding] = useState(false)
   const [transitionEnabled, setTransitionEnabled] = useState(true)
   const [slideOffset, setSlideOffset] = useState({ x: 0, y: 0 })
@@ -165,6 +167,7 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
       if (config.valueKind === "count") {
         setCandidatePhase("counting")
       }
+      setPendingGuess(guess)
       try {
         const result = await playRound(game.id, candidate.roundId, { guess })
         if (!isCurrent(token)) return
@@ -190,6 +193,8 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
         }
       } catch {
         if (isCurrent(token)) setScreen("error")
+      } finally {
+        setPendingGuess(null)
       }
     })
   }
@@ -351,6 +356,7 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
               secondaryLabel={secondaryLabel}
               correct={revealResult?.correct ?? null}
               onGuess={handleGuess}
+              pendingGuess={pendingGuess}
             />
           </div>
         </div>

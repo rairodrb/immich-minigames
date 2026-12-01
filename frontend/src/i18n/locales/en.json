@@ -24,6 +24,9 @@
       "denied": "You've blocked notifications for this app - re-enable them from your browser settings",
       "enablePush": "Push notifications",
       "activationError": "Couldn't activate notifications - try again",
+      "deactivationError": "Couldn't fully turn off notifications on this device - try again",
+      "loadError": "Couldn't load your notification settings.",
+      "saveError": "Couldn't save that change - try again",
       "dailyReminders": "Daily game reminders",
       "birthdays": "Birthdays",
       "albumAnniversary": "Album anniversaries",
@@ -51,7 +54,7 @@
       "button": "Share",
       "copyButton": "Copy",
       "copied": "Copied to clipboard!",
-      "error": "Couldn't copy - try again",
+      "buildError": "Couldn't put your results together - try again",
       "header": "{{game}} - {{date}}",
       "allHeader": "Daily results - {{date}}",
       "moreOrLess": "📈 Streak: {{score}} 📉",
@@ -125,6 +128,7 @@
     "connectionError": {
       "message": "Couldn't reach the server. Check your connection and try again."
     },
+    "loadMoreFailed": "Couldn't load more.",
     "exitConfirm": {
       "title": "Are you sure you want to exit?",
       "message": "You'll leave this round unanswered, but you can continue this game later from its menu.",
@@ -329,6 +333,7 @@
       "memberSince": "Member since {{date}}",
       "logout": "Log out",
       "logoutEverywhere": "Log out on all devices",
+      "logoutError": "Couldn't log out - you're still logged in. Try again.",
       "edit": "Edit profile",
       "save": "Save changes",
       "saved": "Profile updated",

@@ -259,6 +259,7 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
             excludeIds={guessedIds}
             onSelect={handleGuess}
             disabled={busy || !pendingRoundId || animatingRoundId !== null}
+            pending={busy}
             focusOnTypeAnywhere
           />
         </div>

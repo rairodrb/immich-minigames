@@ -8,6 +8,7 @@ import { useLiveQuery } from "../api/queryCache"
 import type { DailyModeStatusOut, DailyStatusOut } from "../api/types/daily"
 import { findCatalogMode, GAME_CATALOG } from "../games/catalog"
 import { ShareModal } from "../games/shared/ShareModal"
+import { Spinner } from "../games/shared/Spinner"
 import { DAILY_STATUS_KEY } from "../games/shared/useGameSession"
 import { isCollapsed, setCollapsed } from "./collapsedSections"
 import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
@@ -55,6 +56,7 @@ export function DailySection() {
   const [expanded, setExpanded] = useState(() => !isCollapsed(SECTION_ID))
   const [shareBusy, setShareBusy] = useState(false)
   const [shareText, setShareText] = useState<string | null>(null)
+  const [shareFailed, setShareFailed] = useState(false)
 
   // Reserves this section's space from first paint instead of popping in once getDailyStatus()
   // resolves (a stutter that shifts every GameSection below it down) - same header shape and a
@@ -130,10 +132,11 @@ export function DailySection() {
   async function handleShareAll() {
     if (!status) return
     setShareBusy(true)
+    setShareFailed(false)
     try {
       setShareText(await buildShareAllText(t, status, dailyShareLink()))
     } catch {
-      // best-effort - same silent-fail convention as this section's own load() above.
+      setShareFailed(true)
     } finally {
       setShareBusy(false)
     }
@@ -169,17 +172,23 @@ export function DailySection() {
             type="button"
             onClick={handleShareAll}
             disabled={shareBusy}
+            aria-busy={shareBusy || undefined}
             aria-label={t("daily.share.button")}
             // inline-flex items-center justify-center: without it the inline <svg> sits per the
             // default inline-baseline box model, which leaves asymmetric space below it, so the
             // icon reads off-center inside the hover circle.
             className="ml-auto flex flex-none items-center justify-center rounded-full p-2 text-ink transition-colors hover:bg-hover-tint disabled:opacity-50"
           >
-            <ShareIcon />
+            {shareBusy ? <Spinner className="h-[18px] w-[18px]" inheritColor /> : <ShareIcon />}
           </button>
         )}
       </div>
       <hr className="mb-6 border-line" />
+      {shareFailed && (
+        <p className="-mt-4 mb-4 text-sm font-semibold text-rose-600">
+          {t("daily.share.buildError")}
+        </p>
+      )}
 
       {/* Same grid-rows collapse trick as menu/GameSection.tsx. */}
       <div

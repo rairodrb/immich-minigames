@@ -22,6 +22,10 @@ interface CandidateCardProps {
   secondaryLabel: string
   correct: boolean | null
   onGuess: (guess: MoreOrLessGuess) => void
+  // The guess whose request is in flight, if any - only reachable while still "guessing" in date
+  // mode (count mode switches to "counting" the moment a guess is made). That button shows the
+  // spinner, the other one is disabled.
+  pendingGuess?: MoreOrLessGuess | null
 }
 
 export function CandidateCard({
@@ -36,6 +40,7 @@ export function CandidateCard({
   secondaryLabel,
   correct,
   onGuess,
+  pendingGuess = null,
 }: CandidateCardProps) {
   // Only the value itself changes color on reveal - the card border/badge stay neutral.
   const valueColorClass =
@@ -50,6 +55,8 @@ export function CandidateCard({
             variant="primary"
             className="flex-1 py-3 md:py-3 flex items-center justify-center gap-2"
             onClick={() => onGuess(primaryGuess)}
+            disabled={pendingGuess !== null}
+            loading={pendingGuess === primaryGuess}
           >
             <svg
               width="18"
@@ -69,6 +76,8 @@ export function CandidateCard({
             variant="secondary"
             className="flex-1 py-3 md:py-3 flex items-center justify-center gap-2"
             onClick={() => onGuess(secondaryGuess)}
+            disabled={pendingGuess !== null}
+            loading={pendingGuess === secondaryGuess}
           >
             <svg
               width="18"

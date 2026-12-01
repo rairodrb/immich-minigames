@@ -24,6 +24,9 @@
       "denied": "Du hast Benachrichtigungen für diese App blockiert - aktiviere sie erneut in deinen Browsereinstellungen",
       "enablePush": "Push-Benachrichtigungen",
       "activationError": "Benachrichtigungen konnten nicht aktiviert werden - versuche es erneut",
+      "deactivationError": "Die Benachrichtigungen auf diesem Gerät konnten nicht vollständig deaktiviert werden - versuchen Sie es erneut",
+      "loadError": "Ihre Benachrichtigungseinstellungen konnten nicht geladen werden.",
+      "saveError": "Die Änderung konnte nicht gespeichert werden - versuchen Sie es erneut",
       "dailyReminders": "Erinnerungen an das tägliche Spiel",
       "birthdays": "Geburtstage",
       "albumAnniversary": "Album-Jahrestage",
@@ -51,7 +54,7 @@
       "button": "Teilen",
       "copyButton": "Kopieren",
       "copied": "In Zwischenablage kopiert!",
-      "error": "Kopieren fehlgeschlagen - Versuchen Sie es erneut",
+      "buildError": "Die Zusammenfassung konnte nicht erstellt werden - versuchen Sie es erneut",
       "header": "{{game}} - {{date}}",
       "allHeader": "Tägliche Ergebnisse - {{date}}",
       "moreOrLess": "📈 Serie: {{score}} 📉",
@@ -125,6 +128,7 @@
     "connectionError": {
       "message": "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
     },
+    "loadMoreFailed": "Es konnten nicht mehr geladen werden.",
     "exitConfirm": {
       "title": "Willst du das Spiel wirklich beenden?",
       "message": "Du wirst diese Runde ohne Antwort verlassen, aber du kannst dieses Spiel später über sein Menü fortsetzen.",
@@ -329,6 +333,7 @@
       "memberSince": "Mitglied seit {{date}}",
       "logout": "Abmelden",
       "logoutEverywhere": "Auf allen Geräten abmelden",
+      "logoutError": "Abmelden fehlgeschlagen - Sie sind noch angemeldet. Versuchen Sie es erneut.",
       "edit": "Profil bearbeiten",
       "save": "Änderungen speichern",
       "saved": "Profil aktualisiert",

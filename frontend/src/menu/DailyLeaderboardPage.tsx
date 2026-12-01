@@ -11,6 +11,7 @@ import { BackButton } from "../games/shared/BackButton"
 import { CycleNav } from "../games/shared/CycleNav"
 import { PersonAvatar } from "../games/shared/PersonAvatar"
 import { DAILY_CATEGORY, useLeaderboardNav } from "./leaderboardNav"
+import { LeaderboardError, LeaderboardSkeleton } from "./LeaderboardStates"
 import { LeaderboardTitleNav } from "./LeaderboardTitleNav"
 
 function toLocalIso(d: Date): string {
@@ -42,7 +43,11 @@ export function DailyLeaderboardPage() {
   // it answered for.
   const urlDate = searchParams.get("date")
   const [board, setBoard] = useState<DailyLeaderboardOut | null>(null)
-  const [failed, setFailed] = useState(false)
+  // The last failure (null when the current load hasn't failed) - its own state rather than part
+  // of `board`, since date navigation keeps reading the last good board while a new one loads.
+  const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
+  // Bumped by the error state's retry, re-running the fetch below for the same day.
+  const [attempt, setAttempt] = useState(0)
 
   const game = GAME_CATALOG.find((g) => g.gameType === gameType)
   const catalogMode = game?.modes.find((m) => m.mode === mode)
@@ -59,25 +64,25 @@ export function DailyLeaderboardPage() {
     if (!gameType || !mode) return
     let cancelled = false
     setBoard(null)
-    setFailed(false)
+    setLoadError(null)
     getDailyLeaderboard(gameType, mode, urlDate ?? undefined)
       .then((response) => {
         if (!cancelled) setBoard(response)
       })
-      .catch(() => {
-        if (!cancelled) setFailed(true)
+      .catch((cause: unknown) => {
+        if (!cancelled) setLoadError({ cause })
       })
     return () => {
       cancelled = true
     }
-  }, [gameType, mode, urlDate])
+  }, [gameType, mode, urlDate, attempt])
 
   if (!catalogMode || !game || !gameType || !mode) return <Navigate to="/" replace />
 
   const date = board?.date ?? urlDate
   // Until the response says otherwise, a board with no ?date is today's.
   const isToday = board ? board.date >= board.today : urlDate === null
-  const entries = board?.entries ?? (failed ? [] : null)
+  const entries = board?.entries ?? null
 
   // Back to today drops the param instead of spelling out the date, so the URL keeps meaning
   // "whatever today is" (and today's board keeps its streaks).
@@ -116,7 +121,11 @@ export function DailyLeaderboardPage() {
       </div>
 
       <div className="w-full max-w-md rounded-3xl border border-line bg-surface p-4 shadow-card">
-        {entries === null ? null : entries.length === 0 ? (
+        {loadError ? (
+          <LeaderboardError error={loadError.cause} onRetry={() => setAttempt((n) => n + 1)} />
+        ) : entries === null ? (
+          <LeaderboardSkeleton />
+        ) : entries.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">{t("leaderboard.empty")}</p>
         ) : (
           <ol className="flex flex-col gap-1">
