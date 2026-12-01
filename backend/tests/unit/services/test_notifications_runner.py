@@ -79,9 +79,7 @@ class TestMarkDelivered:
 
 
 class TestTestRunTick:
-    def test_a_simulated_future_tick_does_not_prune_real_deliveries(
-        self, db_session, auth_service, immich_service, ml_service
-    ):
+    def test_a_simulated_future_tick_does_not_prune_real_deliveries(self, db_session, auth_service, immich_service):
         user = _register_user(auth_service)
         delivered_on = date(2026, 1, 5)
         _mark_delivered(db_session, user.id, "birthdays", delivered_on)
@@ -89,7 +87,7 @@ class TestTestRunTick:
         # 14:00 is album_anniversary's slot, so the tick does run (and would prune) - far enough
         # in the future that this row is past the retention window.
         simulated = datetime.combine(delivered_on + timedelta(days=365), datetime.min.time()).replace(hour=14)
-        run_tick(db_session, get_settings(), immich_service, ml_service, simulated, only_user_id=user.id)
+        run_tick(db_session, get_settings(), immich_service, simulated, only_user_id=user.id)
 
         still_there = db_session.scalar(
             select(NotificationDeliveryModel.id).where(NotificationDeliveryModel.user_id == user.id)
@@ -98,7 +96,7 @@ class TestTestRunTick:
 
 
 class TestLockedTick:
-    def test_the_advisory_lock_is_released_after_a_tick_that_commits(self, app_engine, immich_service, ml_service):
+    def test_the_advisory_lock_is_released_after_a_tick_that_commits(self, app_engine, immich_service):
         # Several idle connections in the pool: the work session's commits (the prune at least)
         # hand its connection back and pick up a different one, which is exactly what used to make
         # the unlock run on the wrong connection and leave the lock stuck.
@@ -114,7 +112,6 @@ class TestLockedTick:
                     get_session_factory(engine),
                     get_settings(),
                     immich_service,
-                    ml_service,
                     datetime(2026, 1, 5, 14, 0),
                     None,
                 )

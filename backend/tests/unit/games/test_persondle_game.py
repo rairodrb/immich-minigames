@@ -15,6 +15,19 @@ from games.immichdle import (
 )
 
 
+class _NoSimilarity:
+    """SimilarityQueries double for tests that never reach a similarity clue."""
+
+    def face_similarity(self, person_a_id, person_b_id):
+        return None
+
+    def album_similarity(self, album_a_id, album_b_id):
+        return None
+
+
+_NO_SIMILARITY = _NoSimilarity()
+
+
 def _fake_person(*, birth_date: date | None = None) -> Person:
     return Person(id=uuid4(), name="Someone", birth_date=birth_date, asset_count=1)
 
@@ -25,16 +38,16 @@ def _wrong_person_id(immich_service, game: PersondleGame) -> UUID:
 
 
 class TestPersondleGame:
-    def test_starts_with_score_100_and_one_pending_round(self, immich_service):
-        game = PersondleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_starts_with_score_100_and_one_pending_round(self, immich_service, ml_service):
+        game = PersondleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
 
         assert game.score == 100
         assert game.finished is False
         assert len(game.rounds) == 1
         assert game.current_round.answered is False
 
-    def test_correct_guess_wins_without_losing_points(self, immich_service):
-        game = PersondleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_correct_guess_wins_without_losing_points(self, immich_service, ml_service):
+        game = PersondleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
 
         result = game.play_round(game.target.id)
 
@@ -43,8 +56,8 @@ class TestPersondleGame:
         assert result.finished is True
         assert game.rounds[-1].correct is True
 
-    def test_wrong_guess_subtracts_five_and_continues(self, immich_service):
-        game = PersondleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_wrong_guess_subtracts_five_and_continues(self, immich_service, ml_service):
+        game = PersondleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
         wrong_id = _wrong_person_id(immich_service, game)
 
         result = game.play_round(wrong_id)
@@ -57,17 +70,17 @@ class TestPersondleGame:
         assert game.rounds[0].guessed_person is not None
         assert game.rounds[0].clues is not None
 
-    def test_correct_guess_gives_a_sane_assets_together_count(self, immich_service):
+    def test_correct_guess_gives_a_sane_assets_together_count(self, immich_service, ml_service):
         """Guarding against a self-join bug in get_assets_together_count(id, id): guessing the
         target itself should count photos where the target's own face is tagged, not 0/blow up."""
-        game = PersondleGame.start(id=uuid4(), immich_service=immich_service)
+        game = PersondleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
 
         game.play_round(game.target.id)
 
         assert game.rounds[-1].clues.assets_together > 0
 
-    def test_score_floors_at_zero_and_ends_the_game(self, immich_service):
-        game = PersondleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_score_floors_at_zero_and_ends_the_game(self, immich_service, ml_service):
+        game = PersondleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
         wrong_candidates = immich_service.get_persons(
             named_only=True, limit=28, exclude_ids=frozenset({game.target.id})
         )
@@ -81,57 +94,64 @@ class TestPersondleGame:
         assert game.finished is True
         assert game.score == 0
 
-    def test_duplicate_guess_raises(self, immich_service):
-        game = PersondleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_duplicate_guess_raises(self, immich_service, ml_service):
+        game = PersondleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
         wrong_id = _wrong_person_id(immich_service, game)
         game.play_round(wrong_id)
 
         with pytest.raises(DuplicateGuessError):
             game.play_round(wrong_id)
 
-    def test_invalid_person_id_raises(self, immich_service):
-        game = PersondleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_invalid_person_id_raises(self, immich_service, ml_service):
+        game = PersondleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
 
         with pytest.raises(InvalidGuessError):
             game.play_round(uuid4())
 
-    def test_playing_an_already_finished_game_raises(self, immich_service):
-        game = PersondleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_playing_an_already_finished_game_raises(self, immich_service, ml_service):
+        game = PersondleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
         game.play_round(game.target.id)
 
         with pytest.raises(ValueError):
             game.play_round(game.target.id)
 
-    def test_starting_with_no_named_people_raises_a_friendly_error(self, immich_service, monkeypatch):
+    def test_starting_with_no_named_people_raises_a_friendly_error(self, immich_service, ml_service, monkeypatch):
         # Regression test: get_persons(..., limit=1) can return [] (empty library), and
         # `[target_person] = ...` used to raise a bare `ValueError: not enough values to unpack`
         # instead of ever reaching this friendly message.
         monkeypatch.setattr(immich_service, "get_persons", lambda **kwargs: [])
 
         with pytest.raises(NotEnoughContentError, match="not enough named people"):
-            PersondleGame.start(id=uuid4(), immich_service=immich_service)
+            PersondleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
 
 
 class TestPersondleAdminSettings:
     """Confirms an override actually changes live behavior, not just
     what GameSettingsService reports (see test_game_settings_service.py for that)."""
 
-    def test_starting_score_override_changes_the_initial_score(self, immich_service):
-        game = PersondleGame.start(id=uuid4(), immich_service=immich_service, settings={"starting_score": 50})
+    def test_starting_score_override_changes_the_initial_score(self, immich_service, ml_service):
+        game = PersondleGame.start(
+            ml_service=ml_service, id=uuid4(), immich_service=immich_service, settings={"starting_score": 50}
+        )
 
         assert game.score == 50
 
-    def test_wrong_guess_penalty_override_changes_the_score_delta(self, immich_service):
-        game = PersondleGame.start(id=uuid4(), immich_service=immich_service, settings={"wrong_guess_penalty": 20})
+    def test_wrong_guess_penalty_override_changes_the_score_delta(self, immich_service, ml_service):
+        game = PersondleGame.start(
+            ml_service=ml_service, id=uuid4(), immich_service=immich_service, settings={"wrong_guess_penalty": 20}
+        )
         wrong_id = _wrong_person_id(immich_service, game)
 
         result = game.play_round(wrong_id)
 
         assert result.score_delta == -20
 
-    def test_a_penalty_past_zero_records_only_the_points_actually_lost(self, immich_service):
+    def test_a_penalty_past_zero_records_only_the_points_actually_lost(self, immich_service, ml_service):
         game = PersondleGame.start(
-            id=uuid4(), immich_service=immich_service, settings={"starting_score": 3, "wrong_guess_penalty": 5}
+            ml_service=ml_service,
+            id=uuid4(),
+            immich_service=immich_service,
+            settings={"starting_score": 3, "wrong_guess_penalty": 5},
         )
         wrong_id = _wrong_person_id(immich_service, game)
 
@@ -153,46 +173,52 @@ class TestPersondleAdminSettings:
         monkeypatch.setattr(immich_service, "get_persons", _spy)
         return calls
 
-    def test_asset_count_weight_override_is_forwarded_to_target_selection(self, immich_service, monkeypatch):
+    def test_asset_count_weight_override_is_forwarded_to_target_selection(
+        self, immich_service, ml_service, monkeypatch
+    ):
         calls = self._spy_on_target_selection_call(immich_service, monkeypatch)
 
-        PersondleGame.start(id=uuid4(), immich_service=immich_service, settings={"asset_count_weight": 0.7})
+        PersondleGame.start(
+            ml_service=ml_service, id=uuid4(), immich_service=immich_service, settings={"asset_count_weight": 0.7}
+        )
 
         assert calls[0]["asset_count_weight"] == 0.7
 
-    def test_asset_count_weight_defaults_when_not_overridden(self, immich_service, monkeypatch):
+    def test_asset_count_weight_defaults_when_not_overridden(self, immich_service, ml_service, monkeypatch):
         calls = self._spy_on_target_selection_call(immich_service, monkeypatch)
 
-        PersondleGame.start(id=uuid4(), immich_service=immich_service)
+        PersondleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
 
         assert calls[0]["asset_count_weight"] == ASSET_COUNT_WEIGHT_EXPONENT
 
-    def test_require_birth_date_filters_only_the_target_selection_call(self, immich_service, monkeypatch):
+    def test_require_birth_date_filters_only_the_target_selection_call(self, immich_service, ml_service, monkeypatch):
         # With the setting active, start() makes two calls (target + alternative-exists check) -
         # only the first should carry with_birthdate.
         calls = self._spy_on_target_selection_call(immich_service, monkeypatch)
 
-        PersondleGame.start(id=uuid4(), immich_service=immich_service, settings={"require_birth_date": 1})
+        PersondleGame.start(
+            ml_service=ml_service, id=uuid4(), immich_service=immich_service, settings={"require_birth_date": 1}
+        )
 
         assert calls[0]["with_birthdate"] is True
         assert calls[1].get("with_birthdate") is None
 
-    def test_require_birth_date_off_by_default_does_not_filter(self, immich_service, monkeypatch):
+    def test_require_birth_date_off_by_default_does_not_filter(self, immich_service, ml_service, monkeypatch):
         calls = self._spy_on_target_selection_call(immich_service, monkeypatch)
 
-        PersondleGame.start(id=uuid4(), immich_service=immich_service)
+        PersondleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
 
         assert "with_birthdate" not in calls[0]
 
-    def test_no_person_with_a_birth_date_raises_a_specific_error(self, immich_service, monkeypatch):
+    def test_no_person_with_a_birth_date_raises_a_specific_error(self, immich_service, ml_service, monkeypatch):
         monkeypatch.setattr(immich_service, "get_persons", lambda **kwargs: [])
 
         with pytest.raises(NotEnoughContentError, match="require_birth_date is enabled"):
-            PersondleGame.start(id=uuid4(), immich_service=immich_service, settings={"require_birth_date": 1})
+            PersondleGame.start(
+                ml_service=ml_service, id=uuid4(), immich_service=immich_service, settings={"require_birth_date": 1}
+            )
 
-    def test_one_person_with_a_birth_date_still_starts_if_a_named_alternative_exists(
-        self, immich_service, monkeypatch
-    ):
+    def test_one_person_with_a_birth_date_still_starts_if_a_named_alternative_exists(self, immich_service, monkeypatch):
         # The key edge case this setting has to get right: the requirement is "the target has a
         # birth date", not "two people with a birth date exist" - a single named person with a
         # birth date plus any other named person (with or without one) is enough to start.
@@ -206,7 +232,9 @@ class TestPersondleAdminSettings:
         monkeypatch.setattr(immich_service, "get_persons", fake_get_persons)
         monkeypatch.setattr(immich_service, "get_person_first_asset_date", lambda person_id: None)
 
-        game = PersondleGame.start(id=uuid4(), immich_service=immich_service, settings={"require_birth_date": 1})
+        game = PersondleGame.start(
+            ml_service=_NO_SIMILARITY, id=uuid4(), immich_service=immich_service, settings={"require_birth_date": 1}
+        )
 
         assert game.target.id == target_with_birthdate.id
 

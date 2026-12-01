@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
-from services.immich import ContentQueries
+from games.ports import ContentQueries
 
 MediaKind = Literal["none", "asset", "person_thumbnail", "person_thumbnails"]
 

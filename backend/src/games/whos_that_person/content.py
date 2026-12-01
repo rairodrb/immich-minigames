@@ -6,8 +6,8 @@ import random
 from typing import Protocol
 from uuid import UUID
 
+from games.ports import ContentQueries
 from games.whos_that_person.round import HiddenFace
-from services.immich import ContentQueries
 
 
 class WhosThatPersonContent(Protocol):

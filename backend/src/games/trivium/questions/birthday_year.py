@@ -6,9 +6,9 @@ distractors correspond to an actual person, so a familiar face can't be used to 
 import random
 from uuid import UUID
 
+from games.ports import ContentQueries
 from games.trivium.questions._shared import pick_distractor_years
 from games.trivium.questions.base import GeneratedQuestion, MediaSpec
-from services.immich import ContentQueries
 
 KIND = "birthday_year"
 

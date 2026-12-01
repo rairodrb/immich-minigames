@@ -1,61 +1,25 @@
-"""Admin-editable per-(game_type, mode) daily configuration: whether that mode is in the daily
-rotation at all (the "Activar juego diario" checkbox), plus its daily-only setting overrides (see
+"""Admin-editable per-(game_type, mode) daily configuration: whether that mode is in the daily rotation
+at all (the "Activar juego diario" checkbox), plus its daily-only setting overrides (see
 persistence/daily.py's DailyConfigModel).
 
 Mirrors services/game_settings_service.py closely (same SettingSpec dataclass, same
-get/update/reset-settings shape) with two differences: every (game_type, mode) here starts from
-games/settings_registry.py's GAME_SETTING_SPECS as a base (a daily game plays with the same knobs
-a normal game does, just possibly different values) plus that game's own extra daily-only spec(s)
-(each game's own `settings.py::DAILY_SETTING_SPECS` - this module never decides *which* game needs
-`chain_length` vs `no_repeat_days`, only assembles what each game already declared); and there's an
-`enabled` flag alongside the values, which `reset_settings` deliberately leaves untouched (only the
-value overrides reset to defaults)."""
+get/update/reset-settings shape) with two differences: its specs are games/registry.py's
+DAILY_SETTING_SPECS - a mode's normal settings plus its game's daily-only ones (a daily game plays
+with the same knobs a normal game does, just possibly different values); and there's an `enabled`
+flag alongside the values, which `reset_settings` deliberately leaves untouched (only the value
+overrides reset to defaults)."""
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from games.dateguessr import GAME_TYPE as DATEGUESSR_TYPE
-from games.dateguessr.settings import DAILY_SETTING_SPECS as DATEGUESSR_DAILY_SPECS
-from games.geoguessr import GAME_TYPE as GEOGUESSR_TYPE
-from games.geoguessr.settings import DAILY_SETTING_SPECS as GEOGUESSR_DAILY_SPECS
-from games.immichdle import GAME_TYPE as IMMICHDLE_TYPE
-from games.immichdle.settings import DAILY_SETTING_SPECS as IMMICHDLE_DAILY_SPECS
-from games.more_or_less import GAME_TYPE as MORE_OR_LESS_TYPE
-from games.more_or_less.settings import DAILY_SETTING_SPECS as MORE_OR_LESS_DAILY_SPECS
-from games.settings_registry import GAME_SETTING_SPECS
+from games.registry import DAILY_SETTING_SPECS
 from games.settings_spec import SettingSpec
-from games.timeline import GAME_TYPE as TIMELINE_TYPE
-from games.timeline.settings import DAILY_SETTING_SPECS as TIMELINE_DAILY_SPECS
-from games.trivium import GAME_TYPE as TRIVIUM_TYPE
-from games.trivium.settings import DAILY_SETTING_SPECS as TRIVIUM_DAILY_SPECS
-from games.whos_that_person import GAME_TYPE as WHOS_THAT_PERSON_TYPE
-from games.whos_that_person.settings import DAILY_SETTING_SPECS as WHOS_THAT_PERSON_DAILY_SPECS
 from persistence.daily import DailyConfigModel
 from services.game_settings_service import (
     InvalidGameSettingValueError,  # noqa: F401 (re-exported - same error type this service raises)
     UnknownGameSettingError,
     validate_setting_value,
 )
-
-# Each game's own settings.py declares its extra daily-only spec(s) (games/settings_spec.py's
-# NO_REPEAT_DAYS_SPEC/CHAIN_LENGTH_SPEC) - this module only assembles them onto GAME_SETTING_SPECS
-# below, it never decides per-mode which one a game needs (that decision lives with the game
-# itself). A game_type absent here simply gets no extra specs - not every registered game has daily
-# support yet.
-_EXTRA_DAILY_SPECS_BY_GAME_TYPE: dict[str, list[SettingSpec]] = {
-    GEOGUESSR_TYPE: GEOGUESSR_DAILY_SPECS,
-    DATEGUESSR_TYPE: DATEGUESSR_DAILY_SPECS,
-    IMMICHDLE_TYPE: IMMICHDLE_DAILY_SPECS,
-    WHOS_THAT_PERSON_TYPE: WHOS_THAT_PERSON_DAILY_SPECS,
-    MORE_OR_LESS_TYPE: MORE_OR_LESS_DAILY_SPECS,
-    TIMELINE_TYPE: TIMELINE_DAILY_SPECS,
-    TRIVIUM_TYPE: TRIVIUM_DAILY_SPECS,
-}
-
-DAILY_SETTING_SPECS: dict[tuple[str, str], list[SettingSpec]] = {
-    (game_type, mode): [*base, *_EXTRA_DAILY_SPECS_BY_GAME_TYPE.get(game_type, [])]
-    for (game_type, mode), base in GAME_SETTING_SPECS.items()
-}
 
 
 class DailySettingsService:
@@ -71,7 +35,7 @@ class DailySettingsService:
 
     def list_enabled(self) -> list[tuple[str, str]]:
         """Every (game_type, mode) currently in the daily rotation - `GET /daily`'s menu listing
-        (services/games_service.py's get_daily_status) iterates this rather than every known mode,
+        (services/daily_status.py's get_daily_status) iterates this rather than every known mode,
         so a disabled mode simply doesn't show up (existing in-progress games stay playable by id
         regardless, only the menu card disappears)."""
         rows = self._session.execute(

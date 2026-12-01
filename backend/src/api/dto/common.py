@@ -19,14 +19,13 @@ Everything that doesn't spread across every game/mode lives in a sibling module 
 keeping this file scoped to what's genuinely cross-game.
 """
 
-from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import BaseModel, Discriminator, Tag
 
+from api.dto import dateguessr, geoguessr, immichdle, more_or_less, timeline, trivium, whos_that_person
 from api.dto.dateguessr import DateguessrPlayRoundIn, DateguessrRoundOut
 from api.dto.geoguessr import GeoguessrPlayRoundIn, GeoguessrRoundOut
 from api.dto.immichdle import (
@@ -38,17 +37,11 @@ from api.dto.immichdle import (
     PersondleRevealOut,
 )
 from api.dto.more_or_less import MoreOrLessPlayRoundIn, MoreOrLessRoundOut
+from api.dto.round_dto import RevealBuilder, RoundDto
 from api.dto.timeline import TimelinePlayRoundIn, TimelineRoundOut
 from api.dto.trivium import TriviumPlayRoundIn, TriviumRoundOut
 from api.dto.whos_that_person import WhosThatPersonPlayRoundIn, WhosThatPersonRoundOut
 from games.base import BaseGame, BaseRound
-from games.dateguessr import DateguessrRound
-from games.geoguessr import GeoguessrRound
-from games.immichdle import AlbumdleGame, AlbumdleRound, PersondleGame, PersondleRound
-from games.more_or_less import MoreOrLessRound
-from games.timeline import TimelineRound
-from games.trivium import TriviumRound
-from games.whos_that_person import WhosThatPersonRound
 from services.errors import UnsupportedGameError
 from services.scores_service import RecentGame
 
@@ -82,49 +75,26 @@ RoundOut = Annotated[
 ]
 
 
-@dataclass(frozen=True)
-class _RoundSpec:
-    """One registry entry per concrete Round class - single source of truth for what this API
-    layer needs per game, avoiding three separate structures that would otherwise have to stay in
-    sync: a (game_type, mode)-keyed guess-schema dict here, an isinstance ladder in
-    round_out_from_round picking the right *RoundOut DTO, and another isinstance check in
-    PlayRoundOut.from_answered for whether "correct" is even a meaningful concept for this game."""
-
-    guess_schema: type[BaseModel]
-    out_class: type[BaseModel]
-    # Whether this round type has a meaningful pass/fail "correct" (MoreOrLess/Immichdle/
-    # WhosThatPerson) vs. a continuous score with no such concept (Geoguessr/Dateguessr).
-    has_binary_correctness: bool
-
-
-_ROUND_SPECS: dict[type[BaseRound], _RoundSpec] = {
-    MoreOrLessRound: _RoundSpec(MoreOrLessPlayRoundIn, MoreOrLessRoundOut, has_binary_correctness=True),
-    GeoguessrRound: _RoundSpec(GeoguessrPlayRoundIn, GeoguessrRoundOut, has_binary_correctness=False),
-    DateguessrRound: _RoundSpec(DateguessrPlayRoundIn, DateguessrRoundOut, has_binary_correctness=False),
-    PersondleRound: _RoundSpec(ImmichdlePlayRoundIn, ImmichdleRoundOut, has_binary_correctness=True),
-    AlbumdleRound: _RoundSpec(AlbumdlePlayRoundIn, AlbumdleRoundOut, has_binary_correctness=True),
-    WhosThatPersonRound: _RoundSpec(WhosThatPersonPlayRoundIn, WhosThatPersonRoundOut, has_binary_correctness=True),
-    TimelineRound: _RoundSpec(TimelinePlayRoundIn, TimelineRoundOut, has_binary_correctness=True),
-    TriviumRound: _RoundSpec(TriviumPlayRoundIn, TriviumRoundOut, has_binary_correctness=True),
+_ROUND_SPECS: dict[type[BaseRound], RoundDto] = {
+    **more_or_less.ROUND_DTOS,
+    **geoguessr.ROUND_DTOS,
+    **dateguessr.ROUND_DTOS,
+    **immichdle.ROUND_DTOS,
+    **whos_that_person.ROUND_DTOS,
+    **timeline.ROUND_DTOS,
+    **trivium.ROUND_DTOS,
 }
 
 
-def _round_spec(round_: BaseRound) -> _RoundSpec:
+def _round_spec(round_: BaseRound) -> RoundDto:
     spec = _ROUND_SPECS.get(type(round_))
     if spec is None:
         raise UnsupportedGameError(f"unsupported round type: {type(round_).__name__}")
     return spec
 
 
-# One registry entry per concrete Game class that reveals something extra once finished (today:
-# Persondle/Albumdle's mystery target) - twin of _ROUND_SPECS above, same motivation: avoids an
-# isinstance ladder in GameOut.from_game (see that method) that every future "reveal something on
-# finish" game/mode would otherwise have to extend. Absent from this dict is exactly "no reveal for
-# this game", not an oversight to fix - most games have nothing to reveal.
-_REVEAL_BUILDERS: dict[type[BaseGame], Callable[[BaseGame], BaseModel]] = {
-    PersondleGame: lambda game: PersondleRevealOut.from_target(game.target),
-    AlbumdleGame: lambda game: AlbumdleRevealOut.from_target(game.target),
-}
+# Absent from this dict is exactly "no reveal for this game" - most games have nothing to reveal.
+_REVEAL_BUILDERS: dict[type[BaseGame], RevealBuilder] = {**immichdle.REVEALS}
 
 
 def reveal_for(game: BaseGame) -> PersondleRevealOut | AlbumdleRevealOut | None:
@@ -149,14 +119,29 @@ def round_out_from_round(
     return _round_spec(round_).out_class.from_round(round_)
 
 
-def parse_guess(round_: BaseRound, body: dict[str, Any]) -> Any:
-    """Picks the right guess schema for an already-loaded round - the caller (see api/api.py's
-    play_round) has already looked the game up (and confirmed this is the pending round), so this
-    never needs the client to also restate its own game_type in the guess body. The round itself is
-    passed through as pydantic's `context` so a schema that needs it (TimelinePlayRoundIn's
-    board-length upper bound) can validate against it - every other schema simply ignores it. Raises
-    pydantic.ValidationError on a malformed body."""
-    return _round_spec(round_).guess_schema.model_validate(body, context={"round": round_}).to_domain()
+# Every game's guess body, for the OpenAPI schema and FastAPI's first validation pass. Each member
+# forbids extra keys and no two share their keys, so a body can only ever match one of them - which
+# is what lets the client send just the guess, without a game_type to pick the schema.
+PlayRoundIn = (
+    MoreOrLessPlayRoundIn
+    | GeoguessrPlayRoundIn
+    | DateguessrPlayRoundIn
+    | ImmichdlePlayRoundIn
+    | AlbumdlePlayRoundIn
+    | WhosThatPersonPlayRoundIn
+    | TimelinePlayRoundIn
+    | TriviumPlayRoundIn
+)
+
+
+def parse_guess(round_: BaseRound, body: BaseModel) -> Any:
+    """Re-validates an already-parsed guess against the schema of the round it's for - the caller
+    (api/api.py's play_round) has already loaded the game, so the round, not the body, decides which
+    schema applies. A body that's valid for some *other* game fails here. The round is passed as
+    pydantic's `context` so a schema that needs it (TimelinePlayRoundIn's board-length upper bound)
+    can check against it. Raises pydantic.ValidationError on a mismatched or invalid body."""
+    schema = _round_spec(round_).guess_schema
+    return schema.model_validate(body.model_dump(), context={"round": round_}).to_domain()
 
 
 class GameOut(BaseModel):
@@ -170,19 +155,9 @@ class GameOut(BaseModel):
     # Persondle/Albumdle's mystery target) - null for every other game/mode and for one of these
     # two still in progress, where revealing it would be a straight cheat.
     reveal: PersondleRevealOut | AlbumdleRevealOut | None = None
-    # The *live* configured total for this game
-    # instance (BaseGame.total_rounds/total_people, overridden by Geoguessr/Dateguessr and
-    # WhosThatPerson respectively), so the frontend's round counter (e.g. "Round 2 of 5") reflects
-    # an admin override instead of a hardcoded display-only constant. Null for every other game,
-    # which has no such fixed/counted total.
-    total_rounds: int | None = None
-    total_people: int | None = None
-    # Same rationale as total_rounds/total_people above, but purely visual (WhosThatPerson's face-box
-    # expansion factor) - the frontend has no other way to learn an admin override of it.
-    face_box_growth: float | None = None
-    # Same rationale again - Trivium's per-round answer window, so the frontend's countdown timer
-    # (and its own timeout auto-submit) stays in sync with whatever an admin has it configured to.
-    answer_time_seconds: int | None = None
+    # Live, admin-configurable values this game's UI needs (BaseGame.client_config) - e.g.
+    # Geoguessr's total_rounds, Trivium's answer_time_seconds. Empty for most games.
+    config: dict[str, int | float] = {}
     # Set only for a daily-challenge game (see games/base.py's BaseGame.
     # daily_challenge_date), null for every normal game. Lets the frontend tell a resumed/loaded
     # game is a daily one on a fresh page load (no separate "Nuevo juego" affordance, no re-offer
@@ -201,10 +176,7 @@ class GameOut(BaseModel):
             finished=game.finished,
             rounds=[round_out_from_round(r) for r in game.rounds],
             reveal=reveal,
-            total_rounds=game.total_rounds,
-            total_people=game.total_people,
-            face_box_growth=game.face_box_growth,
-            answer_time_seconds=game.answer_time_seconds,
+            config=game.client_config(),
             daily_challenge_date=game.daily_challenge_date,
         )
 

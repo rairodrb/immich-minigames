@@ -121,9 +121,7 @@ class Settings(BaseSettings):
     # register e.g. http://localhost:8000/... and turn the backend into an SSRF proxy into its own
     # network. Comma-separated, `*.` prefix matches any subdomain. Covers every push service in
     # practice as of writing; override only to add a new one, never to open it up.
-    push_allowed_hosts: str = (
-        "*.googleapis.com,*.push.services.mozilla.com,web.push.apple.com,*.notify.windows.com"
-    )
+    push_allowed_hosts: str = "*.googleapis.com,*.push.services.mozilla.com,web.push.apple.com,*.notify.windows.com"
 
     # The one timezone that decides "today" everywhere: which daily challenge is current, streaks,
     # the daily/weekly leaderboard windows and the notification schedule (src/clock.py). An IANA

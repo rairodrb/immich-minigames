@@ -4,7 +4,7 @@ plays that day (see persistence/daily.py's DailyChallengeModel). Content generat
 entirely delegated to each game's own `games/<game>/daily.py::build_spec()` (games/daily.py's
 DailySupport contract) - this module owns only what's genuinely generic across every game: the
 challenge date, the advisory lock, the race-safe insert, the cross-day exclusion window, and the
-wrapper (_ExcludingImmichService) that applies it.
+hard exclusion (services/excluding_content_queries.py) that applies it.
 
 Named DailyChallengeService (not "daily games") because services/daily_games_service.py's
 DailyGamesService is a different thing - this one generates the shared challenge content, that one
@@ -23,32 +23,9 @@ from games.registry import GAMES
 from persistence.daily import DailyChallengeModel
 from services.daily_settings import DailySettingsService
 from services.errors import NotEnoughContentError, UnsupportedGameError
-from services.excluding_content_queries import ExcludingContentQueries
-from services.immich import ContentQueries, ImmichService
+from services.excluding_content_queries import Exclusions, with_exclusions
+from services.immich import ImmichService
 from services.reports_service import ReportsService
-
-
-class _ExcludingImmichService(ExcludingContentQueries):
-    """Widens exclude_ids/exclude_asset_ids with a fixed extra set - the cross-day no-repeat
-    window. See services/excluding_content_queries.py's ExcludingContentQueries for the shared
-    wrapper shape (composition over ImmichService, __getattr__ passthrough for everything else);
-    this subclass only supplies *which* ids that is (the same set regardless of entity kind) and
-    this wrapper's two policy choices - no retry-on-empty (an empty pool here is real content
-    exhaustion, handled by DailyChallengeService's own outer retry instead) and no `ids=` bypass
-    (nothing calls this wrapper with `ids=` set)."""
-
-    def __init__(self, inner: ImmichService, extra_exclude_ids: frozenset[UUID]) -> None:
-        super().__init__(inner, retry_without_exclusion=False, bypass_on_explicit_ids=False)
-        self._extra_exclude_ids = extra_exclude_ids
-
-    def _asset_exclusion(self) -> frozenset[UUID]:
-        return self._extra_exclude_ids
-
-    def _person_exclusion(self) -> frozenset[UUID]:
-        return self._extra_exclude_ids
-
-    def _album_exclusion(self) -> frozenset[UUID]:
-        return self._extra_exclude_ids
 
 
 class DailyChallengeService:
@@ -155,12 +132,8 @@ class DailyChallengeService:
         spec_entry = GAMES.get((game_type, mode))
         if spec_entry is None or spec_entry.daily is None:
             raise UnsupportedGameError(f"unsupported daily game/mode: {game_type}/{mode}")
-        excluding_service: ContentQueries = (
-            _ExcludingImmichService(self._immich_service, exclude_ids) if exclude_ids else self._immich_service
-        )
-        # Reports wrap *outside* the no-repeat window: if the reports wrapper's empty-result
-        # fallback retries without report exclusion, it still goes through excluding_service and
-        # so still respects the window. The reverse nesting (window outside reports) would let a
-        # report-emptied pool silently drop the window too when that fallback fires.
-        content_source = self._reports_service.filter_for(excluding_service, game_type, mode)
+        # The no-repeat window is a hard exclusion, reports a soft one: when open reports empty a
+        # sample, the retry drops only them and keeps the window.
+        windowed = with_exclusions(self._immich_service, hard=Exclusions.everywhere(exclude_ids))
+        content_source = self._reports_service.filter_for(windowed, game_type, mode)
         return spec_entry.daily.build_spec(mode, content_source, settings)

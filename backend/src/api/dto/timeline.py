@@ -4,8 +4,10 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, ValidationInfo, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
+from api.dto.round_dto import RoundDto
+from games.base import BaseRound
 from games.timeline import GAME_TYPE as TIMELINE_TYPE
 from games.timeline import TimelineRound
 
@@ -46,6 +48,8 @@ class TimelineRoundOut(BaseModel):
 
 
 class TimelinePlayRoundIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     slot: int = Field(ge=0)
 
     @model_validator(mode="after")
@@ -61,3 +65,8 @@ class TimelinePlayRoundIn(BaseModel):
 
     def to_domain(self) -> int:
         return self.slot
+
+
+ROUND_DTOS: dict[type[BaseRound], RoundDto] = {
+    TimelineRound: RoundDto(TimelinePlayRoundIn, TimelineRoundOut, has_binary_correctness=True),
+}

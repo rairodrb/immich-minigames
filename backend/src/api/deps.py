@@ -103,7 +103,7 @@ def get_notifications_service(
 # pools that would otherwise sit idle next to the ones every request already uses.
 @lru_cache(maxsize=1)
 def get_notification_runner() -> NotificationRunner:
-    return NotificationRunner(_session_factory, get_settings(), get_immich_service(), get_ml_service())
+    return NotificationRunner(_session_factory, get_settings(), get_immich_service())
 
 
 # Same reasoning as get_notification_runner above: main.py's lifespan starts/stops it, and it reuses

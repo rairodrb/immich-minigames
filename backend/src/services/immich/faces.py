@@ -10,8 +10,8 @@ from persistence.immich_tables import asset, asset_face
 
 from ._eligibility import ASSET_ELIGIBLE
 from ._random import sample_by_id_pivot
-from ._resolved_person import resolved_person
 from ._rows import row_to_face
+from .resolved_person import resolved_person
 
 _visible_face = asset_face.c.isVisible.is_(True) & asset_face.c.deletedAt.is_(None)
 _named_face = asset_face.join(resolved_person, resolved_person.c.id == asset_face.c.personGroupId)

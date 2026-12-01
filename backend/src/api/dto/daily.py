@@ -8,7 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from services.daily_games_service import DailyModeStatus
+from services.daily_status import DailyModeStatus
 
 DailyModeStatusValue = Literal["not_played", "in_progress", "finished"]
 

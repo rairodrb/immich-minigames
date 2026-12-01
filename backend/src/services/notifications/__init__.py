@@ -14,6 +14,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app_errors import ConflictError, NotFoundError, UpstreamError
 from audit import audit
 from config import Settings
 from persistence.notifications import NotificationPreferencesModel, PushSubscriptionModel
@@ -23,19 +24,25 @@ from services.notifications.sender import TEST_TTL_SECONDS, send_push
 __all__ = ["NotificationPreferences", "NotificationService", "NoPushSubscriptionsError", "PushSendFailedError"]
 
 
-class NoPushSubscriptionsError(Exception):
-    """Raised by send_test when the account has no subscribed devices - mapped to 404."""
+class NoPushSubscriptionsError(NotFoundError):
+    """Raised by send_test when the account has no subscribed devices."""
+
+    code = "no_push_subscriptions"
 
 
-class PushSubscriptionOwnedByAnotherUserError(Exception):
+class PushSubscriptionOwnedByAnotherUserError(ConflictError):
     """The endpoint being subscribed is already registered to a different account."""
 
+    code = "push_subscription_taken"
 
-class PushSendFailedError(Exception):
+
+class PushSendFailedError(UpstreamError):
     """Raised by send_test when every one of the account's subscriptions failed to receive the
-    push - mapped to 502. Distinct from NoPushSubscriptionsError (no devices at all) and
+    push. Distinct from NoPushSubscriptionsError (no devices at all) and
     PushNotConfiguredError (no VAPID keys) - this means the send was attempted and the push
     service rejected it (or was unreachable) for all of them."""
+
+    code = "push_send_failed"
 
 
 @dataclass(frozen=True)

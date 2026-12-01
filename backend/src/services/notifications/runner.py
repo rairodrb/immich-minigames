@@ -38,13 +38,9 @@ import clock
 from config import Settings
 from persistence.games_repository import GameRepository
 from persistence.notifications import NotificationDeliveryModel, NotificationPreferencesModel, PushSubscriptionModel
-from services.daily_challenge_service import DailyChallengeService
-from services.daily_games_service import DailyGamesService
 from services.daily_settings import DailySettingsService
-from services.game_factory import GameFactory
-from services.game_settings_service import GameSettingsService
+from services.daily_status import get_daily_status
 from services.immich import ImmichService
-from services.ml_service import MLService
 from services.notifications import NotificationService, content, messages, schedule
 from services.reports_service import ReportsService
 
@@ -110,7 +106,7 @@ def _mark_delivered(session: Session, user_id: UUID, kind: str, today: date, *, 
 def _process_daily(
     session: Session,
     notification_service: NotificationService,
-    daily_games_service: DailyGamesService,
+    daily_settings_service: DailySettingsService,
     game_repository: GameRepository,
     now: datetime,
     active_kinds: list[str],
@@ -134,7 +130,7 @@ def _process_daily(
 
     for user_id in user_ids:
         try:
-            statuses = daily_games_service.get_daily_status(user_id, today)
+            statuses = get_daily_status(game_repository, daily_settings_service, user_id, today)
             enabled_modes = [(s.game_type, s.mode) for s in statuses]
             unfinished_modes = [(s.game_type, s.mode) for s in statuses if s.status != "finished"]
             user_streaks = {(gt, m): streaks.get((user_id, gt, m), 0) for gt, m in enabled_modes}
@@ -211,7 +207,6 @@ def run_tick(
     session: Session,
     settings: Settings,
     immich_service: ImmichService,
-    ml_service: MLService,
     now: datetime,
     only_user_id: UUID | None = None,
 ) -> None:
@@ -230,16 +225,11 @@ def run_tick(
     notification_service = NotificationService(session, settings)
     reports_service = ReportsService(session)
     game_repository = GameRepository(session)
-    game_factory = GameFactory(session, immich_service, ml_service, GameSettingsService(session), reports_service)
     daily_settings_service = DailySettingsService(session)
-    daily_challenge_service = DailyChallengeService(session, immich_service, reports_service)
-    daily_games_service = DailyGamesService(
-        game_repository, game_factory, daily_settings_service, daily_challenge_service
-    )
 
     if "daily_available" in active_kinds or "daily_reminder" in active_kinds:
         _process_daily(
-            session, notification_service, daily_games_service, game_repository, now, active_kinds, only_user_id
+            session, notification_service, daily_settings_service, game_repository, now, active_kinds, only_user_id
         )
 
     if "birthdays" in active_kinds:
@@ -276,7 +266,6 @@ def _locked_tick(
     session_factory: sessionmaker,
     settings: Settings,
     immich_service: ImmichService,
-    ml_service: MLService,
     now: datetime,
     only_user_id: UUID | None,
 ) -> None:
@@ -293,7 +282,7 @@ def _locked_tick(
             if not acquired:
                 return
             try:
-                run_tick(session, settings, immich_service, ml_service, now, only_user_id)
+                run_tick(session, settings, immich_service, now, only_user_id)
             finally:
                 lock_conn.execute(select(func.pg_advisory_unlock(lock_key)))
                 lock_conn.commit()
@@ -307,12 +296,10 @@ class NotificationRunner:
         session_factory: sessionmaker,
         settings: Settings,
         immich_service: ImmichService,
-        ml_service: MLService,
     ) -> None:
         self._session_factory = session_factory
         self._settings = settings
         self._immich_service = immich_service
-        self._ml_service = ml_service
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
 
@@ -352,7 +339,6 @@ class NotificationRunner:
             self._session_factory,
             self._settings,
             self._immich_service,
-            self._ml_service,
             now or clock.now().replace(tzinfo=None),
             only_user_id,
         )

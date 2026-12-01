@@ -20,10 +20,10 @@ from uuid import UUID, uuid4
 
 from games.base import BaseGame
 from games.errors import NotEnoughContentError
+from games.ports import ContentQueries
 from games.trivium.modes import pick_question
 from games.trivium.questions.base import QuestionType
 from games.trivium.round import ANSWER_TIME_SECONDS, TriviumRound
-from services.immich import ContentQueries
 
 GAME_TYPE = "trivium"
 
@@ -69,6 +69,10 @@ class TriviumGame(BaseGame):
     @property
     def answer_time_seconds(self) -> int:
         return int(self._settings.get("answer_time_seconds", ANSWER_TIME_SECONDS))
+
+    def client_config(self) -> dict[str, int | float]:
+        # The client runs the countdown and the timeout itself, so it needs the live window.
+        return {"answer_time_seconds": self.answer_time_seconds}
 
     @property
     def _used_subject_ids(self) -> frozenset[UUID]:

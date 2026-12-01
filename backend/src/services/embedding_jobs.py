@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
+from app_errors import ConflictError
 from audit import audit
 from services.ml_service import MLService
 
@@ -29,9 +30,10 @@ Scope = Literal["missing", "all"]
 JobStatus = Literal["running", "done", "cancelled", "failed"]
 
 
-class JobAlreadyRunningError(Exception):
-    """Raised by EmbeddingJobRunner.start() when a job is already in flight - mapped to 409 by
-    api/error_handlers.py."""
+class JobAlreadyRunningError(ConflictError):
+    """Raised by EmbeddingJobRunner.start() when a job is already in flight."""
+
+    code = "job_already_running"
 
 
 def _started_by_field(started_by: str | None) -> dict[str, str]:
@@ -104,7 +106,7 @@ class EmbeddingJobRunner:
 
         # Runs on the caller's own thread (still inside the request that triggered it, before the
         # background thread below even starts), so it correctly picks up that request's
-        # request_id/user via the contextvars audit() merges in - see api/request_context.py.
+        # request_id/user via the contextvars audit() merges in - see request_context.py.
         # "finished" can't rely on that: it's emitted from the background thread once the request
         # is long gone, so identifying fields (job_id, started_by) are passed explicitly instead.
         audit(

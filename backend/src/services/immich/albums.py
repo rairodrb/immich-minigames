@@ -10,9 +10,9 @@ from domain.album import Album
 from persistence.immich_tables import album, album_asset, asset, asset_face
 
 from ._eligibility import ASSET_ELIGIBLE as _ASSET_ELIGIBLE
-from ._resolved_person import resolved_person
 from ._rows import row_to_album
 from ._text import word_prefix_conditions
+from .resolved_person import resolved_person
 
 # Albums' eligible assets, for counting: album_asset inner-joined to its asset with the eligibility
 # predicate *inside* the join, so the outer join from `album` still keeps an album whose assets are

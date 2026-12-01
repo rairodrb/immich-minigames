@@ -2,21 +2,18 @@
 
 import math
 from datetime import date
-from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import Date, cast, exists, extract, func, select
 from sqlalchemy.engine import Engine
 
 from domain.asset import Asset
+from games.ports import LocationField, MediaType
 from persistence.immich_tables import asset, asset_exif, asset_file
 
 from ._eligibility import ASSET_ELIGIBLE
 from ._random import sample_by_id_pivot
 from ._rows import row_to_asset
-
-MediaType = Literal["photo", "video", "any"]
-LocationField = Literal["city", "country"]
 
 
 def get_assets(

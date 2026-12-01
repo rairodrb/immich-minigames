@@ -17,33 +17,20 @@ from persistence.reports import ReportModel
 from persistence.users import UserModel
 from services.auth_service import AuthService
 from services.immich import ImmichService
-from services.reports_service import ReportsService
+from services.reports_service import ReportsService, entity_names
 
 router = APIRouter(prefix="/admin/reports", tags=["admin"])
 
 
-def _resolve_entity_names(
-    immich_service: ImmichService, entity_type: ReportEntity, entity_ids: set[UUID]
-) -> dict[UUID, str]:
-    if not entity_ids:
-        return {}
-    ids = frozenset(entity_ids)
-    if entity_type == ReportEntity.PERSON:
-        return {p.id: p.name for p in immich_service.get_persons(ids=ids, named_only=False, limit=len(ids))}
-    if entity_type == ReportEntity.ALBUM:
-        return {a.id: a.name for a in immich_service.get_albums(ids=ids, limit=len(ids))}
-    return {a.id: a.original_file_name for a in immich_service.get_assets(ids=ids, limit=len(ids))}
-
-
 def _to_admin_out(
-    reports: list[ReportModel], entity_names: dict[UUID, str], usernames: dict[UUID, str]
+    reports: list[ReportModel], names: dict[UUID, str], usernames: dict[UUID, str]
 ) -> list[AdminReportOut]:
     return [
         AdminReportOut(
             id=r.id,
             entity_type=ReportEntity(r.entity_type),
             entity_id=r.entity_id,
-            entity_name=entity_names.get(r.entity_id),
+            entity_name=names.get(r.entity_id),
             reason=r.reason,
             note=r.note,
             user_id=r.user_id,
@@ -68,9 +55,9 @@ def list_reports(
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> list[AdminReportOut]:
     reports = reports_service.list(entity_type.value, solved, offset=offset, limit=limit)
-    entity_names = _resolve_entity_names(immich_service, entity_type, {r.entity_id for r in reports})
+    names = entity_names(immich_service, entity_type, {r.entity_id for r in reports})
     usernames = auth_service.usernames_for({r.user_id for r in reports})
-    return _to_admin_out(reports, entity_names, usernames)
+    return _to_admin_out(reports, names, usernames)
 
 
 @router.get("/counts", response_model=AdminReportCountsOut)
@@ -95,6 +82,6 @@ def update_report(
 ) -> AdminReportOut:
     report = reports_service.set_solved(report_id, body.solved)
     entity_type = ReportEntity(report.entity_type)
-    entity_names = _resolve_entity_names(immich_service, entity_type, {report.entity_id})
+    names = entity_names(immich_service, entity_type, {report.entity_id})
     usernames = auth_service.usernames_for({report.user_id})
-    return _to_admin_out([report], entity_names, usernames)[0]
+    return _to_admin_out([report], names, usernames)[0]

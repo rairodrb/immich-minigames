@@ -20,7 +20,7 @@ import { ABOVE_RULER_BOTTOM_CLASS, RULER_BOTTOM_CLASS, TimelineRuler } from "./T
 const GAME_TYPE = GameType.Dateguessr
 const MODE = Mode.DaysToDate
 // Fallback only - the real total (admin-configurable) comes from
-// game.totalRounds, read off the backend's live GameOut.total_rounds.
+// game.config.total_rounds, read off the backend's live GameOut.config.
 const DEFAULT_TOTAL_ROUNDS = 5
 // Same reveal-hold duration as GeoguessrGame - the ruler's own reveal animation is a bit shorter
 // (TimelineRuler.tsx's REVEAL_ANIMATION_MS) but the player still needs a beat to read the
@@ -138,7 +138,7 @@ export function DateguessrGame({ coverUrl, hasRoundsView, daily = false }: GameC
       <RoundBadge
         label={t("common.roundOf", {
           current: round.round_index,
-          total: game.totalRounds ?? DEFAULT_TOTAL_ROUNDS,
+          total: game.config.total_rounds ?? DEFAULT_TOTAL_ROUNDS,
         })}
       />
 

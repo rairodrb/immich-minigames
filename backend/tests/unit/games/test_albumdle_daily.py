@@ -7,6 +7,19 @@ from uuid import uuid4
 from games.immichdle import AlbumdleGame, AlbumSnapshot
 
 
+class _NoSimilarity:
+    """SimilarityQueries double for tests that never reach a similarity clue."""
+
+    def face_similarity(self, person_a_id, person_b_id):
+        return None
+
+    def album_similarity(self, album_a_id, album_b_id):
+        return None
+
+
+_NO_SIMILARITY = _NoSimilarity()
+
+
 class TestAlbumdleGameWithTarget:
     def test_uses_the_given_target_without_sampling(self):
         target = AlbumSnapshot(
@@ -19,7 +32,7 @@ class TestAlbumdleGameWithTarget:
             unique_named_person_count=0,
         )
 
-        game = AlbumdleGame.start(id=uuid4(), immich_service=None, target=target)  # type: ignore[arg-type]
+        game = AlbumdleGame.start(ml_service=_NO_SIMILARITY, id=uuid4(), immich_service=None, target=target)  # type: ignore[arg-type]
 
         assert game.target == target
         assert len(game.rounds) == 1

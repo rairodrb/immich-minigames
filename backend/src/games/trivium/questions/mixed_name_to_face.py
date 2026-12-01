@@ -5,8 +5,8 @@ mixed_face_to_name. Exclusive to the mixed mode - see games/trivium/modes.py."""
 import random
 from uuid import UUID
 
+from games.ports import ContentQueries
 from games.trivium.questions.base import GeneratedQuestion, MediaSpec
-from services.immich import ContentQueries
 
 KIND = "mixed_name_to_face"
 

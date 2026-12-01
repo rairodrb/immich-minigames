@@ -6,8 +6,8 @@ import logging
 import logging.config
 from datetime import UTC, datetime
 
-from api.request_context import context_fields
 from config import Settings
+from request_context import context_fields
 
 # The reserved LogRecord attribute names - also used by audit.py to reject an audit() field that
 # would silently clobber one of these.

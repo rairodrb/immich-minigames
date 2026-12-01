@@ -1,11 +1,10 @@
-"""Trivium question types that draw a subject from one query and compare it against a "universe"
-from another - a year range, a list of distinct places, a candidate pool. In live play and in the
-daily, the subject query goes through the exclusion wrappers
-(_ReportsExcludingImmichService(_ExcludingImmichService(immich)), the same nesting the daily
-builds) while some universe queries pass straight through __getattr__, unfiltered - so the two
-can disagree. Each test here builds one such disagreement on purpose and checks the type either
-sits the round out (None) or still produces a well-formed question: never a hang, never an
-assert. In-memory double, no Immich data needed."""
+"""Trivium question types that draw a subject from one query and compare it against a "universe" from
+another - a year range, a list of distinct places, a candidate pool. In live play and in the daily,
+the subject query goes through the exclusions (services/excluding_content_queries.py, with the
+daily's no-repeat window and open reports both applied) while the universe queries are forwarded
+unfiltered - so the two can disagree. Each test here builds one such disagreement on purpose and
+checks the type either sits the round out (None) or still produces a well-formed question: never a
+hang, never an assert. In-memory double, no Immich data needed."""
 
 import random
 from dataclasses import dataclass, field
@@ -25,8 +24,7 @@ from games.trivium.questions.mixed_name_to_face import MixedNameToFaceQuestion
 from games.trivium.questions.photos_first_asset_year import PhotosFirstAssetYearQuestion
 from games.trivium.questions.photos_together import PhotosTogetherQuestion
 from games.trivium.questions.photos_total_assets import PhotosTotalAssetsQuestion
-from services.daily_challenge_service import _ExcludingImmichService
-from services.reports_service import ReportExclusions, _ReportsExcludingImmichService
+from services.excluding_content_queries import Exclusions, with_exclusions
 
 
 def _person(name: str, *, birth_date: date | None = None, asset_count: int = 0) -> Person:
@@ -74,6 +72,7 @@ class _FakeImmich:
         limit: int = 1,
         ids: frozenset[UUID] | None = None,
         exclude_ids: frozenset[UUID] = frozenset(),
+        **_ignored,
     ) -> list[Person]:
         pool = [p for p in self.persons if p.id not in exclude_ids]
         if ids is not None:
@@ -93,6 +92,7 @@ class _FakeImmich:
         limit: int = 1,
         ids: frozenset[UUID] | None = None,
         exclude_ids: frozenset[UUID] = frozenset(),
+        **_ignored,
     ) -> list[Asset]:
         pool = [a for a in self.assets if a.id not in exclude_ids]
         if ids is not None:
@@ -119,10 +119,10 @@ class _FakeImmich:
         return [row for row in self.co_occurrence.get(person_id, []) if row[0] not in exclude_ids][:limit]
 
 
-def _wrapped(fake: _FakeImmich, *, reported: ReportExclusions | None = None) -> _ReportsExcludingImmichService:
-    # An unrelated id in the no-repeat window so the inner wrapper actually adds something.
-    window = _ExcludingImmichService(fake, frozenset({uuid4()}))  # type: ignore[arg-type]
-    return _ReportsExcludingImmichService(window, reported or ReportExclusions())
+def _wrapped(fake: _FakeImmich, *, reported: Exclusions | None = None):
+    # An unrelated id in the no-repeat window so the window actually adds something.
+    window = Exclusions.everywhere(frozenset({uuid4()}))
+    return with_exclusions(fake, hard=window, soft=reported or Exclusions())  # type: ignore[arg-type]
 
 
 def _assert_well_formed(question: GeneratedQuestion | None, correct: object) -> None:
@@ -196,24 +196,18 @@ class TestReportedPeopleAcrossPools:
     )
     def test_types_sampling_only_get_persons_never_show_a_reported_person(self, question_type) -> None:
         people, reported = self._people()
-        service = _wrapped(_FakeImmich(persons=people), reported=ReportExclusions(person_ids=frozenset({reported.id})))
+        service = _wrapped(_FakeImmich(persons=people), reported=Exclusions(person_ids=frozenset({reported.id})))
 
         for question in _run(question_type, service):
             assert question is not None
             assert reported.name not in repr(question.alternatives)
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="photos_together's candidates come from get_top_co_occurring_persons, which the "
-        "exclusion wrappers pass through unfiltered - a reported person can be offered, and even "
-        "be the correct answer",
-    )
     def test_photos_together_never_offers_a_reported_person(self) -> None:
         people, reported = self._people()
         subject = people[0]
         co_occurring = [(p.id, p.name, p.asset_count) for p in people[1:]]
         fake = _FakeImmich(persons=people, co_occurrence={subject.id: co_occurring})
-        service = _wrapped(fake, reported=ReportExclusions(person_ids=frozenset({reported.id})))
+        service = _wrapped(fake, reported=Exclusions(person_ids=frozenset({reported.id})))
 
         for question in _run(PhotosTogetherQuestion(), service):
             if question is not None:

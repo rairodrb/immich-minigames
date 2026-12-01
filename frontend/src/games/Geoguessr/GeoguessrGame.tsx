@@ -20,7 +20,7 @@ import { MapPicker } from "./MapPicker"
 const GAME_TYPE = GameType.Geoguessr
 const MODE = Mode.DistanceBetweenGuess
 // Fallback only - the real total (admin-configurable) comes from
-// game.totalRounds, read off the backend's live GameOut.total_rounds.
+// game.config.total_rounds, read off the backend's live GameOut.config.
 const DEFAULT_TOTAL_ROUNDS = 5
 // Longer than MoreOrLess's own REVEAL_HOLD_MS (1400ms) - there's more to take in here (the map's
 // own 600ms fitBounds animation, plus reading both the score and the distance).
@@ -145,7 +145,7 @@ export function GeoguessrGame({ coverUrl, hasRoundsView, daily = false }: GameCo
       <RoundBadge
         label={t("common.roundOf", {
           current: round.round_index,
-          total: game.totalRounds ?? DEFAULT_TOTAL_ROUNDS,
+          total: game.config.total_rounds ?? DEFAULT_TOTAL_ROUNDS,
         })}
       />
 

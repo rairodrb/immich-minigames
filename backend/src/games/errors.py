@@ -3,8 +3,10 @@ raises when the Immich library doesn't have enough content to start a game, fill
 create the next round. Its own type rather than a bare ValueError so the services catching it
 (services/game_factory.py, services/games_service.py, services/daily_challenge_service.py) don't
 also swallow real bugs - a malformed UUID, a date that won't parse - as "not enough content".
-Re-exported by services/errors.py, which is where api/error_handlers.py maps it to a 422."""
+Re-exported by services/errors.py."""
+
+from app_errors import UnprocessableError
 
 
-class NotEnoughContentError(Exception):
-    pass
+class NotEnoughContentError(UnprocessableError):
+    code = "not_enough_content"

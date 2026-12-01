@@ -546,6 +546,7 @@
     "push_endpoint_rejected": "This device's push service isn't supported.",
     "push_not_configured": "Notifications aren't set up on this server.",
     "no_push_subscriptions": "No device has notifications turned on.",
+    "person_not_found": "That person isn't in Immich anymore.",
     "push_send_failed": "The notification couldn't be sent.",
     "push_subscription_taken": "This device already receives notifications for another account.",
     "rate_limited": "Too many attempts. Wait a minute and try again."

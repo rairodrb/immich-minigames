@@ -70,7 +70,7 @@ class TimelineGame(BaseGame):
             next_board.insert(round_.correct_slot, round_.card)
             board = next_board
 
-    # -- admin-configurable (see games/settings_registry.py) ----------
+    # -- admin-configurable (see games/registry.py) ----------
 
     @property
     def _tolerance_days(self) -> int:

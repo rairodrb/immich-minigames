@@ -7,7 +7,7 @@ out to ServerErrorMiddleware (which sits outside every `add_middleware`-register
 would otherwise send the 500 with nothing of ours ever logging it).
 
 Pure ASGI, so the whole stack below runs in this same task - which is what lets it own every
-per-request contextvar's lifecycle, `user` included (see api/request_context.py).
+per-request contextvar's lifecycle, `user` included (see request_context.py).
 """
 
 import logging
@@ -18,7 +18,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from api.request_context import forwarded_for_var, ip_var, request_id_var, user_var
+from request_context import forwarded_for_var, ip_var, request_id_var, user_var
 
 _access_logger = logging.getLogger("access")
 

@@ -6,7 +6,7 @@ in main.py, same pattern as api/api.py's own routes."""
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 
@@ -21,8 +21,10 @@ from api.auth_schemas import (
 )
 from api.deps import get_db_session, get_immich_service, get_notifications_service
 from api.rate_limit import enforce_login_email_limit, limiter
+from api.session_cookie import SESSION_COOKIE_NAME
 from config import get_settings
 from persistence.users import UserModel
+from services import skin_service
 from services.auth_service import AuthService, UnauthorizedError
 from services.immich import ImmichService
 from services.notifications import NotificationService
@@ -30,8 +32,6 @@ from services.notifications import NotificationService
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-_COOKIE_NAME = "access_token"
 
 
 def get_auth_service(session: Annotated[Session, Depends(get_db_session)]) -> AuthService:
@@ -89,7 +89,7 @@ def _warn_if_cookie_should_be_secure(request: Request) -> None:
 def _set_session_cookie(request: Request, response: Response, token: str) -> None:
     _warn_if_cookie_should_be_secure(request)
     response.set_cookie(
-        key=_COOKIE_NAME,
+        key=SESSION_COOKIE_NAME,
         value=token,
         max_age=get_settings().jwt_expire_days * 24 * 60 * 60,
         **_cookie_attrs(),
@@ -140,7 +140,7 @@ def login(
 
 @router.post("/logout", status_code=204)
 def logout(response: Response) -> None:
-    response.delete_cookie(_COOKIE_NAME, **_cookie_attrs())
+    response.delete_cookie(SESSION_COOKIE_NAME, **_cookie_attrs())
 
 
 @router.post("/logout-all", status_code=204)
@@ -155,7 +155,7 @@ def logout_all(
     account's notifications either."""
     notification_service.remove_all_subscriptions(user.id)
     auth_service.revoke_sessions(user)
-    response.delete_cookie(_COOKIE_NAME, **_cookie_attrs())
+    response.delete_cookie(SESSION_COOKIE_NAME, **_cookie_attrs())
 
 
 @router.post("/reset-password", status_code=204)
@@ -206,9 +206,5 @@ def update_skin(
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
     immich_service: Annotated[ImmichService, Depends(get_immich_service)],
 ) -> UserOut:
-    if body.person_id is not None:
-        found = immich_service.get_persons(ids=frozenset({body.person_id}), limit=1)
-        if not found:
-            raise HTTPException(status_code=404, detail=f"person {body.person_id} not found")
-    updated = auth_service.set_skin(user, body.person_id)
+    updated = skin_service.set_skin(auth_service, immich_service, user, body.person_id)
     return UserOut.from_user(updated)

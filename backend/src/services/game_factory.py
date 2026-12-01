@@ -10,7 +10,8 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from games.base import BaseGame
-from games.registry import GAMES, GameSpec
+from games.definition import BuildContext, ModeDefinition
+from games.registry import GAMES
 from persistence.daily import DailyChallengeModel
 from persistence.games import GameModel
 from services.errors import UnsupportedGameError
@@ -38,11 +39,11 @@ class GameFactory:
         # keep working without threading a new required argument through.
         self._reports_service = reports_service or ReportsService(session)
 
-    def kwargs_for(self, spec: GameSpec, game_type: str, mode: str, *, filter_reports: bool = True) -> dict[str, Any]:
-        """Constructor/`start()` kwargs every game needs, plus whichever extra ones a specific game
-        class needs beyond that. Centralizing the "which game needs what" knowledge here means a
-        new game with its own extra dependency only ever needs one line added in this one method,
-        not a change spread across every call site that builds a game. `game_type`/`mode` are plain
+    def kwargs_for(
+        self, spec: ModeDefinition, game_type: str, mode: str, *, filter_reports: bool = True
+    ) -> dict[str, Any]:
+        """Constructor/`start()` kwargs for a live game: its live settings plus whatever its own
+        ModeDefinition.build_kwargs builds (games/<game>/definition.py). `game_type`/`mode` are plain
         strs (not derived from `game_class`) since not every concrete game class exposes them -
         callers already have the (game_type, mode) key that picked this spec in scope.
 
@@ -57,28 +58,9 @@ class GameFactory:
             if filter_reports
             else self._immich_service
         )
-        kwargs: dict[str, Any] = {
-            "settings": self._game_settings_service.get_settings(game_type, mode),
-        }
-        if spec.provider_factory is not None:
-            # The provider fully replaces this game's data source, so it gets provider + mode
-            # instead of immich_service/content (see games/registry.py's GameSpec).
-            kwargs["provider"] = spec.provider_factory(content_source)
-            kwargs["mode"] = mode
-        elif spec.content_factory is not None:
-            # The content object fully replaces this game's data source too (Geoguessr/Dateguessr)
-            # - except WhosThatPerson, which still needs immich_service directly below for live
-            # guess-name resolution, unrelated to content.
-            kwargs["content"] = spec.content_factory(content_source)
-        else:
-            kwargs["immich_service"] = content_source
-        if spec.extra_kwargs is not None:
-            # Per-class kwargs beyond the above (Immichdle's ml_service, WhosThatPerson's own
-            # immich_service, Trivium's mode + question_types, ...) - see games/registry.py's
-            # GameSpec.extra_kwargs for why this lives there, declared next to each game's own
-            # registry entry, instead of as a growing if-chain here keyed off concrete classes.
-            kwargs.update(spec.extra_kwargs(content_source, self._ml_service, mode))
-        return kwargs
+        settings = self._game_settings_service.get_settings(game_type, mode)
+        context = BuildContext(content=content_source, ml=self._ml_service, mode=mode)
+        return {"settings": settings, **spec.build_kwargs(context)}
 
     def daily_kwargs_for(
         self, game_type: str, mode: str, challenge: DailyChallengeModel, *, rounds_played: int
@@ -103,7 +85,7 @@ class GameFactory:
             ml_service=self._ml_service,
         )
 
-    def build(self, spec: GameSpec, game_type: str, mode: str, game_id: UUID) -> BaseGame:
+    def build(self, spec: ModeDefinition, game_type: str, mode: str, game_id: UUID) -> BaseGame:
         return spec.game_class.start(id=game_id, **self.kwargs_for(spec, game_type, mode))
 
     def build_daily(self, game_type: str, mode: str, challenge: DailyChallengeModel, game_id: UUID) -> BaseGame:

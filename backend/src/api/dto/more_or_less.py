@@ -3,8 +3,10 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
+from api.dto.round_dto import RoundDto
+from games.base import BaseRound
 from games.more_or_less import GAME_TYPE as MORE_OR_LESS_TYPE
 from games.more_or_less import MoreOrLessRound
 
@@ -45,7 +47,14 @@ class MoreOrLessRoundOut(BaseModel):
 
 
 class MoreOrLessPlayRoundIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     guess: Literal["more", "less"]
 
     def to_domain(self) -> str:
         return self.guess
+
+
+ROUND_DTOS: dict[type[BaseRound], RoundDto] = {
+    MoreOrLessRound: RoundDto(MoreOrLessPlayRoundIn, MoreOrLessRoundOut, has_binary_correctness=True),
+}

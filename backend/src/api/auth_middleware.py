@@ -6,7 +6,7 @@ default. See tests/api/test_auth_middleware.py for the structural test that keep
 
 Pure ASGI rather than `BaseHTTPMiddleware`: it runs in the same task as the rest of the stack, so
 the `user` contextvar it sets is still visible to `RequestLogMiddleware` (outside it) once the
-response is done - that middleware owns resetting it (see api/request_context.py)."""
+response is done - that middleware owns resetting it (see request_context.py)."""
 
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -14,12 +14,11 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from api.request_context import user_var
+from api.session_cookie import SESSION_COOKIE_NAME
 from persistence.base import get_session_factory
 from persistence.users import UserModel
+from request_context import user_var
 from services.auth_service import AuthService, UnauthorizedError
-
-_COOKIE_NAME = "access_token"
 
 # Exact paths, not prefixes - logout is included so a session that's
 # already invalid can still "log out" client-side instead of getting stuck.
@@ -88,7 +87,7 @@ class AuthMiddleware:
             await self.app(scope, receive, send)
             return
 
-        token = request.cookies.get(_COOKIE_NAME)
+        token = request.cookies.get(SESSION_COOKIE_NAME)
         if token is None:
             # Not an audit event on its own (an expired
             # cookie in a stale tab 401s in bursts, pure noise) - the access log's `auth_fail`

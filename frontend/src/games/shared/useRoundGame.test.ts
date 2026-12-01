@@ -66,6 +66,7 @@ function gameOut(rounds: RoundOut[], overrides: Partial<GameOut> = {}): GameOut 
     mode: MODE,
     score: 0,
     finished: false,
+    config: {},
     rounds,
     ...overrides,
   }
@@ -138,13 +139,17 @@ describe("applyGame", () => {
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)
     env.createGame.mockResolvedValue(
-      gameOut([round("r1")], { score: 3, total_rounds: 5, total_people: null }),
+      gameOut([round("r1")], { score: 3, config: { total_rounds: 5 } }),
     )
 
     const { result } = env.renderHook(() => env.useRoundGame(config()))
     await env.act(() => result.current.startGame())
 
-    expect(result.current.game).toMatchObject({ id: "g1", score: 3, totalRounds: 5 })
+    expect(result.current.game).toMatchObject({
+      id: "g1",
+      score: 3,
+      config: { total_rounds: 5 },
+    })
   })
 
   it("shows the error screen when the round is not this game's own type", async () => {

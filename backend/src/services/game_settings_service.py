@@ -1,21 +1,22 @@
 """Reads/writes per-(game_type, mode) admin overrides of the settings each game declared
-(games/settings_registry.py's GAME_SETTING_SPECS), persisted in persistence/game_settings.py."""
+(games/registry.py's GAME_SETTING_SPECS), persisted in persistence/game_settings.py."""
 
 import math
 
 from sqlalchemy.orm import Session
 
-from games.settings_registry import GAME_SETTING_SPECS
+from app_errors import InvalidInputError
+from games.registry import GAME_SETTING_SPECS
 from games.settings_spec import SettingSpec, ValueType  # noqa: F401 (ValueType re-exported for callers)
 from persistence.game_settings import GameSettingsModel
 
 
-class UnknownGameSettingError(Exception):
-    pass
+class UnknownGameSettingError(InvalidInputError):
+    code = "unknown_game_setting"
 
 
-class InvalidGameSettingValueError(Exception):
-    pass
+class InvalidGameSettingValueError(InvalidInputError):
+    code = "invalid_game_setting_value"
 
 
 def validate_setting_value(spec: SettingSpec, value: float) -> None:

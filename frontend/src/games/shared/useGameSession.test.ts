@@ -59,6 +59,7 @@ function gameOut(overrides: Partial<GameOut> = {}): GameOut {
     score: 0,
     finished: false,
     rounds: [],
+    config: {},
     ...overrides,
   }
 }

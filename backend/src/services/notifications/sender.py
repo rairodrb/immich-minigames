@@ -27,13 +27,17 @@ from dataclasses import dataclass
 import requests
 from pywebpush import WebPushException, webpush
 
+from app_errors import UpstreamError
 from config import Settings
 
 logger = logging.getLogger(__name__)
 
 
-class PushNotConfiguredError(Exception):
-    """Raised by send_push when VAPID keys aren't set - mapped to 503 by api/error_handlers.py."""
+class PushNotConfiguredError(UpstreamError):
+    """Raised by send_push when VAPID keys aren't set."""
+
+    code = "push_not_configured"
+    status = 503
 
 
 @dataclass(frozen=True)

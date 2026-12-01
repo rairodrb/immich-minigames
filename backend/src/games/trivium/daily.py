@@ -11,13 +11,12 @@ byte-identical alternatives, not just the same subject, or the leaderboard stops
 from typing import Any
 from uuid import UUID, uuid4
 
+from games.ports import ContentQueries, SimilarityQueries
 from games.trivium.game import TriviumGame
 from games.trivium.modes import MODES
 from games.trivium.pooled_content import PooledContentQueries
 from games.trivium.questions.base import GeneratedQuestion
 from games.trivium.round import TriviumRound, media_from_payload, media_to_payload
-from services.immich import ContentQueries, ImmichService
-from services.ml_service import MLService
 
 
 class ScriptedQuestionType:
@@ -100,8 +99,8 @@ def game_kwargs(
     settings: dict[str, float],
     *,
     rounds_played: int,
-    immich_service: ImmichService,
-    ml_service: MLService,
+    immich_service: ContentQueries,
+    ml_service: SimilarityQueries,
 ) -> dict[str, Any]:
     questions = [_question_from_dict(q) for q in spec["questions"]]
     # rounds_played, not rounds_played + 1 - unlike MoreOrLess/Timeline's chain offset (see

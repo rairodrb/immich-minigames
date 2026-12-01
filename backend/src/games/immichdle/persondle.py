@@ -27,10 +27,9 @@ from games.immichdle.game import (
     InvalidGuessError,
     is_close,
 )
+from games.ports import ContentQueries, SimilarityQueries
 from games.shared.serialization import DictCodec
 from perf import timed
-from services.immich import ContentQueries, ImmichService
-from services.ml_service import MLService
 
 # Exponent `w` in `peso = c_fotos ^ w` (services/immich/persons.py's get_persons
 # asset_count_weight), applied only to the target person's selection at game start
@@ -196,8 +195,8 @@ class PersondleGame(BaseImmichdleGame):
         self,
         id: UUID,
         rounds: list[PersondleRound],
-        immich_service: ImmichService,
-        ml_service: MLService | None = None,
+        immich_service: ContentQueries,
+        ml_service: SimilarityQueries,
         score: int = STARTING_SCORE,
         finished: bool = False,
         settings: dict[str, float] | None = None,
@@ -217,8 +216,8 @@ class PersondleGame(BaseImmichdleGame):
     def start(
         cls,
         id: UUID,
-        immich_service: ImmichService,
-        ml_service: MLService | None = None,
+        immich_service: ContentQueries,
+        ml_service: SimilarityQueries,
         settings: dict[str, float] | None = None,
         target: PersonSnapshot | None = None,
     ) -> "PersondleGame":
@@ -356,8 +355,8 @@ def game_kwargs(
     settings: dict[str, float],
     *,
     rounds_played: int,
-    immich_service: ImmichService,
-    ml_service: MLService,
+    immich_service: ContentQueries,
+    ml_service: SimilarityQueries,
 ) -> dict[str, Any]:
     kwargs: dict[str, Any] = {"immich_service": immich_service, "ml_service": ml_service, "settings": settings}
     # Only the very first round needs the target explicitly - PersondleRound.from_payload already

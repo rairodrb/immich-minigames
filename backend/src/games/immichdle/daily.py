@@ -11,8 +11,7 @@ from uuid import UUID
 
 from games.immichdle import albumdle, persondle
 from games.immichdle.game import MODE_ALBUM, MODE_PERSON
-from services.immich import ContentQueries, ImmichService
-from services.ml_service import MLService
+from games.ports import ContentQueries, SimilarityQueries
 
 _BUILD_SPEC = {MODE_PERSON: persondle.build_spec, MODE_ALBUM: albumdle.build_spec}
 _GAME_KWARGS = {MODE_PERSON: persondle.game_kwargs, MODE_ALBUM: albumdle.game_kwargs}
@@ -32,8 +31,8 @@ def game_kwargs(
     settings: dict[str, float],
     *,
     rounds_played: int,
-    immich_service: ImmichService,
-    ml_service: MLService,
+    immich_service: ContentQueries,
+    ml_service: SimilarityQueries,
 ) -> dict[str, Any]:
     return _GAME_KWARGS[mode](
         spec, settings, rounds_played=rounds_played, immich_service=immich_service, ml_service=ml_service

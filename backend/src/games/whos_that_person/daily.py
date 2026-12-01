@@ -6,11 +6,10 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from games.errors import NotEnoughContentError
+from games.ports import ContentQueries, SimilarityQueries
 from games.whos_that_person.content import LiveContent
 from games.whos_that_person.game import WhosThatPersonGame
 from games.whos_that_person.round import HiddenFace
-from services.immich import ContentQueries, ImmichService
-from services.ml_service import MLService
 
 
 class ScriptedContent:
@@ -60,9 +59,8 @@ def build_spec(mode: str, immich_service: ContentQueries, settings: dict[str, fl
 
 
 def exclusion_ids(spec: dict[str, Any]) -> set[UUID]:
-    # Only the shown asset, not the hidden faces' person ids - get_random_asset_with_named_faces
-    # only supports excluding assets (see services/daily_challenge_service.py's
-    # _ExcludingImmichService), and
+    # Only the shown asset, not the hidden faces' person ids - the no-repeat window only ever
+    # excludes assets from named-face sampling (see services/excluding_content_queries.py), and
     # repeating the same asset is what actually gives away/duplicates a round; a person reappearing
     # in a *different* photo is fine.
     return {UUID(round_["asset_id"]) for round_ in spec["rounds"]}
@@ -74,8 +72,8 @@ def game_kwargs(
     settings: dict[str, float],
     *,
     rounds_played: int,
-    immich_service: ImmichService,
-    ml_service: MLService,
+    immich_service: ContentQueries,
+    ml_service: SimilarityQueries,
 ) -> dict[str, Any]:
     return {
         "immich_service": immich_service,

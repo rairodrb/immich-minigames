@@ -15,6 +15,7 @@ from api.deps import get_immich_service, get_invite_service
 from api.dto.admin import CreateInviteOut
 from audit import audit
 from persistence.users import UserModel
+from services import skin_service
 from services.auth_service import AuthService
 from services.immich import ImmichService
 from services.invite_service import InviteService
@@ -86,9 +87,5 @@ def update_user_skin(
     immich_service: Annotated[ImmichService, Depends(get_immich_service)],
 ) -> UserOut:
     target = _get_target_user(auth_service, user_id)
-    if body.person_id is not None:
-        found = immich_service.get_persons(ids=frozenset({body.person_id}), limit=1)
-        if not found:
-            raise HTTPException(status_code=404, detail=f"person {body.person_id} not found")
-    updated = auth_service.set_skin(target, body.person_id)
+    updated = skin_service.set_skin(auth_service, immich_service, target, body.person_id)
     return UserOut.from_user(updated)

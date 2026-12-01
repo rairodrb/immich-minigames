@@ -546,6 +546,7 @@
     "push_endpoint_rejected": "El servicio de notificaciones de este dispositivo no es compatible.",
     "push_not_configured": "Las notificaciones no están configuradas en este servidor.",
     "no_push_subscriptions": "Ningún dispositivo tiene las notificaciones activadas.",
+    "person_not_found": "Esa persona ya no está en Immich.",
     "push_send_failed": "No se pudo enviar la notificación.",
     "push_subscription_taken": "Este dispositivo ya recibe notificaciones de otra cuenta.",
     "rate_limited": "Demasiados intentos. Espera un minuto y vuelve a intentarlo."

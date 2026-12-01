@@ -3,8 +3,10 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
+from api.dto.round_dto import RoundDto
+from games.base import BaseRound
 from games.whos_that_person import GAME_TYPE as WHOS_THAT_PERSON_TYPE
 from games.whos_that_person import HiddenFace, WhosThatPersonRound
 
@@ -81,6 +83,8 @@ class WhosThatPersonRoundOut(BaseModel):
 
 
 class WhosThatPersonPlayRoundIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     # face_id -> guessed person_id, one entry per hidden face in the round - WhosThatPersonGame
     # rejects an incomplete/mismatched mapping (see IncompleteGuessError), not this schema, since
     # what "complete" means depends on the round's own faces, not just the request body's shape.
@@ -88,3 +92,8 @@ class WhosThatPersonPlayRoundIn(BaseModel):
 
     def to_domain(self) -> dict[UUID, UUID]:
         return self.guesses
+
+
+ROUND_DTOS: dict[type[BaseRound], RoundDto] = {
+    WhosThatPersonRound: RoundDto(WhosThatPersonPlayRoundIn, WhosThatPersonRoundOut, has_binary_correctness=True),
+}

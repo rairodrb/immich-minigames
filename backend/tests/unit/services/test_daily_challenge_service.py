@@ -87,9 +87,7 @@ class TestSpecShapePerGame:
         assert len(challenge.spec["chain"]) == 11
 
     def test_more_or_less_person_birth_date_chain_length(self, daily_challenge_service, daily_settings_service):
-        daily_settings_service.update_settings(
-            MORE_OR_LESS_TYPE, MODE_PERSON_BIRTH_DATE, values={"chain_length": 10}
-        )
+        daily_settings_service.update_settings(MORE_OR_LESS_TYPE, MODE_PERSON_BIRTH_DATE, values={"chain_length": 10})
 
         challenge = daily_challenge_service.get_or_create_challenge(
             _next_date(), MORE_OR_LESS_TYPE, MODE_PERSON_BIRTH_DATE

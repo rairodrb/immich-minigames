@@ -22,21 +22,13 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
+from app_errors import InvalidInputError
 from games.base import BaseGame, BaseRound, PlayRoundResult
-from services.immich import ContentQueries, ImmichService
-from services.ml_service import MLService
+from games.ports import ContentQueries, SimilarityQueries
 
 GAME_TYPE = "immichdle"
 MODE_PERSON = "person"
 MODE_ALBUM = "album"
-
-
-def extra_kwargs(content_source: ContentQueries, ml_service: MLService, mode: str) -> dict[str, Any]:
-    """games/registry.py's GameSpec.extra_kwargs for both Immichdle modes - PersondleGame and
-    AlbumdleGame both need ml_service (face/album similarity clues) on top of the immich_service
-    GameFactory.kwargs_for already assembles for them (neither sets a provider_factory/
-    content_factory)."""
-    return {"ml_service": ml_service}
 
 
 # Admin feature - public (no leading underscore) since services/game_settings_service.py assembles
@@ -47,12 +39,12 @@ STARTING_SCORE = 100
 WRONG_GUESS_PENALTY = 5
 
 
-class DuplicateGuessError(Exception):
-    pass
+class DuplicateGuessError(InvalidInputError):
+    code = "duplicate_guess"
 
 
-class InvalidGuessError(Exception):
-    pass
+class InvalidGuessError(InvalidInputError):
+    code = "invalid_guess"
 
 
 def is_close(target_date: date | None, guess_date: date | None) -> bool | None:
@@ -120,8 +112,8 @@ class BaseImmichdleGame(BaseGame, ABC):
         id: UUID,
         mode: str,
         rounds: list[BaseImmichdleRound],
-        immich_service: ImmichService,
-        ml_service: MLService | None = None,
+        immich_service: ContentQueries,
+        ml_service: SimilarityQueries,
         score: int = STARTING_SCORE,
         finished: bool = False,
         settings: Mapping[str, float] | None = None,
@@ -136,9 +128,7 @@ class BaseImmichdleGame(BaseGame, ABC):
             settings=settings,
         )
         self._immich_service = immich_service
-        # Injected by GameFactory - defaults to self-constructing when omitted (tests, a one-off
-        # script), same pattern ImmichService() itself uses elsewhere.
-        self._ml_service = ml_service or MLService()
+        self._ml_service = ml_service
 
     @property
     def target(self) -> Any:

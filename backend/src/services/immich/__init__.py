@@ -11,7 +11,6 @@ was rather than forcing each call site to depend on multiple injected services.
 """
 
 from datetime import date
-from typing import Protocol
 from uuid import UUID
 
 import httpx
@@ -22,10 +21,10 @@ from domain.album import Album
 from domain.asset import Asset
 from domain.face import Face
 from domain.person import Person
+from games.ports import ContentQueries, LocationField, MediaType
 from persistence.immich_db import get_immich_engine
 
 from . import albums, assets, faces, images, persons
-from .assets import LocationField, MediaType
 
 __all__ = ["ContentQueries", "ImmichService", "LocationField", "MediaType"]
 
@@ -190,88 +189,3 @@ class ImmichService:
 
     def get_person_thumbnail(self, person_id: UUID, *, if_none_match: str | None = None) -> httpx.Response:
         return images.get_person_thumbnail(self._settings, person_id, if_none_match=if_none_match)
-
-
-class ContentQueries(Protocol):
-    """The subset of ImmichService's surface that picking a round's content actually needs
-    (LiveContent/CandidateProvider classes, and each game's daily.py build_spec) - ImmichService
-    satisfies this structurally already. Exists so services/daily_challenge_service.py's cross-day
-    exclusion wrapper (_ExcludingImmichService) can be passed anywhere a live game or a build_spec
-    expects Immich content queries without erasing the type to Any, even though the wrapper isn't
-    (and by design doesn't want to be, see its own docstring) an ImmichService subclass."""
-
-    def get_assets(
-        self,
-        *,
-        media_type: MediaType = "any",
-        with_location: bool | None = None,
-        date_from: date | None = None,
-        date_to: date | None = None,
-        local_date: date | None = None,
-        local_month: int | None = None,
-        near_km: tuple[float, float, float] | None = None,
-        randomize: bool = False,
-        limit: int = 1,
-        ids: frozenset[UUID] | None = None,
-        exclude_ids: frozenset[UUID] = frozenset(),
-    ) -> list[Asset]: ...
-
-    def get_distinct_locations(self, field: LocationField) -> list[str]: ...
-
-    def get_persons(
-        self,
-        *,
-        named_only: bool = True,
-        with_birthdate: bool | None = None,
-        min_asset_count: int | None = None,
-        name_query: str | None = None,
-        ids: frozenset[UUID] | None = None,
-        randomize: bool = False,
-        asset_count_weight: float | None = None,
-        limit: int = 1,
-        exclude_ids: frozenset[UUID] = frozenset(),
-    ) -> list[Person]: ...
-
-    def get_albums(
-        self,
-        *,
-        ids: frozenset[UUID] | None = None,
-        name_query: str | None = None,
-        min_asset_count: int | None = None,
-        randomize: bool = False,
-        asset_count_weight: float | None = None,
-        limit: int = 1,
-        exclude_ids: frozenset[UUID] = frozenset(),
-    ) -> list[Album]: ...
-
-    def get_random_asset_with_named_faces(
-        self,
-        *,
-        exclude_asset_ids: frozenset[UUID] = frozenset(),
-        exclude_person_ids: frozenset[UUID] = frozenset(),
-    ) -> list[Face]: ...
-
-    def has_named_faces_asset(
-        self,
-        *,
-        exclude_asset_ids: frozenset[UUID] = frozenset(),
-        exclude_person_ids: frozenset[UUID] = frozenset(),
-    ) -> bool: ...
-
-    def get_person_first_asset_date(self, person_id: UUID) -> date | None: ...
-
-    def get_birth_year_range(self) -> tuple[int, int] | None: ...
-
-    def get_first_asset_year_range(self) -> tuple[int, int] | None: ...
-
-    def get_assets_together_count(self, person_a_id: UUID, person_b_id: UUID) -> int: ...
-
-    def get_top_co_occurring_persons(
-        self, person_id: UUID, *, limit: int = 3, exclude_ids: frozenset[UUID] = frozenset()
-    ) -> list[tuple[UUID, str, int]]: ...
-
-    def get_album_first_asset_date(self, album_id: UUID) -> date | None: ...
-
-    def get_album_named_face_counts(self, album_id: UUID) -> list[tuple[UUID, str, int]]: ...
-
-    def get_persons_present_in_album(self, album_id: UUID, person_ids: frozenset[UUID]) -> frozenset[UUID]: ...

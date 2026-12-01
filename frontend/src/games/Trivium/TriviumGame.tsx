@@ -36,7 +36,7 @@ const MODE_TITLE_KEYS: Record<string, string> = {
   [Mode.Mixed]: "trivium.modes.mixed",
 }
 
-// Fallback only - the real value always comes from the started game's own answer_time_seconds
+// Fallback only - the real value always comes from the started game's own config.answer_time_seconds
 // (see useRoundGame's GameState), which reflects whatever an admin has it configured to. This is
 // just what a round briefly runs on for the one render before that's known.
 const DEFAULT_ANSWER_TIME_SECONDS = 10
@@ -120,7 +120,7 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
     daily,
   })
 
-  const answerTimeMs = (game?.answerTimeSeconds ?? DEFAULT_ANSWER_TIME_SECONDS) * 1000
+  const answerTimeMs = (game?.config.answer_time_seconds ?? DEFAULT_ANSWER_TIME_SECONDS) * 1000
 
   // The round's media, if any - "person_thumbnail" (birthday_year/photos_together's subject face)
   // or "asset" (location_country/location_city's photo). Queried through the same dedup/

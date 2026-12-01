@@ -9,9 +9,9 @@ from typing import Literal
 from uuid import UUID
 
 from domain.asset import Asset
+from games.ports import ContentQueries
 from games.shared.picking import pick_spread_asset
 from games.trivium.questions.base import GeneratedQuestion, MediaSpec
-from services.immich import ContentQueries
 
 Field = Literal["country", "city"]
 

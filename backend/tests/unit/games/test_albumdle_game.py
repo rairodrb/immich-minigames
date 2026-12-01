@@ -15,23 +15,21 @@ from games.immichdle.albumdle import ASSET_COUNT_WEIGHT_EXPONENT
 
 
 def _wrong_album_id(immich_service, game: AlbumdleGame) -> UUID:
-    [candidate] = immich_service.get_albums(
-        limit=1, min_asset_count=1, exclude_ids=frozenset({game.target.id})
-    )
+    [candidate] = immich_service.get_albums(limit=1, min_asset_count=1, exclude_ids=frozenset({game.target.id}))
     return candidate.id
 
 
 class TestAlbumdleGame:
-    def test_starts_with_score_100_and_one_pending_round(self, immich_service):
-        game = AlbumdleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_starts_with_score_100_and_one_pending_round(self, immich_service, ml_service):
+        game = AlbumdleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
 
         assert game.score == 100
         assert game.finished is False
         assert len(game.rounds) == 1
         assert game.current_round.answered is False
 
-    def test_correct_guess_wins_without_losing_points(self, immich_service):
-        game = AlbumdleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_correct_guess_wins_without_losing_points(self, immich_service, ml_service):
+        game = AlbumdleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
 
         result = game.play_round(game.target.id)
 
@@ -40,8 +38,8 @@ class TestAlbumdleGame:
         assert result.finished is True
         assert game.rounds[-1].correct is True
 
-    def test_wrong_guess_subtracts_five_and_continues(self, immich_service):
-        game = AlbumdleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_wrong_guess_subtracts_five_and_continues(self, immich_service, ml_service):
+        game = AlbumdleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
         wrong_id = _wrong_album_id(immich_service, game)
 
         result = game.play_round(wrong_id)
@@ -54,11 +52,13 @@ class TestAlbumdleGame:
         assert game.rounds[0].guessed_album is not None
         assert game.rounds[0].clues is not None
 
-    def test_score_floors_at_zero_and_ends_the_game(self, immich_service):
+    def test_score_floors_at_zero_and_ends_the_game(self, immich_service, ml_service):
         # A small starting_score (rather than assuming the dev library has ~20 albums besides the
         # target, like persondle's equivalent test does for named people) keeps this independent
         # of how many albums happen to exist right now.
-        game = AlbumdleGame.start(id=uuid4(), immich_service=immich_service, settings={"starting_score": 10})
+        game = AlbumdleGame.start(
+            ml_service=ml_service, id=uuid4(), immich_service=immich_service, settings={"starting_score": 10}
+        )
         wrong_candidates = immich_service.get_albums(
             limit=5, min_asset_count=1, exclude_ids=frozenset({game.target.id})
         )
@@ -72,45 +72,49 @@ class TestAlbumdleGame:
         assert game.finished is True
         assert game.score == 0
 
-    def test_duplicate_guess_raises(self, immich_service):
-        game = AlbumdleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_duplicate_guess_raises(self, immich_service, ml_service):
+        game = AlbumdleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
         wrong_id = _wrong_album_id(immich_service, game)
         game.play_round(wrong_id)
 
         with pytest.raises(DuplicateGuessError):
             game.play_round(wrong_id)
 
-    def test_invalid_album_id_raises(self, immich_service):
-        game = AlbumdleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_invalid_album_id_raises(self, immich_service, ml_service):
+        game = AlbumdleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
 
         with pytest.raises(InvalidGuessError):
             game.play_round(uuid4())
 
-    def test_playing_an_already_finished_game_raises(self, immich_service):
-        game = AlbumdleGame.start(id=uuid4(), immich_service=immich_service)
+    def test_playing_an_already_finished_game_raises(self, immich_service, ml_service):
+        game = AlbumdleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
         game.play_round(game.target.id)
 
         with pytest.raises(ValueError):
             game.play_round(game.target.id)
 
-    def test_starting_with_no_albums_raises_a_friendly_error(self, immich_service, monkeypatch):
+    def test_starting_with_no_albums_raises_a_friendly_error(self, immich_service, ml_service, monkeypatch):
         monkeypatch.setattr(immich_service, "get_albums", lambda **kwargs: [])
 
         with pytest.raises(NotEnoughContentError, match="not enough albums"):
-            AlbumdleGame.start(id=uuid4(), immich_service=immich_service)
+            AlbumdleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
 
 
 class TestAlbumdleAdminSettings:
     """Confirms an override actually changes live behavior, not just what
     GameSettingsService reports (see test_game_settings_service.py for that)."""
 
-    def test_starting_score_override_changes_the_initial_score(self, immich_service):
-        game = AlbumdleGame.start(id=uuid4(), immich_service=immich_service, settings={"starting_score": 50})
+    def test_starting_score_override_changes_the_initial_score(self, immich_service, ml_service):
+        game = AlbumdleGame.start(
+            ml_service=ml_service, id=uuid4(), immich_service=immich_service, settings={"starting_score": 50}
+        )
 
         assert game.score == 50
 
-    def test_wrong_guess_penalty_override_changes_the_score_delta(self, immich_service):
-        game = AlbumdleGame.start(id=uuid4(), immich_service=immich_service, settings={"wrong_guess_penalty": 20})
+    def test_wrong_guess_penalty_override_changes_the_score_delta(self, immich_service, ml_service):
+        game = AlbumdleGame.start(
+            ml_service=ml_service, id=uuid4(), immich_service=immich_service, settings={"wrong_guess_penalty": 20}
+        )
         wrong_id = _wrong_album_id(immich_service, game)
 
         result = game.play_round(wrong_id)
@@ -130,17 +134,21 @@ class TestAlbumdleAdminSettings:
         monkeypatch.setattr(immich_service, "get_albums", _spy)
         return calls
 
-    def test_asset_count_weight_override_is_forwarded_to_target_selection(self, immich_service, monkeypatch):
+    def test_asset_count_weight_override_is_forwarded_to_target_selection(
+        self, immich_service, ml_service, monkeypatch
+    ):
         calls = self._spy_on_target_selection_call(immich_service, monkeypatch)
 
-        AlbumdleGame.start(id=uuid4(), immich_service=immich_service, settings={"asset_count_weight": 0.7})
+        AlbumdleGame.start(
+            ml_service=ml_service, id=uuid4(), immich_service=immich_service, settings={"asset_count_weight": 0.7}
+        )
 
         assert calls[0]["asset_count_weight"] == 0.7
 
-    def test_asset_count_weight_defaults_when_not_overridden(self, immich_service, monkeypatch):
+    def test_asset_count_weight_defaults_when_not_overridden(self, immich_service, ml_service, monkeypatch):
         calls = self._spy_on_target_selection_call(immich_service, monkeypatch)
 
-        AlbumdleGame.start(id=uuid4(), immich_service=immich_service)
+        AlbumdleGame.start(ml_service=ml_service, id=uuid4(), immich_service=immich_service)
 
         assert calls[0]["asset_count_weight"] == ASSET_COUNT_WEIGHT_EXPONENT
 

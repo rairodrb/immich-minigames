@@ -1,5 +1,5 @@
 """Admin-editable game settings DTOs - both the normal per-game_type ones (see
-games/settings_registry.py) and the daily-only ones (see services/daily_settings.py), which share
+games/registry.py) and the daily-only ones (see services/daily_settings.py), which share
 the same GameSettingOut shape. Also invitations (see services/invite_service.py) and the embedding
 worker (see services/embedding_jobs.py) - unrelated to game settings, just the same "admin-only
 DTOs" module."""

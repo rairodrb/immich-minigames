@@ -12,6 +12,7 @@ from uuid import UUID
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from app_errors import InvalidInputError, NotFoundError
 from audit import audit
 from persistence.invites import InviteModel
 
@@ -21,12 +22,12 @@ _DEFAULT_TTL = timedelta(days=7)
 PASSWORD_RESET_TTL = timedelta(hours=24)
 
 
-class InvalidInviteError(Exception):
-    pass
+class InvalidInviteError(InvalidInputError):
+    code = "invalid_invite"
 
 
-class InviteNotFoundError(Exception):
-    pass
+class InviteNotFoundError(NotFoundError):
+    code = "invite_not_found"
 
 
 def _hash_token(token: str) -> str:

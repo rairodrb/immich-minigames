@@ -12,17 +12,15 @@ proxy) and overwrites that header with it."""
 
 import time
 
-import jwt
 from fastapi import HTTPException, Request
 from limits import RateLimitItem, parse
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
+from api.session_cookie import SESSION_COOKIE_NAME
 from audit import audit
 from config import get_settings
-
-_COOKIE_NAME = "access_token"
-_JWT_ALGORITHM = "HS256"
+from services.auth_service import decode_session_token
 
 
 def session_or_ip_key(request: Request) -> str:
@@ -32,13 +30,9 @@ def session_or_ip_key(request: Request) -> str:
     round-trip - this is a rate-limit *counting* key, not an auth decision (api/auth_middleware.py
     owns that), so a token that's technically been revoked (password changed on another device)
     still counting toward its own account's budget is fine - it's still the same account."""
-    token = request.cookies.get(_COOKIE_NAME)
-    if token is not None:
-        try:
-            payload = jwt.decode(token, get_settings().jwt_secret, algorithms=[_JWT_ALGORITHM])
-            return f"user:{payload['sub']}"
-        except (jwt.InvalidTokenError, KeyError):
-            pass
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    if token is not None and (claims := decode_session_token(token, get_settings().jwt_secret)) is not None:
+        return f"user:{claims.user_id}"
     return get_remote_address(request)
 
 

@@ -7,8 +7,8 @@ re-implements the other's persistence glue.
 
 The (game_type, mode) -> game/round-class registry lives in games/registry.py, not here. Every
 exception this service raises (NotEnoughContentError, GameNotFoundError, and the rest) lives in
-services/errors.py rather than being defined here, so api/error_handlers.py's exception->status
-table can import them without importing this whole service.
+services/errors.py rather than being defined here, so catching one doesn't mean importing this
+whole service.
 """
 
 from typing import Any

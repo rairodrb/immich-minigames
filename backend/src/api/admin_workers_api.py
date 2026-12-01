@@ -50,7 +50,7 @@ def start_embedding_job(
     admin: Annotated[UserModel, Depends(get_current_admin_user)],
     runner: Annotated[EmbeddingJobRunner, Depends(get_embedding_job_runner)],
 ) -> EmbeddingJobOut:
-    # JobAlreadyRunningError propagates to api/error_handlers.py's 409 mapping - no try/except
+    # JobAlreadyRunningError (a ConflictError, 409) propagates to api/error_handlers.py - no try/except
     # here, same convention as every other route in this app.
     state = runner.start(body.entity, body.scope, include_ineligible=body.include_ineligible, started_by=admin.username)
     return EmbeddingJobOut.from_state(state)

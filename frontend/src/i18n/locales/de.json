@@ -546,6 +546,7 @@
     "push_endpoint_rejected": "Der Push-Dienst dieses Geräts wird nicht unterstützt.",
     "push_not_configured": "Benachrichtigungen sind auf diesem Server nicht eingerichtet.",
     "no_push_subscriptions": "Auf keinem Gerät sind Benachrichtigungen aktiviert.",
+    "person_not_found": "Diese Person ist nicht mehr in Immich.",
     "push_send_failed": "Die Benachrichtigung konnte nicht gesendet werden.",
     "push_subscription_taken": "Dieses Gerät erhält bereits Benachrichtigungen für ein anderes Konto.",
     "rate_limited": "Zu viele Versuche. Warte eine Minute und versuche es erneut."

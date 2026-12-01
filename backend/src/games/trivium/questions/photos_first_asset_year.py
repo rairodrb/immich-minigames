@@ -6,9 +6,9 @@ on the real year, clamped to the range of first-photo years the library actually
 import random
 from uuid import UUID
 
+from games.ports import ContentQueries
 from games.trivium.questions._shared import pick_distractor_years
 from games.trivium.questions.base import GeneratedQuestion, MediaSpec
-from services.immich import ContentQueries
 
 KIND = "photos_first_asset_year"
 

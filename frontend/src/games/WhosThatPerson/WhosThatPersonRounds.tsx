@@ -59,7 +59,7 @@ export function WhosThatPersonRounds({ game, onBack }: RoundsComponentProps) {
                   key={face.face_id}
                   face={face}
                   mode={mode}
-                  growthFactor={game.face_box_growth ?? DEFAULT_FACE_BOX_GROWTH}
+                  growthFactor={game.config.face_box_growth ?? DEFAULT_FACE_BOX_GROWTH}
                 />
               ))}
             </>

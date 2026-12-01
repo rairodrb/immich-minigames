@@ -18,8 +18,8 @@ interface FaceGeometry {
 // Admin-configurable (games/whos_that_person/settings.py's face_box_growth) - a multiplicative
 // factor on the box's own width/height (1.0 = the raw detection box, 1.5 = 1.5x it), hiding a bit
 // more of the surrounding context (hair, clothes, posture) than a tight crop would, making guessing
-// a bit harder. Fallback for a game loaded before this setting existed (GameOut.face_box_growth
-// null) - same value as the backend's own default (games/whos_that_person/game.py's
+// a bit harder. Fallback for a game loaded before this setting existed (no face_box_growth in
+// GameOut.config) - same value as the backend's own default (games/whos_that_person/game.py's
 // FACE_BOX_GROWTH), so an old game renders exactly as it used to.
 export const DEFAULT_FACE_BOX_GROWTH = 1.3
 

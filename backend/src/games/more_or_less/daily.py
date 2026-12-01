@@ -11,8 +11,7 @@ from games.more_or_less.game import MODE_ALBUM_ASSETS, MODE_PERSON_ASSETS, MODE_
 from games.more_or_less.person_assets import PersonAssetsProvider
 from games.more_or_less.person_birth_date import PersonBirthDateProvider
 from games.more_or_less.round import EntitySnapshot
-from services.immich import ContentQueries, ImmichService
-from services.ml_service import MLService
+from games.ports import ContentQueries, SimilarityQueries
 
 
 class _BufferedProvider(CandidateProvider):
@@ -104,8 +103,8 @@ def build_spec(mode: str, immich_service: ContentQueries, settings: dict[str, fl
 
 def exclusion_ids(spec: dict[str, Any]) -> set[UUID]:
     """MoreOrLess never gets cross-day exclusion at all, unlike every other game. Always returning
-    the empty set is what keeps GamesService._collect_recent_exclusion_ids empty for this game, so
-    the daily generator never wraps its immich_service in _ExcludingImmichService. This is the
+    the empty set is what keeps DailyChallengeService._collect_recent_exclusion_ids empty for this
+    game, so the daily generator never adds a no-repeat window for it. This is the
     deliberate design itself, not a stub left to "fill in later"."""
     return set()
 
@@ -116,8 +115,8 @@ def game_kwargs(
     settings: dict[str, float],
     *,
     rounds_played: int,
-    immich_service: ImmichService,
-    ml_service: MLService,
+    immich_service: ContentQueries,
+    ml_service: SimilarityQueries,
 ) -> dict[str, Any]:
     chain = [EntitySnapshot.from_dict(e) for e in spec["chain"]]
     # start() consumes chain[0] (reference) *and* chain[1] (first candidate) in one shot - the only

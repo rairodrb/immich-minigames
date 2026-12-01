@@ -482,9 +482,7 @@ class TestGetDailyLeaderboard:
         )
 
         mode_a_entries = scores_service.get_daily_leaderboard(IMMICHDLE_TYPE, MODE_PERSON, day2, today=day2)
-        mode_b_entries = scores_service.get_daily_leaderboard(
-            WHOS_THAT_PERSON_TYPE, MODE_NAMED_FACES, day2, today=day2
-        )
+        mode_b_entries = scores_service.get_daily_leaderboard(WHOS_THAT_PERSON_TYPE, MODE_NAMED_FACES, day2, today=day2)
 
         assert [e.streak for e in mode_a_entries] == [2]
         assert [e.streak for e in mode_b_entries] == [1]

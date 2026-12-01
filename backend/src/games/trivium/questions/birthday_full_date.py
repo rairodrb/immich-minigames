@@ -6,9 +6,9 @@ question gets more specific."""
 import random
 from uuid import UUID
 
+from games.ports import ContentQueries
 from games.trivium.questions._shared import pick_full_date_distractors
 from games.trivium.questions.base import GeneratedQuestion, MediaSpec
-from services.immich import ContentQueries
 
 KIND = "birthday_full_date"
 

@@ -10,18 +10,10 @@ interface GameState {
   id: string
   score: number
   finished: boolean
-  // The backend's live configured total for this game
-  // (Geoguessr/Dateguessr: total_rounds, WhosThatPerson: total_people; undefined for games with
-  // neither). Captured once at game start, same as the fields above - unlike `rounds`, an admin
-  // changing this setting mid-game shouldn't retroactively change what a game already in progress
-  // displays as its total.
-  totalRounds?: number | null
-  totalPeople?: number | null
-  faceBoxGrowth?: number | null
-  // Trivium's per-round answer window in seconds (see api/types/common.ts's GameOut) - the same
-  // "captured once at game start" rationale as the fields above: an admin changing this setting
-  // mid-game shouldn't retroactively change the countdown a round already in progress runs on.
-  answerTimeSeconds?: number | null
+  // GameOut.config - each game reads its own keys. Captured once at game start like the fields
+  // above: an admin changing a setting mid-game shouldn't retroactively change what a game already
+  // in progress shows (its total, its countdown).
+  config: GameOut["config"]
 }
 
 // Round-flow layer for the "fixed number of rounds, one picker per round, auto-advance after a
@@ -91,10 +83,7 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
       id: g.id,
       score: g.score,
       finished: g.finished,
-      totalRounds: g.total_rounds,
-      totalPeople: g.total_people,
-      faceBoxGrowth: g.face_box_growth,
-      answerTimeSeconds: g.answer_time_seconds,
+      config: g.config,
     })
     setRound(currentRound)
     setPendingNextRound(null)
@@ -109,10 +98,7 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
       id: g.id,
       score: g.score,
       finished: true,
-      totalRounds: g.total_rounds,
-      totalPeople: g.total_people,
-      faceBoxGrowth: g.face_box_growth,
-      answerTimeSeconds: g.answer_time_seconds,
+      config: g.config,
     })
     return true
   }

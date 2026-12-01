@@ -10,9 +10,9 @@ from domain.person import Person
 from persistence.immich_tables import asset, asset_face
 
 from ._eligibility import ASSET_ELIGIBLE
-from ._resolved_person import resolved_person
 from ._rows import row_to_person
 from ._text import word_prefix_conditions
+from .resolved_person import resolved_person
 
 # A person's countable faces: visible, non-deleted face tags on an *eligible* asset (see
 # _eligibility.py) - the asset join and its predicate live inside the outer join's right side, so

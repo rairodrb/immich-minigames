@@ -75,19 +75,10 @@ export interface GameOut {
   // for every other game/mode and for one of these two still in progress, where revealing it
   // would be a straight cheat.
   reveal?: PersondleRevealOut | AlbumdleRevealOut | null
-  // The live configured total for this game instance
-  // (Geoguessr/Dateguessr: total_rounds, WhosThatPerson: total_people), null for every other game.
-  // Read instead of hardcoding a display-only mirror of the backend default (see
-  // games/shared/useRoundGame.ts's GameState).
-  total_rounds?: number | null
-  total_people?: number | null
-  // Same rationale as total_rounds/total_people above, but purely visual (WhosThatPerson's face-box
-  // expansion factor, 1.0-1.5) - null for every other game.
-  face_box_growth?: number | null
-  // Same rationale again - Trivium's per-round answer window in seconds, so its countdown timer
-  // (and its own timeout auto-submit) stays in sync with the live admin-configured value instead
-  // of a hardcoded guess. Null for every other game.
-  answer_time_seconds?: number | null
+  // Live, admin-configurable values this game's UI needs, keyed by name - each game reads its own
+  // (Geoguessr/Dateguessr: total_rounds, WhosThatPerson: total_people + face_box_growth, Trivium:
+  // answer_time_seconds) and falls back to its own default. Empty for most games.
+  config: Record<string, number>
   // Set only for a daily-challenge game, null for every normal game. Lets the
   // frontend recognize a resumed/loaded game as a daily one after a page reload (see
   // games/shared/useRoundGame.ts).

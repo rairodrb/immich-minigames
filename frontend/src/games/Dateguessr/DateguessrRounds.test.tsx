@@ -40,6 +40,7 @@ function makeGame(rounds: DateguessrRoundOut[]): GameOut {
     mode: Mode.DaysToDate,
     score: 100,
     finished: true,
+    config: {},
     rounds,
   }
 }

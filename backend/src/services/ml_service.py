@@ -24,7 +24,7 @@ from persistence.base import get_app_engine
 from persistence.immich_db import get_immich_engine
 from persistence.immich_tables import album, album_asset, asset_face
 from persistence.ml_cache import AlbumEmbeddingCacheModel, PersonFaceEmbeddingCacheModel
-from services.immich._resolved_person import resolved_person
+from services.immich.resolved_person import resolved_person
 
 _CACHE_TABLE = PersonFaceEmbeddingCacheModel.__table__
 _ALBUM_CACHE_TABLE = AlbumEmbeddingCacheModel.__table__
@@ -396,7 +396,7 @@ class MLService:
         people a game can actually target/guess (named, not hidden, with a thumbnail - the same
         filter get_persons(named_only=True) applies) - the admin panel's default; the "include
         unnamed/hidden" checkbox passes False for the full person universe."""
-        # One row per person_group (see services/immich/_resolved_person.py) - `person` itself can
+        # One row per person_group (see services/immich/resolved_person.py) - `person` itself can
         # hold several rows per group once people are shared between Immich users, which would
         # multiply each person's face count by its row count here.
         rp = resolved_person

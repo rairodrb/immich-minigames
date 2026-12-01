@@ -5,7 +5,7 @@ the app-level handlers registered in main.py, which is the single place mapping 
 status codes."""
 
 from collections.abc import Callable, Iterator
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
@@ -29,7 +29,15 @@ from api.auth_api import router as auth_router
 from api.daily_api import router as daily_router
 from api.deps import get_db_session, get_games_service, get_immich_service, get_scores_service
 from api.dto.albums import AlbumSearchOut
-from api.dto.common import CreateGameIn, CurrentGameOut, GameOut, PlayRoundOut, RecentGamesOut, parse_guess
+from api.dto.common import (
+    CreateGameIn,
+    CurrentGameOut,
+    GameOut,
+    PlayRoundIn,
+    PlayRoundOut,
+    RecentGamesOut,
+    parse_guess,
+)
 from api.dto.config import ConfigOut
 from api.dto.health import HealthOut
 from api.dto.leaderboard import LeaderboardOut, LeaderboardWindow
@@ -162,7 +170,7 @@ def play_round(
     request: Request,
     game_id: UUID,
     round_id: UUID,
-    body: Annotated[dict[str, Any], Body()],
+    body: Annotated[PlayRoundIn, Body()],
     user: Annotated[UserModel, Depends(get_current_user)],
     games_service: Annotated[GamesService, Depends(get_games_service)],
 ) -> PlayRoundOut:

@@ -1,4 +1,4 @@
-"""services/immich/_resolved_person.py's ranking of several `person` rows per person_group.
+"""services/immich/resolved_person.py's ranking of several `person` rows per person_group.
 
 The dev Immich instance has a single user (exactly one row per group), so the multi-row cases can't
 be exercised against its real data. Instead each test shadows Immich's `person`/`user` tables with
@@ -12,7 +12,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import select, text
 
-from services.immich._resolved_person import resolved_person
+from services.immich.resolved_person import resolved_person
 
 ADMIN = UUID(int=1)  # created after OLDEST, so "admin first" isn't just "oldest first"
 OLDEST = UUID(int=2)

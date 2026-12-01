@@ -30,9 +30,8 @@ from games.immichdle.game import (
     InvalidGuessError,
     is_close,
 )
+from games.ports import ContentQueries, SimilarityQueries
 from games.shared.serialization import DictCodec
-from services.immich import ContentQueries, ImmichService
-from services.ml_service import MLService
 
 # Floor applied whenever a target is sampled (start()/build_spec()) so an assetless album (every
 # clue would degenerate to "unknown"/0/no dominant face) can never be picked - not an admin
@@ -281,8 +280,8 @@ class AlbumdleGame(BaseImmichdleGame):
         self,
         id: UUID,
         rounds: list[AlbumdleRound],
-        immich_service: ImmichService,
-        ml_service: MLService | None = None,
+        immich_service: ContentQueries,
+        ml_service: SimilarityQueries,
         score: int = STARTING_SCORE,
         finished: bool = False,
         settings: dict[str, float] | None = None,
@@ -302,8 +301,8 @@ class AlbumdleGame(BaseImmichdleGame):
     def start(
         cls,
         id: UUID,
-        immich_service: ImmichService,
-        ml_service: MLService | None = None,
+        immich_service: ContentQueries,
+        ml_service: SimilarityQueries,
         settings: dict[str, float] | None = None,
         target: AlbumSnapshot | None = None,
     ) -> "AlbumdleGame":
@@ -372,8 +371,8 @@ def game_kwargs(
     settings: dict[str, float],
     *,
     rounds_played: int,
-    immich_service: ImmichService,
-    ml_service: MLService,
+    immich_service: ContentQueries,
+    ml_service: SimilarityQueries,
 ) -> dict[str, Any]:
     kwargs: dict[str, Any] = {"immich_service": immich_service, "ml_service": ml_service, "settings": settings}
     # Only the very first round needs the target explicitly - AlbumdleRound.from_payload already

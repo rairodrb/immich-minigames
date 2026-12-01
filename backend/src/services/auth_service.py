@@ -18,6 +18,7 @@ keeping the owner's casing for display.
 import secrets
 from collections.abc import Iterable
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -28,12 +29,13 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app_errors import AuthenticationError, ConflictError
 from audit import audit
 from config import Settings, get_settings
 from persistence.users import UserModel
 from services.invite_service import InvalidInviteError, InviteService
 
-_JWT_ALGORITHM = "HS256"
+JWT_ALGORITHM = "HS256"
 
 _hasher = PasswordHasher()
 
@@ -56,20 +58,38 @@ def _username_taken(username: str):
 _DUMMY_HASH = _hasher.hash(secrets.token_hex(32))
 
 
-class EmailAlreadyExistsError(Exception):
-    pass
+class EmailAlreadyExistsError(ConflictError):
+    code = "email_taken"
 
 
-class UsernameAlreadyExistsError(Exception):
-    pass
+class UsernameAlreadyExistsError(ConflictError):
+    code = "username_taken"
 
 
-class InvalidCredentialsError(Exception):
-    pass
+class InvalidCredentialsError(AuthenticationError):
+    code = "invalid_credentials"
 
 
-class UnauthorizedError(Exception):
-    pass
+class UnauthorizedError(AuthenticationError):
+    code = "unauthorized"
+
+
+@dataclass(frozen=True)
+class SessionClaims:
+    user_id: UUID
+    # Epoch seconds; None for tokens issued before the claim existed (see get_user_from_token).
+    issued_at: int | None
+
+
+def decode_session_token(token: str, secret: str) -> SessionClaims | None:
+    """A session token's claims, or None if it doesn't verify (bad signature, expired, malformed).
+    Signature and expiry only - whether the account still exists or the token was revoked needs
+    the database (AuthService.get_user_from_token)."""
+    try:
+        payload = jwt.decode(token, secret, algorithms=[JWT_ALGORITHM])
+        return SessionClaims(user_id=UUID(payload["sub"]), issued_at=payload.get("iat"))
+    except (jwt.InvalidTokenError, KeyError, ValueError):
+        return None
 
 
 class AuthService:
@@ -199,9 +219,8 @@ class AuthService:
         return user
 
     def set_skin(self, user: UserModel, person_id: UUID | None) -> UserModel:
-        """Cosmetic avatar. Person existence against Immich is validated by the route handler
-        (api/auth_api.py), not here - AuthService has no ImmichService dependency by design, same
-        separation as the rest of this module."""
+        """Cosmetic avatar. Doesn't check the person exists in Immich - callers go through
+        services/skin_service.py's set_skin, which does (AuthService has no Immich dependency)."""
         user.skin_person_id = person_id
         self._session.commit()
         audit("skin_updated", target_user_id=str(user.id), fields=["skin_person_id"])
@@ -230,16 +249,14 @@ class AuthService:
         now = datetime.now(UTC)
         expires_at = now + timedelta(days=self._settings.jwt_expire_days)
         payload = {"sub": str(user.id), "iat": now, "exp": expires_at}
-        return jwt.encode(payload, self._settings.jwt_secret, algorithm=_JWT_ALGORITHM)
+        return jwt.encode(payload, self._settings.jwt_secret, algorithm=JWT_ALGORITHM)
 
     def get_user_from_token(self, token: str) -> UserModel:
-        try:
-            payload = jwt.decode(token, self._settings.jwt_secret, algorithms=[_JWT_ALGORITHM])
-            user_id = UUID(payload["sub"])
-        except (jwt.InvalidTokenError, KeyError, ValueError) as exc:
-            raise UnauthorizedError("invalid or expired session") from exc
+        claims = decode_session_token(token, self._settings.jwt_secret)
+        if claims is None:
+            raise UnauthorizedError("invalid or expired session")
 
-        user = self._session.get(UserModel, user_id)
+        user = self._session.get(UserModel, claims.user_id)
         if user is None:
             raise UnauthorizedError("invalid or expired session")
 
@@ -251,7 +268,7 @@ class AuthService:
         # naturally expire. Strict `<` with `sessions_valid_after` truncated to whole seconds:
         # PATCH /auth/me/password re-issues the caller's cookie in the same request that moves the
         # cutoff, so an iat equal to it (truncated) must still pass.
-        issued_at = payload.get("iat")
+        issued_at = claims.issued_at
         if user.sessions_valid_after is not None and issued_at is not None:
             # A timestamptz column, so always aware - .timestamp() is the exact epoch second, the
             # same encoding PyJWT uses for iat (int() truncates, matching iat's whole seconds).

@@ -58,14 +58,15 @@ class GeoguessrGame(BaseGame):
         )
         self._content = content
 
-    # -- admin-configurable (see games/settings_registry.py) --------------------------------------
+    # -- admin-configurable (see games/registry.py) --------------------------------------
 
     @property
     def total_rounds(self) -> int:
-        # Public (no leading underscore) - api/dto/common.py's GameOut reads this to show the
-        # frontend the *live* round count instead of the hardcoded display-only constant it used to
-        # mirror.
         return int(self._settings.get("total_rounds", TOTAL_ROUNDS))
+
+    def client_config(self) -> dict[str, int | float]:
+        # The live round count, so "Round 2 of N" follows an admin override.
+        return {"total_rounds": self.total_rounds}
 
     @property
     def _max_extra_assets(self) -> int:

@@ -190,9 +190,7 @@ class GameRepository:
             streaks[user_id] = streak
         return streaks
 
-    def daily_streaks_by_mode(
-        self, user_ids: Sequence[UUID], as_of: date
-    ) -> dict[tuple[UUID, str, str], int]:
+    def daily_streaks_by_mode(self, user_ids: Sequence[UUID], as_of: date) -> dict[tuple[UUID, str, str], int]:
         """Same walk as daily_streaks, generalized over every (game_type, mode) at once instead of
         one - the push-notification scheduler (services/notifications/schedule.py) needs every
         daily mode's streak for a small batch of users per tick, not one leaderboard's worth of

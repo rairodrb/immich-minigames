@@ -32,13 +32,13 @@ from sqlalchemy.exc import OperationalError
 
 from api.csrf_middleware import CSRF_HEADER
 from api.rate_limit import limiter
-from api.request_context import context_fields
 from config import get_settings
 from main import app
 from persistence.base import get_app_engine, get_session_factory, reset_db
 from persistence.games_repository import GameRepository
 from persistence.immich_db import get_immich_engine
 from persistence.users import UserModel
+from request_context import context_fields
 from services.auth_service import AuthService
 from services.daily_challenge_service import DailyChallengeService
 from services.daily_games_service import DailyGamesService
@@ -58,7 +58,7 @@ _PROVISION_TEST_DB = "DB_APP_DATABASE_NAME=minigames_test docker compose -f dock
 class _LogCapture(logging.Handler):
     """Captures records directly off a logger, bypassing caplog - `audit`/`access` both set
     propagate=False (logging_setup.py), so records emitted on them never reach
-    caplog's root-attached handler. Also snapshots api.request_context.context_fields() at the same
+    caplog's root-attached handler. Also snapshots request_context.context_fields() at the same
     point emit() runs (still inside the request's own task/context, unlike by the time a test
     asserts afterward) - a raw record's own __dict__ only has whatever a call site explicitly put in
     `extra`; request_id/ip/user_id/username are merged in later, at *format* time, by

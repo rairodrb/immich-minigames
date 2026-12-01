@@ -80,7 +80,7 @@ class TestFallback:
 
 class TestEveryDailyEnabledGameHasADisplayName:
     """Structural coverage - walks games/registry.py's GAMES and requires every game_type with a
-    daily rotation (games/registry.py's GameSpec.daily) to have a GAME_DISPLAY_NAMES entry, so a
+    daily rotation (a ModeDefinition.daily in games/registry.py) to have a GAME_DISPLAY_NAMES entry, so a
     future daily-enabled game that forgets to add one shows up as a failing test instead of a raw
     slug in daily_reminder_streak_at_risk's push copy (the only message that names a game) - same
     "walk the real structure, assert coverage by construction" shape as
