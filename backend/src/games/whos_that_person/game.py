@@ -24,6 +24,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from games.base import BaseGame, PlayRoundResult
+from games.errors import NotEnoughContentError
 from games.whos_that_person.content import WhosThatPersonContent
 from games.whos_that_person.round import WhosThatPersonRound
 from services.immich import ContentQueries
@@ -38,6 +39,7 @@ def extra_kwargs(content_source: ContentQueries, ml_service: MLService, mode: st
     directly (live guess-name resolution) on top of the `content` object GameFactory.kwargs_for
     already builds from this mode's content_factory."""
     return {"immich_service": content_source}
+
 
 # Admin feature - public (no leading underscore) since games/settings_registry.py assembles these
 # as defaults for the admin-configurable total_people/max_hidden_faces/face_box_growth settings, same
@@ -119,7 +121,7 @@ class WhosThatPersonGame(BaseGame):
         game = cls(id=id, rounds=[], immich_service=immich_service, content=content, settings=settings)
         picked = game._content.pick_round(min(game._max_hidden_faces, game.total_people), frozenset())
         if picked is None:
-            raise ValueError("not enough named faces in Immich to start a Who'sThatPerson game")
+            raise NotEnoughContentError("not enough named faces in Immich to start a Who'sThatPerson game")
 
         asset_id, faces = picked
         first_round = WhosThatPersonRound(id=uuid4(), game_id=id, round_index=1, asset_id=asset_id, faces=faces)
@@ -154,7 +156,7 @@ class WhosThatPersonGame(BaseGame):
         max_faces = min(self._max_hidden_faces, self.total_people - self._people_asked)
         picked = self._content.pick_round(max_faces, self._shown_asset_ids)
         if picked is None:
-            raise ValueError("no more eligible photos left - has_next_round() should have returned False")
+            raise NotEnoughContentError("no more eligible photos left - has_next_round() should have returned False")
         asset_id, faces = picked
 
         return WhosThatPersonRound(

@@ -60,13 +60,24 @@ class TestCreateGame:
     def test_not_enough_content_raises_not_enough_content_error(
         self, games_service, immich_service, monkeypatch, auth_service
     ):
-        # A game's start() raises a plain ValueError for "library too small" (see
-        # games/more_or_less.py, games/immichdle.py) - create_game must translate it into
-        # NotEnoughContentError so main.py can map it to a 422 instead of a bare 500.
+        # A game's start() raises games.errors.NotEnoughContentError for "library too small" -
+        # create_game lets it through as-is so api/error_handlers.py maps it to a 422.
         monkeypatch.setattr(immich_service, "get_persons", lambda **kwargs: [])
         user = _register_user(auth_service)
 
         with pytest.raises(NotEnoughContentError, match="not enough entities"):
+            games_service.create_game(game_type="more-or-less", mode="personAssets", user_id=user.id)
+
+    def test_a_bug_in_start_is_not_reported_as_not_enough_content(
+        self, games_service, immich_service, monkeypatch, auth_service
+    ):
+        def broken_get_persons(**kwargs):
+            raise ValueError("badly formed hexadecimal UUID string")
+
+        monkeypatch.setattr(immich_service, "get_persons", broken_get_persons)
+        user = _register_user(auth_service)
+
+        with pytest.raises(ValueError, match="badly formed"):
             games_service.create_game(game_type="more-or-less", mode="personAssets", user_id=user.id)
 
     def test_user_id_is_persisted(self, games_service, db_session, auth_service):

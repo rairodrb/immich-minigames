@@ -21,6 +21,7 @@ from domain.asset import Asset
 from games.base import BaseGame, BaseRound
 from games.dateguessr.content import DateguessrContent
 from games.dateguessr.round import AssetSnapshot, DateguessrRound
+from games.errors import NotEnoughContentError
 
 GAME_TYPE = "dateguessr"
 MODE_DAYS_TO_DATE = "daysToDate"
@@ -106,7 +107,7 @@ class DateguessrGame(BaseGame):
         game = cls(id=id, rounds=[], content=content, settings=settings)
         asset = game._pick_asset(exclude_ids=frozenset())
         if asset is None:
-            raise ValueError(cls._not_enough_assets_message)
+            raise NotEnoughContentError(cls._not_enough_assets_message)
         extras = game._pick_extras(asset, exclude_ids=frozenset({asset.id}))
         game.rounds.append(game._make_round(round_index=1, asset=asset, extras=extras))
         return game
@@ -119,6 +120,6 @@ class DateguessrGame(BaseGame):
     def create_next_round(self) -> BaseRound:
         asset = self._pick_asset(self._shown_asset_ids)
         if asset is None:
-            raise ValueError("no more eligible assets left - has_next_round() should have returned False")
+            raise NotEnoughContentError("no more eligible assets left - has_next_round() should have returned False")
         extras = self._pick_extras(asset, exclude_ids=self._shown_asset_ids | {asset.id})
         return self._make_round(round_index=self.current_round.round_index + 1, asset=asset, extras=extras)

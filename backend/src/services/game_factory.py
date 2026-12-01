@@ -13,7 +13,7 @@ from games.base import BaseGame
 from games.registry import GAMES, GameSpec
 from persistence.daily import DailyChallengeModel
 from persistence.games import GameModel
-from services.errors import NotEnoughContentError, UnsupportedGameError
+from services.errors import UnsupportedGameError
 from services.game_settings_service import GameSettingsService
 from services.immich import ImmichService
 from services.ml_service import MLService
@@ -96,19 +96,13 @@ class GameFactory:
         )
 
     def build(self, spec: GameSpec, game_type: str, mode: str, game_id: UUID) -> BaseGame:
-        try:
-            return spec.game_class.start(id=game_id, **self.kwargs_for(spec, game_type, mode))
-        except ValueError as e:
-            raise NotEnoughContentError(str(e)) from e
+        return spec.game_class.start(id=game_id, **self.kwargs_for(spec, game_type, mode))
 
     def build_daily(self, game_type: str, mode: str, challenge: DailyChallengeModel, game_id: UUID) -> BaseGame:
         # Daily games use the *same* class a normal game does - only the content source differs,
         # via daily_kwargs_for above.
         kwargs = self.daily_kwargs_for(game_type, mode, challenge, rounds_played=0)
-        try:
-            game = GAMES[(game_type, mode)].game_class.start(id=game_id, **kwargs)
-        except ValueError as e:
-            raise NotEnoughContentError(str(e)) from e
+        game = GAMES[(game_type, mode)].game_class.start(id=game_id, **kwargs)
         game.daily_challenge_date = challenge.challenge_date
         return game
 

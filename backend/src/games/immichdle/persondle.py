@@ -18,6 +18,7 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from domain.person import Person
+from games.errors import NotEnoughContentError
 from games.immichdle.game import (
     MODE_PERSON,
     STARTING_SCORE,
@@ -241,12 +242,12 @@ class PersondleGame(BaseImmichdleGame):
                     asset_count_weight=asset_count_weight,
                 )
                 if not target_people:
-                    raise ValueError(
+                    raise NotEnoughContentError(
                         "no named person with a birth date in Immich to start a Persondle game "
                         "(require_birth_date is enabled)"
                     )
                 if len(immich_service.get_persons(named_only=True, limit=2)) < 2:
-                    raise ValueError("not enough named people in Immich to start a Persondle game")
+                    raise NotEnoughContentError("not enough named people in Immich to start a Persondle game")
                 target_person = target_people[0]
             else:
                 # limit=2 in one call instead of a second get_persons just to check an alternative
@@ -256,7 +257,7 @@ class PersondleGame(BaseImmichdleGame):
                     named_only=True, randomize=True, limit=2, asset_count_weight=asset_count_weight
                 )
                 if len(target_people) < 2:
-                    raise ValueError("not enough named people in Immich to start a Persondle game")
+                    raise NotEnoughContentError("not enough named people in Immich to start a Persondle game")
                 target_person = target_people[0]
 
             target = PersonSnapshot.of(
@@ -321,7 +322,7 @@ def build_spec(immich_service: ContentQueries, settings: dict[str, float]) -> di
             if require_birth_date
             else "not enough named people in Immich to generate a daily Persondle challenge"
         )
-        raise ValueError(message)
+        raise NotEnoughContentError(message)
     [target_person] = targets
     # Mirrors PersondleGame.start()'s has_alternative check - with exactly one named person the
     # normal game refuses to start (the target would be trivially guessable), so the daily must
@@ -330,7 +331,7 @@ def build_spec(immich_service: ContentQueries, settings: dict[str, float]) -> di
     # check can come out stricter than the real game's, but a failure then just triggers
     # get_or_create_challenge's no-exclusion retry, where it's exact.
     if len(immich_service.get_persons(named_only=True, limit=2)) < 2:
-        raise ValueError("not enough named people in Immich to generate a daily Persondle challenge")
+        raise NotEnoughContentError("not enough named people in Immich to generate a daily Persondle challenge")
     target = PersonSnapshot.of(
         target_person, first_asset_date=immich_service.get_person_first_asset_date(target_person.id)
     )

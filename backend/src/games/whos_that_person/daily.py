@@ -5,6 +5,7 @@ replay it against the *same* WhosThatPersonGame class a normal game uses."""
 from typing import Any
 from uuid import UUID, uuid4
 
+from games.errors import NotEnoughContentError
 from games.whos_that_person.content import LiveContent
 from games.whos_that_person.game import WhosThatPersonGame
 from games.whos_that_person.round import HiddenFace
@@ -41,7 +42,9 @@ def build_spec(mode: str, immich_service: ContentQueries, settings: dict[str, fl
     total_people = game.total_people
     while sum(len(r.faces) for r in game.rounds) < total_people:
         if not game.has_next_round():
-            raise ValueError(f"not enough named faces to fill {total_people} daily people for whos-that-person")
+            raise NotEnoughContentError(
+                f"not enough named faces to fill {total_people} daily people for whos-that-person"
+            )
         # create_next_round() reads the previous round's ending_streak to seed the next round's
         # incoming_streak - it's 0 here since these rounds are never played (no guess set) while
         # building the spec. Streak is per-player *scoring* state, never part of the shared spec

@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from games.errors import NotEnoughContentError
 from games.immichdle import (
     AlbumdleGame,
     AlbumSnapshot,
@@ -95,7 +96,7 @@ class TestAlbumdleGame:
     def test_starting_with_no_albums_raises_a_friendly_error(self, immich_service, monkeypatch):
         monkeypatch.setattr(immich_service, "get_albums", lambda **kwargs: [])
 
-        with pytest.raises(ValueError, match="not enough albums"):
+        with pytest.raises(NotEnoughContentError, match="not enough albums"):
             AlbumdleGame.start(id=uuid4(), immich_service=immich_service)
 
 

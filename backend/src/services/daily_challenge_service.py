@@ -87,15 +87,12 @@ class DailyChallengeService:
 
         try:
             spec = self._build_spec(game_type, mode, settings, exclude_ids)
-        except ValueError as exc:
+        except NotEnoughContentError:
             if not exclude_ids:
-                raise NotEnoughContentError(str(exc)) from exc
+                raise
             # Fallback: the exclusion window, not the library itself, may be what's too tight -
             # retry once with no historical exclusion at all.
-            try:
-                spec = self._build_spec(game_type, mode, settings, frozenset())
-            except ValueError as retry_exc:
-                raise NotEnoughContentError(str(retry_exc)) from retry_exc
+            spec = self._build_spec(game_type, mode, settings, frozenset())
 
         # INSERT ... ON CONFLICT DO NOTHING + re-SELECT - if two requests race to generate the
         # same day's first challenge, whichever INSERT lands first wins and the loser just reads

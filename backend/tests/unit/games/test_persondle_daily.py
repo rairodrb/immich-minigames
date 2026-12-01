@@ -8,6 +8,7 @@ from uuid import uuid4
 import pytest
 
 from domain.person import Person
+from games.errors import NotEnoughContentError
 from games.immichdle import PersondleGame, PersonSnapshot
 from games.immichdle.persondle import build_spec
 
@@ -71,5 +72,5 @@ class TestBuildSpecRequireBirthDate:
     def test_no_person_with_a_birth_date_raises_a_specific_error(self):
         service = _FakeImmichService(lambda kwargs: [])
 
-        with pytest.raises(ValueError, match="require_birth_date is enabled"):
+        with pytest.raises(NotEnoughContentError, match="require_birth_date is enabled"):
             build_spec(service, {"require_birth_date": 1})

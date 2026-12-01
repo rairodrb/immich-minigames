@@ -167,8 +167,10 @@ class BaseImmichdleGame(BaseGame, ABC):
         current = self.current_round
         current.guess = guess
         current.apply_guess(guessed, clues)
-        current.score_delta = current.calculate_score(self._settings)
-        self.score = max(0, self.score + current.score_delta)
+        # The score floors at 0, so the round records only the part of the penalty actually
+        # applied - otherwise the rounds' deltas wouldn't add up to the game's score.
+        current.score_delta = max(current.calculate_score(self._settings), -self.score)
+        self.score += current.score_delta
 
         if self.has_next_round():
             self.rounds.append(self.create_next_round())

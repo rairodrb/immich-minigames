@@ -21,6 +21,7 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from domain.album import Album
+from games.errors import NotEnoughContentError
 from games.immichdle.game import (
     MODE_ALBUM,
     STARTING_SCORE,
@@ -265,13 +266,9 @@ class AlbumdleRound(BaseImmichdleRound):
     def from_payload(
         cls, id: UUID, game_id: UUID, round_index: int, payload: dict[str, Any], score_delta: int | None
     ) -> "AlbumdleRound":
-        round_ = cls(
-            id=id, game_id=game_id, round_index=round_index, target=AlbumSnapshot.from_dict(payload["target"])
-        )
+        round_ = cls(id=id, game_id=game_id, round_index=round_index, target=AlbumSnapshot.from_dict(payload["target"]))
         round_.guess = UUID(payload["guess"]) if payload["guess"] else None
-        round_.guessed_album = (
-            AlbumSnapshot.from_dict(payload["guessed_album"]) if payload["guessed_album"] else None
-        )
+        round_.guessed_album = AlbumSnapshot.from_dict(payload["guessed_album"]) if payload["guessed_album"] else None
         round_.clues = AlbumClues.from_dict(payload["clues"]) if payload["clues"] else None
         round_.score_delta = score_delta
         if round_.guessed_album is not None:
@@ -323,7 +320,7 @@ class AlbumdleGame(BaseImmichdleGame):
                 asset_count_weight=asset_count_weight,
             )
             if len(target_albums) < 2:
-                raise ValueError("not enough albums in Immich to start an Albumdle game")
+                raise NotEnoughContentError("not enough albums in Immich to start an Albumdle game")
             target = _snapshot_album(immich_service, target_albums[0])
 
         first_round = AlbumdleRound(id=uuid4(), game_id=id, round_index=1, target=target)
@@ -361,11 +358,11 @@ def build_spec(immich_service: ContentQueries, settings: dict[str, float]) -> di
         randomize=True, limit=1, min_asset_count=_MIN_TARGET_ASSET_COUNT, asset_count_weight=weight
     )
     if not targets:
-        raise ValueError("not enough albums in Immich to generate a daily Albumdle challenge")
+        raise NotEnoughContentError("not enough albums in Immich to generate a daily Albumdle challenge")
     [target_album] = targets
     # Mirrors AlbumdleGame.start()'s has_alternative check.
     if len(immich_service.get_albums(min_asset_count=_MIN_TARGET_ASSET_COUNT, limit=2)) < 2:
-        raise ValueError("not enough albums in Immich to generate a daily Albumdle challenge")
+        raise NotEnoughContentError("not enough albums in Immich to generate a daily Albumdle challenge")
     target = _snapshot_album(immich_service, target_album)
     return {"target": target.to_dict()}
 

@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from domain.asset import Asset
+from games.errors import NotEnoughContentError
 from games.geoguessr.content import LiveContent
 from games.geoguessr.game import GeoguessrGame
 from games.geoguessr.round import AssetSnapshot
@@ -75,7 +76,7 @@ def build_spec(mode: str, immich_service: ContentQueries, settings: dict[str, fl
     total_rounds = game.total_rounds
     while len(game.rounds) < total_rounds:
         if not game.has_next_round():
-            raise ValueError(f"not enough content to fill {total_rounds} daily rounds for geoguessr/{mode}")
+            raise NotEnoughContentError(f"not enough content to fill {total_rounds} daily rounds for geoguessr/{mode}")
         game.rounds.append(game.create_next_round())
     return {
         "rounds": [

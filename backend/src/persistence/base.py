@@ -34,8 +34,21 @@ def get_app_engine() -> Engine:
     and immich_db.py's read-only one; they share credentials (a single login role) but nothing
     else. pool_pre_ping=True since Postgres restarts/idle-closed connections shouldn't surface as
     a request-time error. pool_size/max_overflow raised from SQLAlchemy's defaults (5/10) - a
-    "Ver rondas" screen with many thumbnails can otherwise exhaust the default pool on its own"""
-    return create_engine(get_settings().app_db_url, pool_pre_ping=True, pool_size=10, max_overflow=20)
+    "Ver rondas" screen with many thumbnails can otherwise exhaust the default pool on its own.
+
+    The session TimeZone is pinned to UTC: this app's timestamp columns are plain `timestamp`
+    (no zone), and every reader treats a value coming back from them as UTC (see
+    services/auth_service.py's password_changed_at check). Postgres converts an aware datetime
+    written to such a column - and fills `server_default=now()` - using the session TimeZone, so a
+    server configured with any other zone would shift session revocation and invite expiry by its
+    UTC offset."""
+    return create_engine(
+        get_settings().app_db_url,
+        pool_pre_ping=True,
+        pool_size=10,
+        max_overflow=20,
+        connect_args={"options": "-c timezone=UTC"},
+    )
 
 
 def get_session_factory(engine: Engine | None = None) -> sessionmaker:

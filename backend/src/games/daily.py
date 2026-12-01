@@ -18,7 +18,8 @@ class DailySupport(Protocol):
         """Generates one day's shared content for this (game_type, mode) by driving a throwaway
         instance of this game's own start()/create_next_round() - the same picking logic (candidate
         sampling, spread/separation, weighted target selection) a normal game already uses, never
-        reimplemented here. Raises ValueError if the library doesn't have enough content.
+        reimplemented here. Raises games.errors.NotEnoughContentError if the library doesn't have
+        enough content.
         `immich_service` is typed as ContentQueries (not the full ImmichService) because
         services/daily_challenge_service.py sometimes passes its cross-day exclusion wrapper here
         instead of a real ImmichService."""

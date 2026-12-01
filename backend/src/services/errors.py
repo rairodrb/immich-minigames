@@ -9,22 +9,28 @@ Also holds every game-lifecycle exception the games/daily/scores services raise 
 and friends below) - living here (rather than in whichever service raises it) is what lets
 api/error_handlers.py's exception->status table import them without importing those services'
 own dependencies just to read a table of exception types. Every service and DTO module that raises
-or catches one of these imports it from here directly."""
+or catches one of these imports it from here directly.
+
+NotEnoughContentError itself is defined in games/errors.py - the games raise it (the library
+doesn't have enough named people/faces/located assets to start a game, fill a daily spec or play
+the next round) - and is re-exported here unchanged, so the services and the 422 mapping in
+api/error_handlers.py catch exactly that and never a stray ValueError from a real bug."""
+
+from games.errors import NotEnoughContentError
+
+__all__ = [
+    "DailyAlreadyPlayedError",
+    "DailyNotEnabledError",
+    "GameNotFoundError",
+    "GameOwnershipError",
+    "NotEnoughContentError",
+    "RoundNotPendingError",
+    "UnsupportedGameError",
+]
 
 
 class UnsupportedGameError(Exception):
     pass
-
-
-class NotEnoughContentError(Exception):
-    """Raised when the Immich library doesn't have enough named people/faces/located assets to
-    start a game or play a round - the friendly ValueError each game's start()/create_next_round()
-    already raises for that case (see games/more_or_less/game.py, games/immichdle/game.py,
-    games/whos_that_person/game.py, games/geoguessr/game.py, games/dateguessr/game.py,
-    games/trivium/game.py), re-raised here by services/game_factory.py and
-    services/games_service.py so main.py can map it to a 422 instead of it reaching the client as a
-    bare 500. Also raised by services/daily_challenge_service.py when a daily challenge can't be
-    generated at all."""
 
 
 class GameNotFoundError(Exception):

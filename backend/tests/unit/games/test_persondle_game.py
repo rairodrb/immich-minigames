@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from domain.person import Person
+from games.errors import NotEnoughContentError
 from games.immichdle import (
     ASSET_COUNT_WEIGHT_EXPONENT,
     DuplicateGuessError,
@@ -107,7 +108,7 @@ class TestPersondleGame:
         # instead of ever reaching this friendly message.
         monkeypatch.setattr(immich_service, "get_persons", lambda **kwargs: [])
 
-        with pytest.raises(ValueError, match="not enough named people"):
+        with pytest.raises(NotEnoughContentError, match="not enough named people"):
             PersondleGame.start(id=uuid4(), immich_service=immich_service)
 
 
@@ -127,6 +128,18 @@ class TestPersondleAdminSettings:
         result = game.play_round(wrong_id)
 
         assert result.score_delta == -20
+
+    def test_a_penalty_past_zero_records_only_the_points_actually_lost(self, immich_service):
+        game = PersondleGame.start(
+            id=uuid4(), immich_service=immich_service, settings={"starting_score": 3, "wrong_guess_penalty": 5}
+        )
+        wrong_id = _wrong_person_id(immich_service, game)
+
+        result = game.play_round(wrong_id)
+
+        assert result.score_delta == -3
+        assert game.score == 0
+        assert game.rounds[0].score_delta == -3
 
     def _spy_on_target_selection_call(self, immich_service, monkeypatch) -> list[dict]:
         """Records the kwargs of start()'s single get_persons() call (target selection)."""
@@ -174,7 +187,7 @@ class TestPersondleAdminSettings:
     def test_no_person_with_a_birth_date_raises_a_specific_error(self, immich_service, monkeypatch):
         monkeypatch.setattr(immich_service, "get_persons", lambda **kwargs: [])
 
-        with pytest.raises(ValueError, match="require_birth_date is enabled"):
+        with pytest.raises(NotEnoughContentError, match="require_birth_date is enabled"):
             PersondleGame.start(id=uuid4(), immich_service=immich_service, settings={"require_birth_date": 1})
 
     def test_one_person_with_a_birth_date_still_starts_if_a_named_alternative_exists(

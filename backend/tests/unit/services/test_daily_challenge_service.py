@@ -29,6 +29,7 @@ from persistence.base import get_session_factory
 from persistence.daily import DailyConfigModel
 from persistence.users import UserModel
 from services.daily_challenge_service import DailyChallengeService
+from services.errors import NotEnoughContentError
 
 _date_counter = itertools.count()
 _BASE_DATE = date(2020, 1, 1)
@@ -300,8 +301,23 @@ class TestFallbackWithoutHistoricalExclusion:
     ):
         monkeypatch.setattr(immich_service, "get_persons", lambda **kwargs: [])
 
-        with pytest.raises(Exception, match="not enough named people"):
+        with pytest.raises(NotEnoughContentError, match="not enough named people"):
             daily_challenge_service.get_or_create_challenge(_next_date(), IMMICHDLE_TYPE, MODE_PERSON)
+
+    def test_a_bug_is_not_mistaken_for_missing_content(self, daily_challenge_service, immich_service, monkeypatch):
+        # A stray ValueError (a bad UUID, an unparseable date...) must surface as itself: no
+        # retry without exclusion, and no "not enough content" 422 hiding the real error.
+        calls = []
+
+        def broken_get_persons(**kwargs):
+            calls.append(kwargs)
+            raise ValueError("badly formed hexadecimal UUID string")
+
+        monkeypatch.setattr(immich_service, "get_persons", broken_get_persons)
+
+        with pytest.raises(ValueError, match="badly formed"):
+            daily_challenge_service.get_or_create_challenge(_next_date(), IMMICHDLE_TYPE, MODE_PERSON)
+        assert len(calls) == 1
 
 
 def _make_reporter(session) -> UserModel:

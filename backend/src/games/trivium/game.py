@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from uuid import UUID, uuid4
 
 from games.base import BaseGame
+from games.errors import NotEnoughContentError
 from games.trivium.modes import pick_question
 from games.trivium.questions.base import QuestionType
 from games.trivium.round import ANSWER_TIME_SECONDS, TriviumRound
@@ -97,7 +98,7 @@ class TriviumGame(BaseGame):
         )
         first_round = game._build_round(round_index=1, exclude_subject_ids=frozenset())
         if first_round is None:
-            raise ValueError("not enough content in Immich to start a Trivium game")
+            raise NotEnoughContentError("not enough content in Immich to start a Trivium game")
         game.rounds.append(first_round)
         return game
 
@@ -133,5 +134,5 @@ class TriviumGame(BaseGame):
         # (has_next_round()'s other gate, meaningless before any guess exists yet).
         next_round = self._build_round(self.current_round.round_index + 1, self._used_subject_ids)
         if next_round is None:
-            raise ValueError("no more eligible content - has_next_round() should have returned False")
+            raise NotEnoughContentError("no more eligible content - has_next_round() should have returned False")
         return next_round

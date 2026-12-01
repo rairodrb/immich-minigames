@@ -95,6 +95,29 @@ class TestSendPush:
         result = _send()
         assert result.should_delete_subscription is False
 
+    @pytest.mark.parametrize(
+        "error",
+        [
+            requests.ConnectionError("connection refused"),
+            requests.Timeout("timed out"),
+            ValueError("Incorrect padding"),  # what binascii.Error looks like to an except clause
+        ],
+    )
+    def test_a_non_webpush_error_is_a_failed_result_not_an_exception(self, monkeypatch, error):
+        def _raise(**kwargs):
+            raise error
+
+        monkeypatch.setattr(sender, "webpush", _raise)
+        result = _send()
+        assert result.ok is False
+        assert result.should_delete_subscription is False
+        assert result.status_code is None
+
+    def test_malformed_subscription_keys_are_a_failed_result_not_an_exception(self):
+        # Real pywebpush, no monkeypatch: it raises a ValueError before any HTTP request is made.
+        result = _send(p256dh="not base64!", auth="also not")
+        assert result.ok is False
+
 
 class TestNoRedirectSession:
     def test_forces_allow_redirects_false_by_default(self, monkeypatch):
