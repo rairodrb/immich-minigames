@@ -10,6 +10,7 @@ import {
 } from "../api/notifications"
 import type { NotificationPreferences } from "../api/types/notifications"
 import i18n from "../i18n"
+import { asLanguage } from "../i18n/languages"
 import { getPushSupport, requestNotificationPermission, subscribePush } from "./push"
 import type { PushSupport } from "./push"
 import { unsubscribeDeviceEverywhere } from "./unsubscribeDevice"
@@ -110,7 +111,10 @@ export function useNotificationSettings(): NotificationSettingsState {
       if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
         throw new Error("Subscription is missing endpoint/keys")
       }
-      await subscribeToPush({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } })
+      await subscribeToPush({
+        endpoint: json.endpoint,
+        keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+      })
 
       // Stamps the account's current language so a future push can be composed in it (the
       // service worker has no access to localStorage/i18next - see api/dto/notifications.py's
@@ -120,7 +124,7 @@ export function useNotificationSettings(): NotificationSettingsState {
       // language selector (settings/SettingsPage.tsx) calls the same endpoint on every language
       // change, so this is really only load-bearing for an account that activates push before
       // ever touching a toggle there.
-      const saved = await setNotificationLanguage(i18n.language)
+      const saved = await setNotificationLanguage(asLanguage(i18n.language))
       setPreferences(saved)
       setSubscribed(true)
     } catch {
@@ -148,7 +152,7 @@ export function useNotificationSettings(): NotificationSettingsState {
     async (key: ToggleKey, value: boolean) => {
       if (savingPreferences) return
       const base = preferences ?? DEFAULT_PREFERENCES
-      const next = { ...base, [key]: value, language: i18n.language }
+      const next = { ...base, [key]: value, language: asLanguage(i18n.language) }
       setPreferences(next)
       setSavingPreferences(true)
       setPreferencesSaveError(false)

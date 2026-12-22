@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { useCallback, useEffect, useReducer, useRef, useState } from "react"
+import { useCallback, useEffect, useEffectEvent, useReducer, useRef, useState } from "react"
 
 import { createDailyGame, getDailyStatus } from "../../api/daily"
 import { apiErrorStatus } from "../../api/errors"
@@ -64,11 +64,9 @@ interface UseGameSessionConfig {
   gameType: string
   mode: string
   // Maps a freshly-created or resumed GameOut onto this game's own state; returns whether it
-  // succeeded (false -> error screen, same as a network failure). isResume is only true for
-  // resumeGame's call - most games don't need to branch on it (their state-mapping already works
-  // the same either way), Geoguessr/Dateguessr/Timeline/WhosThatPerson use it to fire their
-  // onResume hook for accumulated state derived from round history.
-  applyGame: (g: GameOut, isResume: boolean) => boolean
+  // succeeded (false -> error screen, same as a network failure). A resumed game carries its
+  // answered rounds before the pending one, so the same mapping covers both.
+  applyGame: (g: GameOut) => boolean
   // Maps an already-finished daily GameOut (found by the idle-screen status check) onto this
   // game's own "finished" state; returns whether it succeeded (false -> error screen). Only ever
   // called when `daily` is true.
@@ -114,12 +112,11 @@ export function useGameSession({
   const { isCurrent, guarded, discardInFlight } = useGuardedRequests()
   const startInFlightRef = useRef(false)
 
-  // Kept in a ref so the idle effect below can call the latest hydrateFinishedDaily without listing
-  // it as a dependency (which would re-run the effect - and the fetch it triggers - every render).
-  // applyGame doesn't need the same treatment: it's only ever called from startGame/resumeGame,
-  // plain functions re-created fresh every render, not from inside a useEffect.
-  const hydrateFinishedDailyRef = useRef(hydrateFinishedDaily)
-  hydrateFinishedDailyRef.current = hydrateFinishedDaily
+  // An Effect Event so the idle effect below can call the latest hydrateFinishedDaily without
+  // listing it as a dependency (which would re-run the effect - and the fetch it triggers - every
+  // render). applyGame doesn't need the same treatment: it's only ever called from
+  // startGame/resumeGame, plain functions re-created fresh every render, not from inside an effect.
+  const hydrateFinishedDailyEvent = useEffectEvent(hydrateFinishedDaily)
 
   // menu/DailySection.tsx reads/revalidates the same "daily-status" key, so finishing a daily here
   // and going back to the menu (or viceversa) shows the fresh state without a round trip's worth of flash.
@@ -168,7 +165,7 @@ export function useGameSession({
       getGame(dailyModeGameId)
         .then((g) => {
           if (cancelled) return
-          setScreen(hydrateFinishedDailyRef.current(g) ? "finished" : "error", false)
+          setScreen(hydrateFinishedDailyEvent(g) ? "finished" : "error", false)
         })
         .catch(() => {
           if (cancelled) return
@@ -223,7 +220,7 @@ export function useGameSession({
       try {
         const g = daily ? await createDailyGame(gameType, mode) : await createGame(gameType, mode)
         if (!isCurrent(token)) return
-        setScreen(applyGame(g, false) ? "playing" : "error")
+        setScreen(applyGame(g) ? "playing" : "error")
       } catch (err) {
         if (!isCurrent(token)) return
         if (daily && apiErrorStatus(err) === 409) {
@@ -278,7 +275,7 @@ export function useGameSession({
           revalidateDailyStatus()
           return
         }
-        setScreen(applyGame(g, true) ? "playing" : "error")
+        setScreen(applyGame(g) ? "playing" : "error")
       } catch {
         if (isCurrent(token)) setScreen("error")
       } finally {

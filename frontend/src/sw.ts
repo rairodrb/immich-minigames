@@ -11,7 +11,12 @@ import type { WorkboxPlugin } from "workbox-core"
 import { urlBase64ToUint8Array } from "./pwa/base64"
 import { API_CACHE_NAME } from "./pwa/cacheNames"
 import { SKIP_WAITING_MESSAGE } from "./pwa/messages"
-import { isConfigPath, isHashedAssetPath, isStaticAssetPath, isThumbnailPath } from "./pwa/routeMatchers"
+import {
+  isConfigPath,
+  isHashedAssetPath,
+  isStaticAssetPath,
+  isThumbnailPath,
+} from "./pwa/routeMatchers"
 
 // A new deploy's worker installs and then stays `waiting` - the old one keeps serving its own
 // precache, so a tab mid-game can still import() any chunk it references. The page asks it to
@@ -140,7 +145,11 @@ registerRoute(
   new CacheFirst({
     cacheName: LAZY_ASSET_CACHE,
     plugins: [
-      new ExpirationPlugin({ maxEntries: 40, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true }),
+      new ExpirationPlugin({
+        maxEntries: 40,
+        maxAgeSeconds: 30 * 24 * 60 * 60,
+        purgeOnQuotaError: true,
+      }),
     ],
   }),
 )
@@ -159,7 +168,11 @@ registerRoute(
       // so CacheFirst alone would keep serving a stale one indefinitely until the 300-entry LRU
       // happened to evict it. 14 days bounds that staleness without paying a network request per
       // thumbnail on every load, which is the entire reason this cache exists.
-      new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 14 * 24 * 60 * 60, purgeOnQuotaError: true }),
+      new ExpirationPlugin({
+        maxEntries: 300,
+        maxAgeSeconds: 14 * 24 * 60 * 60,
+        purgeOnQuotaError: true,
+      }),
     ],
   }),
 )
@@ -256,7 +269,10 @@ self.addEventListener("pushsubscriptionchange", (event) => {
           method: "POST",
           // X-Requested-With: required by the backend's CSRF check, see api/client.ts.
           headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
-          body: JSON.stringify({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } }),
+          body: JSON.stringify({
+            endpoint: json.endpoint,
+            keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+          }),
         })
       })
       .catch(() => {}),

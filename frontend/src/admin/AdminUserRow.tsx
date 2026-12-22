@@ -95,7 +95,7 @@ export function AdminUserRow({ user, onUpdated }: AdminUserRowProps) {
     >
       <form onSubmit={handleSave} className="flex flex-col gap-4">
         <AuthField
-          id={`fullName-${user.id}`}
+          name="fullName"
           type="text"
           label={t("auth.fields.fullName")}
           required
@@ -106,7 +106,7 @@ export function AdminUserRow({ user, onUpdated }: AdminUserRowProps) {
           }}
         />
         <AuthField
-          id={`username-${user.id}`}
+          name="username"
           type="text"
           label={t("auth.fields.username")}
           minLength={3}

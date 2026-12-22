@@ -77,7 +77,12 @@ function modeStatus(overrides: Partial<DailyModeStatusOut> = {}): DailyModeStatu
 }
 
 function dailyStatus(modes: DailyModeStatusOut[]): DailyStatusOut {
-  return { resets_at: "2026-08-14T00:00:00Z", server_now: "2026-08-13T10:00:00Z", modes, received_at: 0 }
+  return {
+    resets_at: "2026-08-14T00:00:00Z",
+    server_now: "2026-08-13T10:00:00Z",
+    modes,
+    received_at: 0,
+  }
 }
 
 function conflictError(): AxiosError {
@@ -269,7 +274,7 @@ describe("the daily idle check", () => {
 
     expect(env.getGame).toHaveBeenCalledWith("g7")
     expect(env.getCurrentGame).not.toHaveBeenCalled()
-    expect(cfg.applyGame).toHaveBeenCalledWith(expect.objectContaining({ id: "g7" }), true)
+    expect(cfg.applyGame).toHaveBeenCalledWith(expect.objectContaining({ id: "g7" }))
     expect(result.current.screen).toBe("playing")
   })
 
@@ -353,7 +358,7 @@ describe("startGame", () => {
 
     expect(result.current.screen).toBe("playing")
     expect(result.current.busy).toBe(false)
-    expect(cfg.applyGame).toHaveBeenCalledWith(expect.objectContaining({ id: "g1" }), false)
+    expect(cfg.applyGame).toHaveBeenCalledWith(expect.objectContaining({ id: "g1" }))
   })
 
   it("shows the error screen when the game cannot be applied", async () => {

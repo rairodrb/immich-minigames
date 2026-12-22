@@ -1,20 +1,20 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useReducer, useRef, useState } from "react"
 import type { TransitionEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate, useParams } from "react-router-dom"
+import { useParams } from "react-router-dom"
 
 import { playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
 import type { GameOut, RoundOut } from "../../api/types/common"
 import type { MoreOrLessGuess, MoreOrLessRoundOut } from "../../api/types/moreOrLess"
 import type { GameComponentProps } from "../catalog"
-import { ErrorScreen, FinishedScreen, IdleScreen } from "../shared/GameScreens"
+import { SessionScreens } from "../shared/GameScreens"
 import { GuardedBackButton } from "../shared/GuardedBackButton"
 import { ScoreBadge } from "../shared/ScoreBadge"
 import { useGameSession } from "../shared/useGameSession"
-import type { CandidatePhase } from "./CandidateCard"
 import { CandidateCard } from "./CandidateCard"
 import { modeConfigFor } from "./modeConfig"
+import { INITIAL_MORE_OR_LESS_ROUND, moreOrLessRoundReducer } from "./moreOrLessRoundReducer"
 import { PersonCard } from "./PersonCard"
 
 const GAME_TYPE = GameType.MoreOrLess
@@ -25,13 +25,21 @@ const SLIDE_TRANSITION_MS = 450
 // never fires when the transition doesn't actually run (zero offset, hidden element, transitions
 // disabled), and without this fallback the game would never leave the round.
 const TRANSITION_END_FALLBACK_MARGIN_MS = 150
-const MOBILE_BREAKPOINT_QUERY = "(min-width: 768px)" // matches Tailwind's `md:`
-// Cards are side-by-side on desktop (horizontal slide) but stacked on mobile (vertical slide) -
-// these must match the gap-10/gap-4 classes on the row/column wrapper below.
-const DESKTOP_GAP_PX = 40
-const MOBILE_GAP_PX = 16
 
-type PersonRef = { id: string; name: string }
+// The candidate slides into the reference card's place: sideways where the cards sit side by side
+// (desktop), upwards where they're stacked (mobile). Measured from the real layout, so it holds
+// whatever the breakpoint or gap.
+function slideOffsetToReference(
+  card: HTMLElement | null,
+  referenceSlot: HTMLElement | null,
+): { x: number; y: number } | null {
+  if (!card || !referenceSlot) return null
+  const from = card.getBoundingClientRect()
+  const to = referenceSlot.getBoundingClientRect()
+  const dx = to.left - from.left
+  const dy = to.top - from.top
+  return Math.abs(dx) > Math.abs(dy) ? { x: dx, y: 0 } : { x: 0, y: dy }
+}
 
 // This component only ever creates/plays "more-or-less" games (see GAME_TYPE/MODE above), so a
 // mismatched game_type here means the backend returned something unexpected - the error screen
@@ -41,58 +49,50 @@ function isMoreOrLessRound(round: RoundOut): round is MoreOrLessRoundOut {
   return round.game_type === GameType.MoreOrLess
 }
 
-export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameComponentProps) {
+export function MoreOrLessGame({ daily = false }: GameComponentProps) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-  const backToMenu = () => navigate("/")
 
   const { mode = Mode.PersonAssets } = useParams<{ mode: string }>()
   const config = modeConfigFor(mode)
   const thumbnailUrl = config.thumbnailUrl
 
   const [game, setGame] = useState<GameOut | null>(null)
-  const [reference, setReference] = useState<(PersonRef & { value: number | string }) | null>(null)
-  const [candidate, setCandidate] = useState<(PersonRef & { roundId: string }) | null>(null)
-  const [candidatePhase, setCandidatePhase] = useState<CandidatePhase>("guessing")
-  const [countTarget, setCountTarget] = useState<number | null>(null)
-  // Only used for valueKind "date" - unlike countTarget (animated by CountUpValueBadge), a date is
-  // never animated, so this just holds the final value to show once revealed (see
-  // handleGuess/handleSlideEnd).
-  const [revealValue, setRevealValue] = useState<string | null>(null)
-  // Set together once a guess resolves, reset together once the next round starts - see
-  // handleGuess/handleSlideEnd.
-  const [revealResult, setRevealResult] = useState<{
-    correct: boolean | null
-    nextRound: MoreOrLessRoundOut | null
-  } | null>(null)
-  // The guess whose request is in flight, for the buttons' own loading state (see CandidateCard).
-  const [pendingGuess, setPendingGuess] = useState<MoreOrLessGuess | null>(null)
-  const [sliding, setSliding] = useState(false)
-  const [transitionEnabled, setTransitionEnabled] = useState(true)
-  const [slideOffset, setSlideOffset] = useState({ x: 0, y: 0 })
+  // See moreOrLessRoundReducer.ts for what each field tracks.
+  const [roundState, dispatch] = useReducer(moreOrLessRoundReducer, INITIAL_MORE_OR_LESS_ROUND)
+  const {
+    reference,
+    candidate,
+    candidatePhase,
+    countTarget,
+    revealValue,
+    revealResult,
+    pendingGuess,
+    sliding,
+    transitionEnabled,
+    slideOffset,
+  } = roundState
   const slidingCardRef = useRef<HTMLDivElement>(null)
+  const referenceSlotRef = useRef<HTMLDivElement>(null)
 
   // One in-flight ref for guesses - start/resume have their own inside useGameSession.
   const guessInFlightRef = useRef(false)
 
   // Shared by startGame (fresh GameOut from createGame) and resumeGame (an existing one from
-  // getCurrentGame) - both hand off a GameOut whose last round is the current pending one. isResume
-  // is unused: nothing here differs between a fresh game and a resumed one.
-  function applyGame(g: GameOut, _isResume: boolean): boolean {
+  // getCurrentGame) - both hand off a GameOut whose last round is the current pending one, so
+  // nothing here differs between a fresh game and a resumed one.
+  function applyGame(g: GameOut): boolean {
     const round = g.rounds.at(-1)
     if (!round || !isMoreOrLessRound(round)) return false
     setGame(g)
-    setReference({
-      id: round.reference_id,
-      name: round.reference_name,
-      value: round.reference_value,
+    dispatch({
+      type: "roundApplied",
+      reference: {
+        id: round.reference_id,
+        name: round.reference_name,
+        value: round.reference_value,
+      },
+      candidate: { id: round.candidate_id, name: round.candidate_name, roundId: round.id },
     })
-    setCandidate({ id: round.candidate_id, name: round.candidate_name, roundId: round.id })
-    setCandidatePhase("guessing")
-    setCountTarget(null)
-    setRevealValue(null)
-    setRevealResult(null)
-    setSliding(false)
     return true
   }
 
@@ -116,7 +116,7 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
   } = useGameSession({ gameType: GAME_TYPE, mode, daily, applyGame, hydrateFinishedDaily })
 
   function handleCountDone() {
-    setCandidatePhase((phase) => (phase === "counting" ? "revealed" : phase))
+    dispatch({ type: "countDone" })
   }
 
   // Effect event so the hold timer only re-arms when the reveal itself changes, not on every
@@ -124,16 +124,10 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
   const onRevealHoldElapsed = useEffectEvent(() => {
     if (!revealResult) return
     if (revealResult.correct && revealResult.nextRound) {
-      const el = slidingCardRef.current
-      const isDesktop = window.matchMedia(MOBILE_BREAKPOINT_QUERY).matches
-      if (el) {
-        setSlideOffset(
-          isDesktop
-            ? { x: -(el.offsetWidth + DESKTOP_GAP_PX), y: 0 }
-            : { x: 0, y: -(el.offsetHeight + MOBILE_GAP_PX) },
-        )
-      }
-      setSliding(true)
+      dispatch({
+        type: "slideStarted",
+        offset: slideOffsetToReference(slidingCardRef.current, referenceSlotRef.current),
+      })
     } else {
       setScreen("finished")
     }
@@ -146,7 +140,7 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
 
   useEffect(() => {
     if (transitionEnabled) return
-    const raf = requestAnimationFrame(() => setTransitionEnabled(true))
+    const raf = requestAnimationFrame(() => dispatch({ type: "transitionReenabled" }))
     return () => cancelAnimationFrame(raf)
   }, [transitionEnabled])
 
@@ -157,10 +151,7 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
       // an intermediate "counting" phase right away. "date" has no such animation - it stays
       // "guessing" through the request and jumps straight to "revealed" once the answer is known
       // (guessInFlightRef above still blocks a second submit in the meantime).
-      if (config.valueKind === "count") {
-        setCandidatePhase("counting")
-      }
-      setPendingGuess(guess)
+      dispatch({ type: "guessSubmitted", guess, counting: config.valueKind === "count" })
       try {
         const result = await playRound(game.id, candidate.roundId, { guess })
         if (!isCurrent(token)) return
@@ -177,40 +168,25 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
           markDailyFinished(game.id, result.score)
           markRecordBeaten(result.score)
         }
-        setRevealResult({ correct: result.correct, nextRound: result.next_round })
-        if (config.valueKind === "count") {
-          setCountTarget(result.answered_round.candidate_value as number)
-        } else {
-          setRevealValue(result.answered_round.candidate_value as string)
-          setCandidatePhase("revealed")
-        }
+        dispatch({
+          type: "guessResolved",
+          correct: result.correct,
+          nextRound: result.next_round,
+          value:
+            config.valueKind === "count"
+              ? { kind: "count", value: result.answered_round.candidate_value as number }
+              : { kind: "date", value: result.answered_round.candidate_value as string },
+        })
       } catch {
         if (isCurrent(token)) setScreen("error")
       } finally {
-        setPendingGuess(null)
+        dispatch({ type: "guessSettled" })
       }
     })
   }
 
-  // Idempotent: once it has run, revealResult is null and every later call is a no-op - which is
-  // what lets transitionend and the fallback timer below both call it.
   function finishSlide() {
-    const finalValue = config.valueKind === "count" ? countTarget : revealValue
-    if (!revealResult?.nextRound || finalValue === null || !candidate) return
-    const nextRound = revealResult.nextRound
-
-    setTransitionEnabled(false)
-    setSliding(false)
-    setReference({ id: candidate.id, name: candidate.name, value: finalValue })
-    setCandidate({
-      id: nextRound.candidate_id,
-      name: nextRound.candidate_name,
-      roundId: nextRound.id,
-    })
-    setCandidatePhase("guessing")
-    setCountTarget(null)
-    setRevealValue(null)
-    setRevealResult(null)
+    dispatch({ type: "slideFinished" })
   }
 
   function handleSlideEnd(e: TransitionEvent<HTMLDivElement>) {
@@ -228,53 +204,14 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
     return () => clearTimeout(timer)
   }, [sliding])
 
-  // Daily's "already played today" check (useGameSession's idle effect) resolves async -
-  // hasCurrentGame stays null until it does, so this avoids a beat of the idle/start screen before
-  // screen flips to "finished".
-  if (daily && hasCurrentGame === null) return <div className="min-h-dvh bg-app-bg" />
-
-  if (screen === "idle") {
+  if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
-      <IdleScreen
-        title={t("moreOrLess.title")}
-        modeTitle={t(config.modeTitleKey)}
+      <SessionScreens
+        session={{ screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle }}
+        daily={daily}
         description={t(config.descriptionKey)}
-        coverUrl={coverUrl}
-        onStart={startGame}
-        onBack={backToMenu}
-        busy={busy}
-        hasCurrentGame={hasCurrentGame}
-        onContinue={resumeGame}
-        allowNewGame={!daily}
-      />
-    )
-  }
-
-  if (screen === "error") {
-    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
-  }
-
-  if (screen === "finished") {
-    return (
-      <FinishedScreen
         score={game?.score ?? 0}
-        onPlayAgain={startGame}
-        onBack={backToMenu}
-        busy={busy}
         gameId={game?.id}
-        hasRoundsView={hasRoundsView}
-        allowPlayAgain={!daily}
-        dailyShare={
-          daily && game
-            ? {
-                gameId: game.id,
-                gameType: GAME_TYPE,
-                mode,
-                gameTitle: t("moreOrLess.title"),
-                modeTitle: t(config.modeTitleKey),
-              }
-            : undefined
-        }
       />
     )
   }
@@ -293,7 +230,10 @@ export function MoreOrLessGame({ coverUrl, hasRoundsView, daily = false }: GameC
       <ScoreBadge label={t("common.score")} score={game.score} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 md:flex-row md:items-center md:justify-center md:gap-10">
-        <div className="flex min-h-0 w-full flex-1 flex-col md:w-[300px] md:flex-none">
+        <div
+          ref={referenceSlotRef}
+          className="flex min-h-0 w-full flex-1 flex-col md:w-[300px] md:flex-none"
+        >
           <PersonCard
             key={reference.id}
             name={reference.name}

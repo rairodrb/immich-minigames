@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { CloseIcon } from "./icons"
 
 /**
  * The small "did you know" pill on a finished game's screen. Purely informational - the actions it
@@ -24,18 +25,7 @@ export function TipBadge({ tipKey }: { tipKey: string }) {
         onClick={() => setDismissed(true)}
         className="-mr-1 mt-0.5 shrink-0 rounded-full p-1 text-badge-label opacity-60 transition hover:bg-badge-bg-hover hover:opacity-100"
       >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        >
-          <line x1="6" y1="6" x2="18" y2="18" />
-          <line x1="18" y1="6" x2="6" y2="18" />
-        </svg>
+        <CloseIcon size={16} strokeWidth={2.5} />
       </button>
     </div>
   )

@@ -2,14 +2,16 @@ import i18n from "i18next"
 import { initReactI18next } from "react-i18next"
 
 import { readStorage, writeStorage } from "../safeStorage"
+import { FALLBACK_LANGUAGE, asLanguage } from "./languages"
+import type { Language } from "./languages"
 
 const STORAGE_KEY = "minigames-lang"
 
-export type Language = "en" | "es" | "fr" | "de"
+export { SUPPORTED_LANGUAGES, asLanguage } from "./languages"
+export type { Language } from "./languages"
 
 function readStoredLanguage(): Language {
-  const stored = readStorage(STORAGE_KEY)
-  return (["en", "es", "fr", "de"].includes(stored || "") ? stored : "en") as Language
+  return asLanguage(readStorage(STORAGE_KEY))
 }
 
 // Loaded via import() instead of a static top-level import - with two languages the saving is
@@ -25,11 +27,7 @@ const loaders: Record<Language, () => Promise<{ default: Record<string, unknown>
 }
 const loading = new Map<Language, Promise<void>>()
 
-export function saveLanguagePreference(lang: Language): void {
-  writeStorage(STORAGE_KEY, lang)
-}
-
-export function loadLanguage(lang: Language): Promise<void> {
+function loadLanguage(lang: Language): Promise<void> {
   let promise = loading.get(lang)
   if (!promise) {
     promise = loaders[lang]().then(({ default: resources }) => {
@@ -42,8 +40,16 @@ export function loadLanguage(lang: Language): Promise<void> {
   return promise
 }
 
+// Switches the UI language and remembers it. The bundle is loaded first, so switching to a
+// language not loaded yet doesn't flash the fallback language while it fetches; rejects (with the
+// language unchanged) if it can't be fetched.
+export async function setLanguage(lang: Language): Promise<void> {
+  await loadLanguage(lang)
+  writeStorage(STORAGE_KEY, lang)
+  await i18n.changeLanguage(lang)
+}
+
 const initialLanguage = readStoredLanguage()
-const FALLBACK_LANGUAGE: Language = "en"
 
 // Keeps <html lang> in step with the UI language (index.html ships "en"): screen readers pick
 // their pronunciation from it, and the browser's own "translate this page?" prompt reads it too.

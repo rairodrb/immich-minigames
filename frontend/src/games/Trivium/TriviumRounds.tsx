@@ -74,10 +74,14 @@ export function TriviumRounds({ game, onBack }: RoundsComponentProps) {
       ? personThumbnailUrl(round.media.person_id)
       : null
   const assetPhotoSrc =
-    round.media.kind === "asset" && round.media.asset_id ? assetThumbnailUrl(round.media.asset_id) : null
+    round.media.kind === "asset" && round.media.asset_id
+      ? assetThumbnailUrl(round.media.asset_id)
+      : null
 
   const hasPersonAlternatives = PERSON_ALTERNATIVE_KINDS.has(round.question_kind)
-  const alternativeLabels = round.alternatives.map((alt) => formatAlternative(round.question_kind, alt, i18n.language))
+  const alternativeLabels = round.alternatives.map((alt) =>
+    formatAlternative(round.question_kind, alt, i18n.language),
+  )
   const optionPhotoUrls: (string | undefined)[] = hasPersonAlternatives
     ? round.alternatives.map((alt) => personThumbnailUrl((alt as PersonRef).person_id))
     : [undefined, undefined, undefined, undefined]

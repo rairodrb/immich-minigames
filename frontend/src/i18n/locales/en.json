@@ -134,7 +134,9 @@
       "message": "You'll leave this round unanswered, but you can continue this game later from its menu.",
       "confirm": "Exit",
       "cancel": "Cancel"
-    }
+    },
+    "save": "Save changes",
+    "saved": "Changes saved"
   },
   "moreOrLess": {
     "title": "More or Less",
@@ -157,12 +159,7 @@
     "guessMore": "More",
     "guessLess": "Fewer",
     "guessAfter": "After",
-    "guessBefore": "Before",
-    "result": {
-      "correct": "Correct!",
-      "incorrect": "Not quite.",
-      "continue": "Continue"
-    }
+    "guessBefore": "Before"
   },
   "geoguessr": {
     "title": "Geoguessr",
@@ -203,7 +200,6 @@
     "searchPlaceholder": "Search a person by name...",
     "searching": "Searching...",
     "noResults": "No matches found.",
-    "unknown": "?",
     "clues": {
       "age": "Age",
       "assetCount": "Assets",
@@ -257,7 +253,7 @@
     "start": {
       "description": "Insert each new photo into the correct spot in the timeline. One mistake ends the run."
     },
-    "cardLabel": "Card {{count}}",
+    "photoViewer": "Photo",
     "confirmSlot": "Confirm position",
     "selectSlotAria": "Select insertion point",
     "result": {
@@ -347,8 +343,6 @@
         "saved": "Password changed"
       },
       "skin": {
-        "label": "Skin",
-        "none": "None",
         "clear": "Clear"
       },
       "recentGames": {
@@ -445,7 +439,6 @@
       }
     },
     "daily": {
-      "title": "Daily game",
       "enabledLabel": "Enable for the daily rotation",
       "settings": {
         "no_repeat_days": "No-repeat window (days)",

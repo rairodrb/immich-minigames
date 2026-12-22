@@ -17,7 +17,8 @@ export interface ClueResult {
 // "up" means "guess someone with a higher value than this one" (older age / later first-appearance
 // date / more assets), "down" means the opposite - mirrors MoreOrLess's more/fewer arrow convention.
 
-function dateClue(
+// Shared with albumClueColors.ts - Albumdle is the same game, its date clue reads the same way.
+export function dateClue(
   comparison: "older" | "younger" | "same" | "unknown" | "before" | "after",
   close: boolean | null,
   bothUnknown: boolean,

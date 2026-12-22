@@ -13,10 +13,8 @@ import {
 
 // The 5 clues that render through the shared ClueCell (mirrors guessTableColumns.ts's
 // CLUE_COLUMNS) - the 6th, dominant face, isn't here since it renders through
-// AlbumDominantFaceCell instead (see AlbumGuessTable.tsx/AlbumAnimatedGuessRow.tsx, which each
-// split this array around it - the first 2 entries render before it, the remaining 3 after) so the
-// on-screen order is fixed by design: first_asset_date, assets, dominant
-// face, common names, similarity, unique faces.
+// AlbumDominantFaceCell instead; guessTableSpecs.tsx's ALBUMDLE_TABLE slots it in after the first
+// two.
 export const ALBUM_CLUE_COLUMNS = [
   {
     key: "firstAssetDate",
@@ -49,8 +47,3 @@ export const ALBUM_CLUE_COLUMNS = [
     computeTarget: uniqueFaceCountTargetClue,
   },
 ] as const
-
-// Split once here (not re-sliced independently in every consumer) so the "where does dominant
-// face go" boundary can't drift between the static table and the animated reveal sequence.
-export const ALBUM_CLUE_COLUMNS_BEFORE_DOMINANT_FACE = ALBUM_CLUE_COLUMNS.slice(0, 2)
-export const ALBUM_CLUE_COLUMNS_AFTER_DOMINANT_FACE = ALBUM_CLUE_COLUMNS.slice(2)

@@ -51,7 +51,7 @@ export function ChangePasswordPage() {
     >
       <form onSubmit={handleSave} className="flex flex-col gap-4">
         <AuthField
-          id="currentPassword"
+          name="currentPassword"
           type="password"
           label={t("auth.profile.changePassword.currentPassword")}
           autoComplete="current-password"
@@ -63,7 +63,7 @@ export function ChangePasswordPage() {
           }}
         />
         <AuthField
-          id="newPassword"
+          name="newPassword"
           type="password"
           label={t("auth.profile.changePassword.newPassword")}
           autoComplete="new-password"

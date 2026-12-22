@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 
 interface DailyCountdownProps {
   resetsAt: string
@@ -33,8 +33,7 @@ export function DailyCountdown({ resetsAt, serverNow, receivedAt, onExpire }: Da
   const [remainingMs, setRemainingMs] = useState(() =>
     remainingMsAt(Date.now(), resetsAt, serverNow, receivedAt),
   )
-  const onExpireRef = useRef(onExpire)
-  onExpireRef.current = onExpire
+  const expire = useEffectEvent(() => onExpire())
   // When onExpire last fired, null while the countdown is still running.
   const lastExpireAtRef = useRef<number | null>(null)
 
@@ -50,7 +49,7 @@ export function DailyCountdown({ resetsAt, serverNow, receivedAt, onExpire }: Da
       const lastExpireAt = lastExpireAtRef.current
       if (lastExpireAt === null || now - lastExpireAt >= EXPIRED_RETRY_MS) {
         lastExpireAtRef.current = now
-        onExpireRef.current()
+        expire()
       }
     }
     tick()

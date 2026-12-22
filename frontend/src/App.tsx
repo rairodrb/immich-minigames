@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query"
-import { lazy, Suspense } from "react"
+import { Suspense } from "react"
 import { BrowserRouter, Route, Routes } from "react-router-dom"
 
 import { queryClient } from "./api/queryClient"
@@ -10,6 +10,7 @@ import { ResetPasswordPage } from "./auth/ResetPasswordPage"
 import { SignupPage } from "./auth/SignupPage"
 import { DailyGameRoute } from "./menu/DailyGameRoute"
 import { GameRoute } from "./menu/GameRoute"
+import { lazyNamed } from "./lazyNamed"
 import { MainMenu } from "./menu/MainMenu"
 import { useApplyUpdateOnNavigate } from "./pwa/useApplyUpdateOnNavigate"
 import { RouteErrorBoundary } from "./RouteErrorBoundary"
@@ -18,31 +19,21 @@ import { ThemeProvider } from "./theme/ThemeProvider"
 // Lazy-loaded: none of these are the entry path a session
 // hits right after login (that's "/" and the gameplay routes below), so they don't need to be in
 // the initial bundle. The Suspense boundary around <Routes> below covers all of them.
-const AdminPage = lazy(() => import("./admin/AdminPage").then((m) => ({ default: m.AdminPage })))
-const AdminReportsPage = lazy(() =>
-  import("./admin/AdminReportsPage").then((m) => ({ default: m.AdminReportsPage })),
+const AdminPage = lazyNamed(() => import("./admin/AdminPage"), "AdminPage")
+const AdminReportsPage = lazyNamed(() => import("./admin/AdminReportsPage"), "AdminReportsPage")
+const ChangePasswordPage = lazyNamed(
+  () => import("./auth/ChangePasswordPage"),
+  "ChangePasswordPage",
 )
-const ChangePasswordPage = lazy(() =>
-  import("./auth/ChangePasswordPage").then((m) => ({ default: m.ChangePasswordPage })),
+const EditProfilePage = lazyNamed(() => import("./auth/EditProfilePage"), "EditProfilePage")
+const ProfilePage = lazyNamed(() => import("./auth/ProfilePage"), "ProfilePage")
+const RoundsPage = lazyNamed(() => import("./games/rounds/RoundsPage"), "RoundsPage")
+const SettingsPage = lazyNamed(() => import("./settings/SettingsPage"), "SettingsPage")
+const DailyLeaderboardPage = lazyNamed(
+  () => import("./menu/DailyLeaderboardPage"),
+  "DailyLeaderboardPage",
 )
-const EditProfilePage = lazy(() =>
-  import("./auth/EditProfilePage").then((m) => ({ default: m.EditProfilePage })),
-)
-const ProfilePage = lazy(() =>
-  import("./auth/ProfilePage").then((m) => ({ default: m.ProfilePage })),
-)
-const RoundsPage = lazy(() =>
-  import("./games/rounds/RoundsPage").then((m) => ({ default: m.RoundsPage })),
-)
-const SettingsPage = lazy(() =>
-  import("./settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
-)
-const DailyLeaderboardPage = lazy(() =>
-  import("./menu/DailyLeaderboardPage").then((m) => ({ default: m.DailyLeaderboardPage })),
-)
-const LeaderboardPage = lazy(() =>
-  import("./menu/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })),
-)
+const LeaderboardPage = lazyNamed(() => import("./menu/LeaderboardPage"), "LeaderboardPage")
 
 // Renders nothing - only here because the hook needs to sit inside <BrowserRouter>.
 function ApplyUpdateOnNavigate() {

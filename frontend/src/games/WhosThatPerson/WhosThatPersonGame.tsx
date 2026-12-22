@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate } from "react-router-dom"
 
 import { playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
@@ -8,7 +7,7 @@ import type { RoundOut } from "../../api/types/common"
 import type { WhosThatPersonRoundOut } from "../../api/types/whosThatPerson"
 import type { GameComponentProps } from "../catalog"
 import { Button } from "../shared/Button"
-import { ErrorScreen, FinishedScreen, IdleScreen } from "../shared/GameScreens"
+import { SessionScreens } from "../shared/GameScreens"
 import { GuardedBackButton } from "../shared/GuardedBackButton"
 import { RevealResultCard } from "../shared/RevealResultCard"
 import { RoundBadge } from "../shared/RoundBadge"
@@ -32,24 +31,18 @@ function isWhosThatPersonRound(round: RoundOut): round is WhosThatPersonRoundOut
   return round.game_type === GameType.WhosThatPerson
 }
 
-export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: GameComponentProps) {
+export function WhosThatPersonGame({ daily = false }: GameComponentProps) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-  const backToMenu = () => navigate("/")
 
   const [guesses, setGuesses] = useState<Record<string, string>>({})
   const [activeFaceId, setActiveFaceId] = useState<string | null>(null)
-  // Running "N of 15 people asked" progress, since (unlike every other game) the round count isn't
-  // fixed - a round can cover 1-5 people. seenRoundIdsRef guards against double-counting the same
-  // round on a re-render (e.g. once it's answered and its own fields update).
-  const [peopleAskedTotal, setPeopleAskedTotal] = useState(0)
-  const seenRoundIdsRef = useRef<Set<string>>(new Set())
 
   const {
     screen,
     busy,
     game,
     round,
+    answeredRounds,
     phase,
     revealed,
     hasCurrentGame,
@@ -67,80 +60,21 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
       setGuesses({})
       setActiveFaceId(null)
     },
-    // On resume, seed the "N of 15 people" progress from every already-answered
-    // round (all but the resumed pending one), so the per-round effect below only adds that
-    // pending round on top instead of undercounting the whole resumed history.
-    onResume: (g) => {
-      const answered = g.rounds.slice(0, -1).filter(isWhosThatPersonRound)
-      seenRoundIdsRef.current = new Set(answered.map((r) => r.id))
-      setPeopleAskedTotal(answered.reduce((sum, r) => sum + r.faces.length, 0))
-    },
     daily,
   })
-
-  useEffect(() => {
-    if (!round || seenRoundIdsRef.current.has(round.id)) return
-    seenRoundIdsRef.current.add(round.id)
-    setPeopleAskedTotal((total) => total + round.faces.length)
-  }, [round])
-
-  function handleStart() {
-    seenRoundIdsRef.current.clear()
-    setPeopleAskedTotal(0)
-    startGame()
-  }
 
   function handleGuess(faceId: string, personId: string) {
     setGuesses((g) => ({ ...g, [faceId]: personId }))
   }
 
-  // Daily's "already played today" check (useGameSession's idle effect) resolves async -
-  // hasCurrentGame stays null until it does, so this avoids a beat of the idle/start screen before
-  // screen flips to "finished".
-  if (daily && hasCurrentGame === null) return <div className="min-h-dvh bg-app-bg" />
-
-  if (screen === "idle") {
+  if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
-      <IdleScreen
-        title={t("whosThatPerson.title")}
-        modeTitle={t("whosThatPerson.modes.namedFaces")}
+      <SessionScreens
+        session={{ screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle }}
+        daily={daily}
         description={t("whosThatPerson.start.description")}
-        coverUrl={coverUrl}
-        onStart={handleStart}
-        onBack={backToMenu}
-        busy={busy}
-        hasCurrentGame={hasCurrentGame}
-        onContinue={resumeGame}
-        allowNewGame={!daily}
-      />
-    )
-  }
-
-  if (screen === "error") {
-    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
-  }
-
-  if (screen === "finished") {
-    return (
-      <FinishedScreen
         score={game?.score ?? 0}
-        onPlayAgain={handleStart}
-        onBack={backToMenu}
-        busy={busy}
         gameId={game?.id}
-        hasRoundsView={hasRoundsView}
-        allowPlayAgain={!daily}
-        dailyShare={
-          daily && game
-            ? {
-                gameId: game.id,
-                gameType: GAME_TYPE,
-                mode: MODE,
-                gameTitle: t("whosThatPerson.title"),
-                modeTitle: t("whosThatPerson.modes.namedFaces"),
-              }
-            : undefined
-        }
       />
     )
   }
@@ -148,6 +82,10 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
   if (!game || !round) return null
 
   const allAnswered = round.faces.every((face) => guesses[face.face_id])
+  // "N of 15 people asked" progress, since (unlike every other game) the round count isn't fixed -
+  // a round can cover 1-5 people. Counts the round on screen too.
+  const peopleAskedTotal =
+    answeredRounds.reduce((sum, r) => sum + r.faces.length, 0) + round.faces.length
   const correctCount = round.faces.filter((face) => face.correct).length
 
   return (

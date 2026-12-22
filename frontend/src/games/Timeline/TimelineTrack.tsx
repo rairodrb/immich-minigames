@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { useEffect, useRef } from "react"
+import { useEffect, useEffectEvent, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { TimelineCardSize, TimelineCardVariant } from "./TimelineCard"
@@ -84,12 +84,14 @@ export function TimelineTrack({
   const { t } = useTranslation()
   const elementsRef = useRef<Map<string, HTMLDivElement>>(new Map())
 
-  useEffect(() => {
+  const scrollToFocus = useEffectEvent(() => {
     if (!focusTarget) return
     const el = elementsRef.current.get(`${focusTarget.kind}-${focusTarget.index}`)
     el?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" })
-    // focusToken is the re-run trigger, not a value read inside the effect.
-    // oxlint-disable-next-line react/exhaustive-deps
+  })
+  // focusToken is the re-run trigger: the same target can be focused twice in a row.
+  useEffect(() => {
+    scrollToFocus()
   }, [focusToken])
 
   function setRef(kind: TrackSlotKind, index: number, el: HTMLDivElement | null) {

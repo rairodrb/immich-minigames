@@ -78,5 +78,7 @@ export const MODE_CONFIG = {
 // GameRoute only renders a MoreOrLess screen for a mode that resolved in the catalog, so `mode`
 // is always one of MODE_CONFIG's keys in practice; PersonAssets is just a defensive default.
 export function modeConfigFor(mode: string): ModeConfig {
-  return (MODE_CONFIG as Record<string, ModeConfig | undefined>)[mode] ?? MODE_CONFIG[Mode.PersonAssets]
+  return (
+    (MODE_CONFIG as Record<string, ModeConfig | undefined>)[mode] ?? MODE_CONFIG[Mode.PersonAssets]
+  )
 }

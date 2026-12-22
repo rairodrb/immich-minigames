@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react"
+
 import {
   ageClue,
   ageTargetClue,
@@ -69,3 +71,14 @@ export const ROW_MIN_H_CLASS = "min-h-24 md:min-h-0"
 // taller than a clue tile's own aspect-square box - center it within that extra room instead of
 // leaving it pinned to the top.
 export const CLUE_CELL_WRAPPER_CLASS = `${CLUE_COL} flex items-center justify-center p-1 md:p-1.5`
+
+// How long a new row takes to grow in (index.css's `immichdle-row-grow`/`immichdle-fade-in`
+// keyframes) - also how long AnimatedGuessRow waits before revealing its clues. Inline styles
+// rather than Tailwind `animate-[…]` classes, which can't interpolate a constant.
+export const ROW_ENTER_MS = 350
+export const ROW_GROW_ANIMATION_STYLE: CSSProperties = {
+  animation: `immichdle-row-grow ${ROW_ENTER_MS}ms ease-out`,
+}
+export const FADE_IN_ANIMATION_STYLE: CSSProperties = {
+  animation: `immichdle-fade-in ${ROW_ENTER_MS}ms ease-out`,
+}

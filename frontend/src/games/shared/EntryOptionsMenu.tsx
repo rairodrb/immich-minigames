@@ -1,16 +1,9 @@
 import type { ReactNode } from "react"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-function DotsIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-      <circle cx="5" cy="12" r="1.8" />
-      <circle cx="12" cy="12" r="1.8" />
-      <circle cx="19" cy="12" r="1.8" />
-    </svg>
-  )
-}
+import { useDismissable } from "./useDismissable"
+import { MoreIcon } from "./icons"
 
 interface EntryOptionsMenuProps {
   children: ReactNode
@@ -35,8 +28,8 @@ const POPOVER_GAP_PX = 8
 // `overflow-y` to `auto` too (any ancestor with one axis non-`visible` forces the other to `auto`
 // as well) and would otherwise silently clip anything `absolute` that spills past its content box.
 // `fixed` ignores that entirely - nothing in this tree sets transform/filter/contain, the only
-// things that would re-trap it - and the outside-click/Escape handlers below need no change for
-// it (same DOM node, same ref; `.contains()` doesn't care about the node's visual position).
+// things that would re-trap it - and outside-click detection doesn't care either (same DOM node,
+// same ref; `.contains()` doesn't care about the node's visual position).
 export function EntryOptionsMenu({ children, triggerClassName = "" }: EntryOptionsMenuProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -66,44 +59,9 @@ export function EntryOptionsMenu({ children, triggerClassName = "" }: EntryOptio
     })
   }, [open])
 
-  useEffect(() => {
-    if (!open) return
-    // ReportMenuItem's ReportModal renders via a portal to document.body (see its own docstring
-    // for why - Timeline's per-card popover sits inside a z-indexed ancestor a plain `fixed`
-    // element can't escape) - so once open, its DOM node is a sibling of this popover, not a
-    // descendant, and every click inside it would otherwise read as "outside" below, closing this
-    // popover and - since that stops rendering `children`, unmounting the still-open modal along
-    // with it. `[data-report-modal]` is that portal's own marker; skip all three auto-close paths
-    // while it's present, so the modal's own onClose (not this popover's unrelated bookkeeping)
-    // decides when it closes.
-    function reportModalIsOpen(): boolean {
-      return document.querySelector("[data-report-modal]") !== null
-    }
-    function handlePointerDown(e: PointerEvent) {
-      if (reportModalIsOpen()) return
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    function handleKeyDown(e: KeyboardEvent) {
-      if (reportModalIsOpen()) return
-      if (e.key === "Escape") setOpen(false)
-    }
-    // A `fixed` popover doesn't move with the page, so it'd visually detach from its trigger on
-    // scroll - closing it is simpler than tracking position continuously. Capture phase so this
-    // also catches scrolling a nested container (e.g. GuessTable's own horizontal scroll), which
-    // doesn't bubble a "scroll" event up to document otherwise.
-    function handleScroll() {
-      if (reportModalIsOpen()) return
-      setOpen(false)
-    }
-    document.addEventListener("pointerdown", handlePointerDown)
-    document.addEventListener("keydown", handleKeyDown)
-    document.addEventListener("scroll", handleScroll, true)
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown)
-      document.removeEventListener("keydown", handleKeyDown)
-      document.removeEventListener("scroll", handleScroll, true)
-    }
-  }, [open])
+  // Closes on scroll too: a `fixed` popover doesn't move with the page, so it'd visually detach
+  // from its trigger - closing it is simpler than tracking position continuously.
+  useDismissable(open, rootRef, () => setOpen(false), { scroll: true })
 
   return (
     <div ref={rootRef} className="relative flex-none">
@@ -115,7 +73,7 @@ export function EntryOptionsMenu({ children, triggerClassName = "" }: EntryOptio
         aria-expanded={open}
         className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-hover-tint ${triggerClassName || "text-muted hover:text-body"}`}
       >
-        <DotsIcon />
+        <MoreIcon />
       </button>
 
       {open && (

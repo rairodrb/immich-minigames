@@ -16,7 +16,9 @@ export function GameRoute() {
   return (
     // catalog.ts's component is lazy-loaded - this Suspense covers its chunk download.
     <Suspense fallback={<div className="min-h-dvh bg-app-bg" />}>
-      <Component coverUrl={catalogMode.coverUrl} hasRoundsView={!!catalogMode.roundsComponent} />
+      {/* Two modes of the same game share one component (MoreOrLess's, Immichdle's, Trivium's), so
+          a key per mode gives each mode a fresh instance instead of carrying the last one's state. */}
+      <Component key={`${gameType}/${mode}`} />
     </Suspense>
   )
 }

@@ -34,6 +34,8 @@ export function isCollapsed(id: string): boolean {
 
 export function setCollapsed(id: string, value: boolean): void {
   const current = readCollapsedIds()
-  const next = value ? [...current.filter((existing) => existing !== id), id] : current.filter((existing) => existing !== id)
+  const next = value
+    ? [...current.filter((existing) => existing !== id), id]
+    : current.filter((existing) => existing !== id)
   writeCollapsedIds(next)
 }

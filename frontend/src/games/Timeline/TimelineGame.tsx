@@ -1,7 +1,6 @@
 import type { TransitionEvent } from "react"
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate } from "react-router-dom"
 
 import { assetThumbnailUrl, playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
@@ -9,12 +8,13 @@ import type { TimelineRoundOut } from "../../api/types/timeline"
 import type { GameComponentProps } from "../catalog"
 import { AssetPhoto } from "../shared/AssetPhoto"
 import { Button } from "../shared/Button"
-import { ErrorScreen, FinishedScreen, IdleScreen } from "../shared/GameScreens"
+import { SessionScreens } from "../shared/GameScreens"
 import { GuardedBackButton } from "../shared/GuardedBackButton"
 import { RevealResultCard } from "../shared/RevealResultCard"
 import { ScoreBadge } from "../shared/ScoreBadge"
 import { useRoundGame } from "../shared/useRoundGame"
 import { PlacedCardModal } from "./PlacedCardModal"
+import { INITIAL_TIMELINE_FLY, timelineFlyReducer } from "./timelineFlyReducer"
 import type { TrackCard, TrackSlotKind } from "./TimelineTrack"
 import { TimelineTrack } from "./TimelineTrack"
 import { adjustedMarkerSlot, isTimelineRound, toTrackCard } from "./timelineBoard"
@@ -50,40 +50,21 @@ const BIG_CARD_RING_CLASS: Record<"default" | "correct" | "wrong", string> = {
   wrong: "ring-4 ring-rose-500",
 }
 
-export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameComponentProps) {
+export function TimelineGame({ daily = false }: GameComponentProps) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-  const backToMenu = () => navigate("/")
 
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null)
   // Full-photo view for a tap on an already-placed track card (PlacedCardModal, rendered below).
   const [viewingAssetId, setViewingAssetId] = useState<string | null>(null)
 
-  // Reveal fly-in animation: the big card animates toward the track slot the player guessed, its
-  // offset measured for real via getBoundingClientRect (never a fixed pixel constant, which
-  // would only hold at one screen size - same as MoreOrLess's slide). flyReady gates the CSS transition so
-  // the very first paint after measuring still shows the identity transform, then a rAF flips it to
-  // the computed target - transitionEnabled/revealDone mirror MoreOrLessGame.tsx's own
-  // transitionEnabled toggle so resetting for the next round never itself animates.
-  // A single uniform scale, not independent scaleX/scaleY - the "from" box (fullscreen) and the
-  // "to" box (a small track card) don't share an aspect ratio, and a non-uniform CSS transform
-  // scale stretches whatever's inside it. A uniform scale just shrinks the photo without
-  // distorting it (the same "fit, don't stretch" AssetPhoto's own object-contain already does),
-  // landing it flush with the target on its longer axis and slightly short on the other - fine,
-  // since the flying box's opacity drops to 0 the instant it finishes, handing off to the real
-  // TimelineCard underneath.
-  const [flyTransform, setFlyTransform] = useState<{
-    dx: number
-    dy: number
-    scale: number
-  } | null>(null)
-  const [flyReady, setFlyReady] = useState(false)
-  const [transitionEnabled, setTransitionEnabled] = useState(true)
-  const [revealDone, setRevealDone] = useState(false)
-  const [focusTarget, setFocusTarget] = useState<{ kind: TrackSlotKind; index: number } | null>(
-    null,
-  )
-  const [focusToken, setFocusToken] = useState(0)
+  // Reveal fly-in animation (see timelineFlyReducer.ts): the big card's offset to the guessed slot
+  // is measured for real via getBoundingClientRect (never a fixed pixel constant, which would only
+  // hold at one screen size - same as MoreOrLess's slide). Its uniform scale lands the photo flush
+  // with the target on its longer axis and slightly short on the other - fine, since the flying
+  // box's opacity drops to 0 the instant it finishes, handing off to the real TimelineCard
+  // underneath.
+  const [fly, dispatchFly] = useReducer(timelineFlyReducer, INITIAL_TIMELINE_FLY)
+  const { flyTransform, flyReady, transitionEnabled, revealDone, focusTarget, focusToken } = fly
 
   const bigCardRef = useRef<HTMLDivElement>(null)
   const cardSlotRefs = useRef<Map<number, HTMLDivElement>>(new Map())
@@ -108,61 +89,60 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
     playRound: (gameId, roundId, guess) => playRound(gameId, roundId, { slot: guess }),
     onNewRound: () => {
       setSelectedSlot(null)
-      setFlyTransform(null)
-      setFlyReady(false)
-      setRevealDone(false)
-      setFocusTarget(null)
-      setTransitionEnabled(false)
+      dispatchFly({ type: "newRound" })
     },
     daily,
   })
 
   // Measures the fly-in target as soon as a guess is revealed - see the state comment above.
-  // Depends only on the identity of the round being revealed, not its fields (re-measuring on every
-  // field change of the same round would restart the animation).
-  useLayoutEffect(() => {
-    if (phase !== "revealed" || !round || round.guess_slot === null) return
+  // Re-runs only on the identity of the round being revealed, not its fields (re-measuring on every
+  // field change of the same round would restart the animation) - hence an Effect Event.
+  const measureFly = useEffectEvent((): number | null => {
+    if (!round || round.guess_slot === null) return null
     const bigEl = bigCardRef.current
     const targetEl = cardSlotRefs.current.get(round.guess_slot)
     if (!bigEl || !targetEl) {
-      setRevealDone(true)
-      return
+      dispatchFly({ type: "flySkipped" })
+      return null
     }
     const fromRect = bigEl.getBoundingClientRect()
     const toRect = targetEl.getBoundingClientRect()
-    setFlyTransform({
-      dx: toRect.left + toRect.width / 2 - (fromRect.left + fromRect.width / 2),
-      dy: toRect.top + toRect.height / 2 - (fromRect.top + fromRect.height / 2),
-      scale: Math.min(toRect.width / fromRect.width, toRect.height / fromRect.height),
+    dispatchFly({
+      type: "flyMeasured",
+      transform: {
+        dx: toRect.left + toRect.width / 2 - (fromRect.left + fromRect.width / 2),
+        dy: toRect.top + toRect.height / 2 - (fromRect.top + fromRect.height / 2),
+        scale: Math.min(toRect.width / fromRect.width, toRect.height / fromRect.height),
+      },
     })
-    const raf = requestAnimationFrame(() => setFlyReady(true))
+    return requestAnimationFrame(() => dispatchFly({ type: "flyStarted" }))
+  })
+  const roundId = round?.id
+  useLayoutEffect(() => {
+    if (phase !== "revealed" || roundId === undefined) return
+    const raf = measureFly()
+    if (raf === null) return
     return () => cancelAnimationFrame(raf)
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [phase, round?.id])
+  }, [phase, roundId])
 
   // Re-enables the transition one frame after it was turned off for an instant reset (onNewRound) -
   // identical pattern to MoreOrLessGame.tsx's own transitionEnabled effect.
   useLayoutEffect(() => {
     if (transitionEnabled) return
-    const raf = requestAnimationFrame(() => setTransitionEnabled(true))
+    const raf = requestAnimationFrame(() => dispatchFly({ type: "transitionReenabled" }))
     return () => cancelAnimationFrame(raf)
   }, [transitionEnabled])
 
-  // Shared by transitionend and the fallback timer below; the revealDone guard makes whichever
-  // arrives second a no-op.
+  // Shared by transitionend and the fallback timer below; the reducer makes whichever arrives
+  // second a no-op. Focus lands on the placed card when right, on the correct gap when wrong.
   function finishFly() {
-    if (revealDone) return
-    setRevealDone(true)
-    if (!round || round.guess_slot === null) return
-    if (round.correct) {
-      setFocusTarget({ kind: "card", index: round.guess_slot })
-    } else if (round.correct_slot !== null) {
-      setFocusTarget({
-        kind: "gap",
-        index: adjustedMarkerSlot(round.correct_slot, round.guess_slot),
-      })
+    let focus: { kind: TrackSlotKind; index: number } | null = null
+    if (round && round.guess_slot !== null) {
+      if (round.correct) focus = { kind: "card", index: round.guess_slot }
+      else if (round.correct_slot !== null)
+        focus = { kind: "gap", index: adjustedMarkerSlot(round.correct_slot, round.guess_slot) }
     }
-    setFocusToken((n) => n + 1)
+    dispatchFly({ type: "flyFinished", focus })
   }
 
   function handleFlyTransitionEnd(e: TransitionEvent<HTMLDivElement>) {
@@ -186,53 +166,14 @@ export function TimelineGame({ coverUrl, hasRoundsView, daily = false }: GameCom
     else cardSlotRefs.current.delete(index)
   }
 
-  // Daily's "already played today" check (useGameSession's idle effect) resolves async -
-  // hasCurrentGame stays null until it does, so this avoids a beat of the idle/start screen before
-  // screen flips to "finished".
-  if (daily && hasCurrentGame === null) return <div className="min-h-dvh bg-app-bg" />
-
-  if (screen === "idle") {
+  if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
-      <IdleScreen
-        title={t("timeline.title")}
-        modeTitle={t("timeline.modes.arcade")}
+      <SessionScreens
+        session={{ screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle }}
+        daily={daily}
         description={t("timeline.start.description")}
-        coverUrl={coverUrl}
-        onStart={startGame}
-        onBack={backToMenu}
-        busy={busy}
-        hasCurrentGame={hasCurrentGame}
-        onContinue={resumeGame}
-        allowNewGame={!daily}
-      />
-    )
-  }
-
-  if (screen === "error") {
-    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
-  }
-
-  if (screen === "finished") {
-    return (
-      <FinishedScreen
         score={game?.score ?? 0}
-        onPlayAgain={startGame}
-        onBack={backToMenu}
-        busy={busy}
         gameId={game?.id}
-        hasRoundsView={hasRoundsView}
-        allowPlayAgain={!daily}
-        dailyShare={
-          daily && game
-            ? {
-                gameId: game.id,
-                gameType: GAME_TYPE,
-                mode: MODE,
-                gameTitle: t("timeline.title"),
-                modeTitle: t("timeline.modes.arcade"),
-              }
-            : undefined
-        }
       />
     )
   }

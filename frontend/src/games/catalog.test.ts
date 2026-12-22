@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { GameType, Mode } from "../api/types/common"
+import { SUPPORTED_LANGUAGES as locales } from "../i18n/languages"
+import type { Language } from "../i18n/languages"
 import { ALBUM_CLUE_COLUMNS } from "./Immichdle/albumGuessTableColumns"
 import { CLUE_COLUMNS } from "./Immichdle/guessTableColumns"
 import { MODE_CONFIG } from "./MoreOrLess/modeConfig"
@@ -9,9 +11,7 @@ import { GAME_CATALOG, findCatalogMode } from "./catalog"
 // shape - what it cannot check is that the i18n keys they point at actually exist, or that no two
 // entries collide. That is all this file does.
 
-const locales = ["en", "es", "fr", "de"] as const
-
-async function stringsOf(locale: (typeof locales)[number]): Promise<Map<string, unknown>> {
+async function stringsOf(locale: Language): Promise<Map<string, unknown>> {
   const bundle = (await import(`../i18n/locales/${locale}.json`)) as {
     default: Record<string, unknown>
   }
@@ -160,7 +160,9 @@ describe("MoreOrLess mode config", () => {
 
   it("agrees with the catalog on each mode's title key", () => {
     for (const mode of GAME_CATALOG.find((g) => g.gameType === GameType.MoreOrLess)!.modes) {
-      expect(MODE_CONFIG[mode.mode as keyof typeof MODE_CONFIG].modeTitleKey).toBe(mode.modeTitleKey)
+      expect(MODE_CONFIG[mode.mode as keyof typeof MODE_CONFIG].modeTitleKey).toBe(
+        mode.modeTitleKey,
+      )
     }
   })
 

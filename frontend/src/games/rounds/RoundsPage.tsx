@@ -74,7 +74,8 @@ export function RoundsPage() {
   // direct visit/reload of this URL (no state) falls back to the non-daily target, matching
   // today's behavior.
   const cameFromDaily = (location.state as { daily?: boolean } | null)?.daily === true
-  const onBack = () => navigate(cameFromDaily ? `/daily/${gameType}/${mode}` : `/${gameType}/${mode}`)
+  const onBack = () =>
+    navigate(cameFromDaily ? `/daily/${gameType}/${mode}` : `/${gameType}/${mode}`)
 
   // "Fullscreen" family (Geoguessr/Dateguessr/Who'sThatPerson) owns the whole viewport itself -
   // MapPicker/TimelineRuler/AssetPhoto are fixed full-screen components that don't belong inside

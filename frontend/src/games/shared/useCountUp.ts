@@ -5,17 +5,13 @@ import { useEffect, useState } from "react"
  * the display at 0 (used while waiting on the network before the real value is known).
  */
 export function useCountUp(target: number | null, durationMs: number) {
-  const [value, setValue] = useState(0)
-  const [done, setDone] = useState(false)
+  const [state, setState] = useState({ target, value: 0, done: false })
+  // A new target starts over from 0 in this same render, instead of showing one frame of the old
+  // count against the new target.
+  if (state.target !== target) setState({ target, value: 0, done: false })
 
   useEffect(() => {
-    if (target === null) {
-      setValue(0)
-      setDone(false)
-      return
-    }
-
-    setDone(false)
+    if (target === null) return
     const start = performance.now()
     let raf = 0
 
@@ -23,17 +19,13 @@ export function useCountUp(target: number | null, durationMs: number) {
       const elapsed = now - start
       const t = Math.min(1, elapsed / durationMs)
       const eased = 1 - (1 - t) ** 3
-      setValue(Math.round(eased * (target as number)))
-      if (t < 1) {
-        raf = requestAnimationFrame(tick)
-      } else {
-        setDone(true)
-      }
+      setState({ target, value: Math.round(eased * (target as number)), done: t >= 1 })
+      if (t < 1) raf = requestAnimationFrame(tick)
     }
 
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [target, durationMs])
 
-  return { value, done }
+  return { value: state.value, done: state.done }
 }

@@ -8,24 +8,7 @@ import { AdminReportsLink } from "./AdminReportsLink"
 import { AdminUsersSection } from "./AdminUsersSection"
 import { AdminWorkersSection } from "./AdminWorkersSection"
 import { SettingAccordion } from "./SettingAccordion"
-
-function BackArrowIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="block shrink-0"
-    >
-      <path d="M15 18l-6-6 6-6" />
-    </svg>
-  )
-}
+import { ChevronLeftIcon } from "../games/shared/icons"
 
 // Visual reference: the user's own Immich instance's /admin/system-settings (immich-admin-front.png/
 // .htm, plus basic.png where they relabeled one of Immich's own setting cards to show exactly this
@@ -50,7 +33,7 @@ export function AdminPage() {
             to="/"
             className="flex items-center gap-2 rounded-full py-2 pr-3 pl-2 text-sm font-semibold text-body transition-colors hover:bg-hover-tint"
           >
-            <BackArrowIcon />
+            <ChevronLeftIcon className="block shrink-0" />
             {/* "Back"/"Volver" have no descenders, so their glyphs sit in the top portion of the
                 text line box - centering that box against the (fully symmetric) icon box via
                 items-center alone still reads as "text sits higher than the icon". Nudge the text

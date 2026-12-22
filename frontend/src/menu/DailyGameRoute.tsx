@@ -13,8 +13,8 @@ const FOLLOW_UP_DELAY_MS = 1500
 // component's own useRoundGame call is what actually changes behavior (see that hook).
 //
 // It also owns the "what now?" modal that opens once the player finishes today's daily: the game
-// itself only reports *that* it finished (games/shared/dailyFinishedContext.ts), because deciding
-// what to offer needs games/catalog.ts, which nothing in the game tree may import.
+// itself only reports *that* it finished (games/shared/dailyFinishedContext.ts), and this route,
+// which outlives the game component across the modal's jumps between dailies, decides what next.
 export function DailyGameRoute() {
   const { gameType, mode } = useParams<{ gameType: string; mode: string }>()
   const catalogMode = gameType && mode ? findCatalogMode(gameType, mode) : undefined
@@ -49,8 +49,6 @@ export function DailyGameRoute() {
           // jumping between dailies from the follow-up modal would otherwise keep the previous
           // mode's instance - and with it the finished game it was showing.
           key={`${gameType}/${mode}`}
-          coverUrl={catalogMode.coverUrl}
-          hasRoundsView={!!catalogMode.roundsComponent}
           daily
         />
       </Suspense>

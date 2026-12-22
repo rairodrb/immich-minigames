@@ -1,23 +1,17 @@
 import type { Feature, LineString } from "geojson"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import type { MapMouseEvent } from "maplibre-gl"
 import { AttributionControl, GeoJSONSource, LngLatBounds, MapLibreMap, Marker } from "maplibre-gl"
 import "maplibre-gl/dist/maplibre-gl.css"
 
 import { useTheme } from "../../theme/useTheme"
 import { antimeridianSafeLngLats, effectiveMaxZoom } from "./mapCameraMath"
-import { buildGeoguessrMapStyle } from "./mapStyle"
+import { REVEAL_ACTUAL_COLOR, buildGeoguessrMapStyle, guessMarkerColor } from "./mapStyle"
 
-// Matches Tailwind's `md:` breakpoint - same convention MoreOrLessGame.tsx uses to distinguish
-// desktop/mobile behavior at interaction time rather than via separate components.
+// Matches Tailwind's `md:` breakpoint - distinguishes desktop/mobile behavior at interaction time
+// rather than via separate components.
 const MOBILE_BREAKPOINT_QUERY = "(min-width: 768px)"
 
-// MapLibre's Marker needs a literal color string (no CSS var()), so the guess marker tracks
-// --color-primary's light/dark values by hand - see mapStyle.ts's LIGHT/DARK palettes.
-const GUESS_MARKER_COLOR = { light: "#3055b6", dark: "#a5c9ff" }
-// tailwind rose-600, matches CandidateCard's existing "incorrect/highlight" accent - kept
-// identical in both themes (already proven legible on a dark surface there), no dark variant.
-const ACTUAL_MARKER_COLOR = "#e11d48"
 const REVEAL_LINE_SOURCE_ID = "geoguessr-reveal-line"
 
 // Post-reveal camera fit (see fitToBounds below) - starting points, tune against a real map if
@@ -62,7 +56,7 @@ function setRevealLine(map: MapLibreMap, guess: LatLng, actual: LatLng) {
     id: REVEAL_LINE_SOURCE_ID,
     type: "line",
     source: REVEAL_LINE_SOURCE_ID,
-    paint: { "line-color": ACTUAL_MARKER_COLOR, "line-width": 2, "line-dasharray": [2, 2] },
+    paint: { "line-color": REVEAL_ACTUAL_COLOR, "line-width": 2, "line-dasharray": [2, 2] },
   })
 }
 
@@ -75,7 +69,13 @@ function fitToBounds(map: MapLibreMap, pin: LatLng, actual: LatLng) {
   const bounds = new LngLatBounds()
   bounds.extend([safePin.lng, safePin.lat])
   bounds.extend([safeActual.lng, safeActual.lat])
-  const maxZoom = effectiveMaxZoom(pin, actual, BASE_MAX_ZOOM, ABSOLUTE_MAX_ZOOM, MIN_PIN_SEPARATION_PX)
+  const maxZoom = effectiveMaxZoom(
+    pin,
+    actual,
+    BASE_MAX_ZOOM,
+    ABSOLUTE_MAX_ZOOM,
+    MIN_PIN_SEPARATION_PX,
+  )
   map.fitBounds(bounds, { padding: 48, maxZoom, duration: 600 })
 }
 
@@ -101,14 +101,20 @@ export function MapPicker({
   const [internalExpanded, setInternalExpanded] = useState(false)
   const expanded = forceExpanded || internalExpanded
 
-  // Refs so the map's click listener (attached once, see below) always sees the latest values
-  // without needing to be torn down/reattached on every prop/state change.
-  const onPinChangeRef = useRef(onPinChange)
-  onPinChangeRef.current = onPinChange
-  const disabledRef = useRef(disabled)
-  disabledRef.current = disabled
-  const expandedRef = useRef(expanded)
-  expandedRef.current = expanded
+  // An Effect Event so the map's click listener (attached once, see below) always sees the latest
+  // props/state without being torn down/reattached on every change.
+  const handleMapClick = useEffectEvent((e: MapMouseEvent) => {
+    // Ignore clicks while collapsed (mobile's first tap only expands, doesn't place a pin - too
+    // imprecise at that size anyway) or while a guess isn't editable (post-submit reveal).
+    if (!expanded || disabled) return
+    // MapLibre renders repeated copies of the world when zoomed out enough (default
+    // renderWorldCopies), and a click on a copy other than the "primary" one reports a raw
+    // longitude outside [-180, 180] (e.g. -190 instead of 170) - the backend's guess schema
+    // rejects that with a 422. .wrap() normalizes it back into range without changing which
+    // real-world point it represents.
+    const wrapped = e.lngLat.wrap()
+    onPinChange({ lat: wrapped.lat, lng: wrapped.lng })
+  })
 
   useEffect(() => {
     if (!mapContainerRef.current) return
@@ -127,19 +133,7 @@ export function MapPicker({
     })
     mapRef.current = map
 
-    function handleClick(e: MapMouseEvent) {
-      // Ignore clicks while collapsed (mobile's first tap only expands, doesn't place a pin -
-      // too imprecise at that size anyway) or while a guess isn't editable (post-submit reveal).
-      if (!expandedRef.current || disabledRef.current) return
-      // MapLibre renders repeated copies of the world when zoomed out enough (default
-      // renderWorldCopies), and a click on a copy other than the "primary" one reports a raw
-      // longitude outside [-180, 180] (e.g. -190 instead of 170) - the backend's guess schema
-      // rejects that with a 422. .wrap() normalizes it back into range without changing which
-      // real-world point it represents.
-      const wrapped = e.lngLat.wrap()
-      onPinChangeRef.current({ lat: wrapped.lat, lng: wrapped.lng })
-    }
-    map.on("click", handleClick)
+    map.on("click", (e) => handleMapClick(e))
 
     return () => {
       map.remove()
@@ -196,7 +190,7 @@ export function MapPicker({
       return
     }
     if (!guessMarkerRef.current) {
-      guessMarkerRef.current = new Marker({ color: GUESS_MARKER_COLOR[resolved] })
+      guessMarkerRef.current = new Marker({ color: guessMarkerColor(resolved) })
     }
     guessMarkerRef.current.setLngLat([pin.lng, pin.lat]).addTo(map)
   }, [pin, resolved])
@@ -219,7 +213,7 @@ export function MapPicker({
       return
     }
     if (!actualMarkerRef.current) {
-      actualMarkerRef.current = new Marker({ color: ACTUAL_MARKER_COLOR })
+      actualMarkerRef.current = new Marker({ color: REVEAL_ACTUAL_COLOR })
     }
     actualMarkerRef.current.setLngLat([actual.lng, actual.lat]).addTo(map)
 

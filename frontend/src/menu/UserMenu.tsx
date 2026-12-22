@@ -1,28 +1,12 @@
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation } from "react-router-dom"
 
 import { personThumbnailUrl } from "../api/games"
 import { useAuth } from "../auth/useAuth"
 import { useQueuedThumbnail } from "../games/shared/thumbnailQueue"
-
-function UserIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 20c0-4.4 3.6-8 8-8s8 3.6 8 8" />
-    </svg>
-  )
-}
+import { useDismissable } from "../games/shared/useDismissable"
+import { UserIcon } from "../games/shared/icons"
 
 // Cosmetic skin - same thumbnail-queue convention as games/shared/PersonAvatar.tsx (retries
 // with backoff instead of giving up on the first error), just sized to fill this button's existing
@@ -30,7 +14,7 @@ function UserIcon() {
 // than flashing the generic icon first.
 function SkinAvatar({ personId }: { personId: string }) {
   const { url, failed } = useQueuedThumbnail(personThumbnailUrl(personId))
-  if (failed) return <UserIcon />
+  if (failed) return <UserIcon size={20} />
   if (!url) return null
   return <img src={url} alt="" className="h-full w-full rounded-full object-cover" />
 }
@@ -41,30 +25,14 @@ function SkinAvatar({ personId }: { personId: string }) {
 export function UserMenu() {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  // The path the popover was opened on, null while closed: any route change (the rows navigate via
+  // <Link>) closes it with no effect needed.
+  const [openOn, setOpenOn] = useState<string | null>(null)
+  const open = openOn === pathname
   const rootRef = useRef<HTMLDivElement>(null)
-  const location = useLocation()
 
-  useEffect(() => {
-    if (!open) return
-    function handlePointerDown(e: PointerEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false)
-    }
-    document.addEventListener("pointerdown", handlePointerDown)
-    document.addEventListener("keydown", handleKeyDown)
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown)
-      document.removeEventListener("keydown", handleKeyDown)
-    }
-  }, [open])
-
-  // Closes the popover on any route change (the profile/login row navigates via <Link>).
-  useEffect(() => {
-    setOpen(false)
-  }, [location.pathname])
+  useDismissable(open, rootRef, () => setOpenOn(null))
 
   // RequireAuth (App.tsx) already guarantees a session before AppHeader (this
   // trigger's only caller) ever mounts; this is just a TypeScript narrowing helper (user: User |
@@ -76,7 +44,7 @@ export function UserMenu() {
     <div ref={rootRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpenOn(open ? null : pathname)}
         aria-label={t("userMenu.trigger")}
         aria-expanded={open}
         className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface text-body shadow-card transition-colors hover:bg-hover-tint"
@@ -84,7 +52,7 @@ export function UserMenu() {
         {user.skin_person_id ? (
           <SkinAvatar key={user.skin_person_id} personId={user.skin_person_id} />
         ) : (
-          <UserIcon />
+          <UserIcon size={20} />
         )}
       </button>
 

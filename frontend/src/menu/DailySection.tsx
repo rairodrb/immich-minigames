@@ -14,31 +14,11 @@ import { isCollapsed, setCollapsed } from "./collapsedSections"
 import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
 import { DailyCountdown } from "./DailyCountdown"
 import { ModeCard } from "./ModeCard"
+import { ChevronDownIcon, ShareIcon } from "../games/shared/icons"
 
 // Not a game's own gameType (no game is literally named "daily") - the fixed id this section
 // persists its collapsed state under, same idea as GameSection.tsx using game.gameType.
 const SECTION_ID = "daily"
-
-function ShareIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="18" cy="5" r="3" />
-      <circle cx="6" cy="12" r="3" />
-      <circle cx="18" cy="19" r="3" />
-      <line x1="8.6" y1="10.6" x2="15.4" y2="6.4" />
-      <line x1="8.6" y1="13.4" x2="15.4" y2="17.6" />
-    </svg>
-  )
-}
 
 // "Daily" menu section: same collapsible-group shape as a normal GameSection (chevron
 // + title, grid-rows collapse animation, see menu/GameSection.tsx), but listing every enabled
@@ -148,19 +128,10 @@ export function DailySection() {
     <section>
       <div className="mb-1 flex flex-wrap items-center gap-3">
         <button type="button" onClick={toggle} className="flex items-center gap-2 text-left">
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+          <ChevronDownIcon
+            size={20}
             className={`flex-none text-ink transition-transform duration-300 ease-out ${expanded ? "" : "-rotate-90"}`}
-          >
-            <path d="M6 9l6 6 6-6" />
-          </svg>
+          />
           <h2 className="text-3xl font-bold text-ink md:text-4xl">{t("daily.title")}</h2>
         </button>
         <DailyCountdown
@@ -181,7 +152,11 @@ export function DailySection() {
             // icon reads off-center inside the hover circle.
             className="ml-auto flex flex-none items-center justify-center rounded-full p-2 text-ink transition-colors hover:bg-hover-tint disabled:opacity-50"
           >
-            {shareBusy ? <Spinner className="h-[18px] w-[18px]" inheritColor /> : <ShareIcon />}
+            {shareBusy ? (
+              <Spinner className="h-[18px] w-[18px]" inheritColor />
+            ) : (
+              <ShareIcon strokeWidth={2.2} />
+            )}
           </button>
         )}
       </div>

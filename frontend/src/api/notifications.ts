@@ -1,4 +1,5 @@
 import { apiClient } from "./client"
+import type { Language } from "../i18n/languages"
 import type { NotificationPreferences, SubscribeIn } from "./types/notifications"
 
 export async function getNotificationPreferences(): Promise<NotificationPreferences> {
@@ -16,10 +17,15 @@ export async function updateNotificationPreferences(
 // Partial update (only `language`) - unlike the PUT above, which replaces every field. Lets the
 // app's one language selector (settings/SettingsPage.tsx) sync this without a GET-then-PUT that
 // risks clobbering real toggles if the GET hasn't resolved yet or fails.
-export async function setNotificationLanguage(language: string): Promise<NotificationPreferences> {
-  const { data } = await apiClient.patch<NotificationPreferences>("/notifications/preferences/language", {
-    language,
-  })
+export async function setNotificationLanguage(
+  language: Language,
+): Promise<NotificationPreferences> {
+  const { data } = await apiClient.patch<NotificationPreferences>(
+    "/notifications/preferences/language",
+    {
+      language,
+    },
+  )
   return data
 }
 

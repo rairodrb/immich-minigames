@@ -5,7 +5,7 @@ import { PersonAvatar } from "../shared/PersonAvatar"
 // Same three-tier fill ClueCell uses (see that component's own variantClass) - re-declared rather
 // than imported since this is the one column that isn't a ClueCell tile at all (it needs a face
 // thumbnail, which doesn't fit ClueCell's generic centered-text shape) - see
-// albumGuessTableColumns.ts for how AlbumGuessTable slots this in alongside the shared ClueCell
+// guessTableSpecs.tsx for how ALBUMDLE_TABLE slots this in alongside the shared ClueCell
 // columns.
 const variantClass: Record<DominantFaceComparison, string> = {
   match: "bg-clue-match",
@@ -16,7 +16,7 @@ const variantClass: Record<DominantFaceComparison, string> = {
 interface AlbumDominantFaceCellProps {
   // Plain props (not a whole AlbumdleCluesOut) so this same component renders both a guess row
   // (fed from clues.dominant_face_*) and the target row (fed from the target's own dominant face,
-  // always "match" - see AlbumGuessTable.tsx).
+  // always "match" - see guessTableSpecs.tsx).
   personId: string | null
   name: string | null
   extraCount: number

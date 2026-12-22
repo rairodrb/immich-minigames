@@ -54,7 +54,7 @@ export function LoginPage() {
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <AuthField
-          id="email"
+          name="email"
           type="email"
           label={t("auth.fields.email")}
           autoComplete="email"
@@ -63,7 +63,7 @@ export function LoginPage() {
           onChange={(e) => setEmail(e.target.value)}
         />
         <AuthField
-          id="password"
+          name="password"
           type="password"
           label={t("auth.fields.password")}
           autoComplete="current-password"

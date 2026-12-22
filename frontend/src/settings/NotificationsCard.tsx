@@ -111,7 +111,9 @@ export function NotificationsCard() {
       >
         {t("settings.notifications.sendTest")}
       </Button>
-      {state.testError && <p className="mt-2 text-sm text-danger">{t("settings.notifications.testError")}</p>}
+      {state.testError && (
+        <p className="mt-2 text-sm text-danger">{t("settings.notifications.testError")}</p>
+      )}
     </SettingCard>
   )
 }

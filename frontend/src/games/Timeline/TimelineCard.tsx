@@ -128,7 +128,11 @@ export function TimelineCard({
         {failed ? (
           // stopPropagation so tapping "Reintentar" doesn't also fire the card's own onClick (which
           // opens the full-photo modal), same as the actions menu above.
-          <div className="absolute inset-0" role="presentation" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="absolute inset-0"
+            role="presentation"
+            onClick={(e) => e.stopPropagation()}
+          >
             <PhotoError onRetry={retry} compact={size === "sm"} />
           </div>
         ) : url ? (

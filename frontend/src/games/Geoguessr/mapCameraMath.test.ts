@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest"
-import {
-  antimeridianSafeLngLats,
-  effectiveMaxZoom,
-  haversineDistanceMeters,
-} from "./mapCameraMath"
+import { antimeridianSafeLngLats, effectiveMaxZoom, haversineDistanceMeters } from "./mapCameraMath"
 
 describe("haversineDistanceMeters", () => {
   it("is zero for the same point", () => {
-    expect(haversineDistanceMeters({ lat: 40.7128, lng: -74.006 }, { lat: 40.7128, lng: -74.006 })).toBe(0)
+    expect(
+      haversineDistanceMeters({ lat: 40.7128, lng: -74.006 }, { lat: 40.7128, lng: -74.006 }),
+    ).toBe(0)
   })
 
   it("matches the well-known NYC-London great-circle distance (~5550-5580km)", () => {

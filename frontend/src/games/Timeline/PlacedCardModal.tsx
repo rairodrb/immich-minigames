@@ -1,41 +1,25 @@
-import { useEffect } from "react"
+import { useTranslation } from "react-i18next"
 
 import { assetThumbnailUrl } from "../../api/games"
 import { useImageLoad } from "../shared/imageLoading"
+import { Modal } from "../shared/Modal"
 import { PhotoError } from "../shared/PhotoError"
 import { Spinner } from "../shared/Spinner"
 
 // Full-photo view for a card already placed on the track (TimelineGame.tsx wires this to a tap on
 // any TimelineTrack card) - no zoom needed here, only the central "card to place" wants that (see
 // TimelineGame.tsx's AssetPhoto usage). A tap anywhere on the overlay closes it, no separate close
-// button; Escape is the keyboard equivalent.
-export function PlacedCardModal({
-  assetId,
-  onClose,
-}: {
-  assetId: string
-  onClose: () => void
-}) {
+// button; Escape is the keyboard equivalent (Modal handles both).
+export function PlacedCardModal({ assetId, onClose }: { assetId: string; onClose: () => void }) {
+  const { t } = useTranslation()
   // Shares AssetPhoto's load/timeout/retry machinery (imageLoading.ts). Before that existed this
   // screen had no onError at all, so a photo that failed - not just one that stalled - left the
   // spinner up forever.
   const src = assetThumbnailUrl(assetId)
   const { status, imgRef, imgKey, onLoad, onError, retry } = useImageLoad(src)
 
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose()
-    }
-    document.addEventListener("keydown", handleKeyDown)
-    return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [onClose])
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-6"
-      role="presentation"
-      onClick={onClose}
-    >
+    <Modal onClose={onClose} variant="bare" ariaLabel={t("timeline.photoViewer")}>
       {status === "failed" ? (
         // Stops the tap that hits "Reintentar" from also closing the modal underneath it.
         <div className="absolute inset-6" role="presentation" onClick={(e) => e.stopPropagation()}>
@@ -60,6 +44,6 @@ export function PlacedCardModal({
           <Spinner className="h-8 w-8" />
         </div>
       )}
-    </div>
+    </Modal>
   )
 }

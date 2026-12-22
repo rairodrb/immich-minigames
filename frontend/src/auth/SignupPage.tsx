@@ -63,7 +63,7 @@ export function SignupPage() {
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <AuthField
-          id="fullName"
+          name="fullName"
           type="text"
           label={t("auth.fields.fullName")}
           autoComplete="name"
@@ -72,7 +72,7 @@ export function SignupPage() {
           onChange={(e) => setFullName(e.target.value)}
         />
         <AuthField
-          id="username"
+          name="username"
           type="text"
           label={t("auth.fields.username")}
           autoComplete="username"
@@ -84,7 +84,7 @@ export function SignupPage() {
           onChange={(e) => setUsername(e.target.value)}
         />
         <AuthField
-          id="email"
+          name="email"
           type="email"
           label={t("auth.fields.email")}
           autoComplete="email"
@@ -93,7 +93,7 @@ export function SignupPage() {
           onChange={(e) => setEmail(e.target.value)}
         />
         <AuthField
-          id="password"
+          name="password"
           type="password"
           label={t("auth.fields.password")}
           autoComplete="new-password"
@@ -103,7 +103,7 @@ export function SignupPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
         <AuthField
-          id="inviteCode"
+          name="inviteCode"
           type="text"
           label={t("auth.signup.inviteCode")}
           // Not `required` - the very first account on a fresh install registers without one;

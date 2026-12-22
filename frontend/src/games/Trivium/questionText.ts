@@ -22,7 +22,11 @@ export const QUESTION_TEXT_KEYS: Record<string, string> = {
 // value - photos_total_assets/photos_together: the choices themselves are the candidates being
 // compared, not a number or date about a single named subject. mixed_name_to_face: same shape,
 // its alternatives are the 4 candidate faces for "who is {name}".
-export const PERSON_ALTERNATIVE_KINDS = new Set(["photos_total_assets", "photos_together", "mixed_name_to_face"])
+export const PERSON_ALTERNATIVE_KINDS = new Set([
+  "photos_total_assets",
+  "photos_together",
+  "mixed_name_to_face",
+])
 
 // Of PERSON_ALTERNATIVE_KINDS, the ones meant to be told apart by face alone - mixed_name_to_face
 // ("who is {name}") would give away the answer if each candidate's name were printed under their
@@ -71,7 +75,11 @@ export function formatAlternative(questionKind: string, value: unknown, language
   if (questionKind === "birthday_day_month") {
     const { month, day } = value as BirthdayDayMonthAlternative
     const date = new Date(Date.UTC(2000, month - 1, day))
-    return new Intl.DateTimeFormat(language, { month: "long", day: "numeric", timeZone: "UTC" }).format(date)
+    return new Intl.DateTimeFormat(language, {
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(date)
   }
   if (questionKind === "birthday_full_date") {
     const date = new Date(`${value as string}T00:00:00Z`)

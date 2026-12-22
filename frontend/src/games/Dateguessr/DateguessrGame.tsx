@@ -1,6 +1,5 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate } from "react-router-dom"
 
 import { playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
@@ -9,13 +8,14 @@ import type { DateguessrRoundOut } from "../../api/types/dateguessr"
 import type { GameComponentProps } from "../catalog"
 import { AssetCarousel } from "../shared/AssetCarousel"
 import { Button } from "../shared/Button"
-import { ErrorScreen, FinishedScreen, IdleScreen } from "../shared/GameScreens"
+import { SessionScreens } from "../shared/GameScreens"
 import { GuardedBackButton } from "../shared/GuardedBackButton"
 import { RevealResultCard } from "../shared/RevealResultCard"
 import { RoundBadge } from "../shared/RoundBadge"
 import { ScoreBadge } from "../shared/ScoreBadge"
 import { useRoundGame } from "../shared/useRoundGame"
 import { ABOVE_RULER_BOTTOM_CLASS, RULER_BOTTOM_CLASS, TimelineRuler } from "./TimelineRuler"
+import { PinIcon } from "../shared/icons"
 
 const GAME_TYPE = GameType.Dateguessr
 const MODE = Mode.DaysToDate
@@ -33,10 +33,8 @@ function isDateguessrRound(round: RoundOut): round is DateguessrRoundOut {
   return round.game_type === GameType.Dateguessr
 }
 
-export function DateguessrGame({ coverUrl, hasRoundsView, daily = false }: GameComponentProps) {
+export function DateguessrGame({ daily = false }: GameComponentProps) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-  const backToMenu = () => navigate("/")
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   // Which of round.asset_ids the carousel currently shows - AssetCarousel is a controlled
@@ -68,53 +66,14 @@ export function DateguessrGame({ coverUrl, hasRoundsView, daily = false }: GameC
     daily,
   })
 
-  // Daily's "already played today" check (useGameSession's idle effect) resolves async -
-  // hasCurrentGame stays null until it does, so this avoids a beat of the idle/start screen before
-  // screen flips to "finished".
-  if (daily && hasCurrentGame === null) return <div className="min-h-dvh bg-app-bg" />
-
-  if (screen === "idle") {
+  if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
-      <IdleScreen
-        title={t("dateguessr.title")}
-        modeTitle={t("dateguessr.modes.daysToDate")}
+      <SessionScreens
+        session={{ screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle }}
+        daily={daily}
         description={t("dateguessr.start.description")}
-        coverUrl={coverUrl}
-        onStart={startGame}
-        onBack={backToMenu}
-        busy={busy}
-        hasCurrentGame={hasCurrentGame}
-        onContinue={resumeGame}
-        allowNewGame={!daily}
-      />
-    )
-  }
-
-  if (screen === "error") {
-    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
-  }
-
-  if (screen === "finished") {
-    return (
-      <FinishedScreen
         score={game?.score ?? 0}
-        onPlayAgain={startGame}
-        onBack={backToMenu}
-        busy={busy}
         gameId={game?.id}
-        hasRoundsView={hasRoundsView}
-        allowPlayAgain={!daily}
-        dailyShare={
-          daily && game
-            ? {
-                gameId: game.id,
-                gameType: GAME_TYPE,
-                mode: MODE,
-                gameTitle: t("dateguessr.title"),
-                modeTitle: t("dateguessr.modes.daysToDate"),
-              }
-            : undefined
-        }
       />
     )
   }
@@ -159,9 +118,7 @@ export function DateguessrGame({ coverUrl, hasRoundsView, daily = false }: GameC
             disabled={selectedDate === null || busy}
             loading={phase === "submitting"}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" strokeWidth="0">
-              <path d="M12 1C8.13 1 5 4.13 5 8c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
-            </svg>
+            <PinIcon />
             {t("common.confirmGuess")}
           </Button>
         </div>

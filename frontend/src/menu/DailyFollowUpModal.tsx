@@ -8,7 +8,7 @@ import { queryKeys } from "../api/queryClient"
 import type { DailyModeStatusOut } from "../api/types/daily"
 import { Button } from "../games/shared/Button"
 import { ShareModal } from "../games/shared/ShareModal"
-import { useBackdropDismiss } from "../games/shared/useBackdropDismiss"
+import { Modal, ModalTitle } from "../games/shared/Modal"
 import { pendingDailyModes } from "./dailyFollowUp"
 import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
 
@@ -21,7 +21,6 @@ import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
 // that was just finished is already in there (useGameSession's optimistic markDailyFinished), and
 // the query revalidates on mount anyway, so a mode played in another tab lands too.
 export function DailyFollowUpModal({ onClose }: { onClose: () => void }) {
-  const backdrop = useBackdropDismiss(onClose)
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { data: status } = useQuery({ queryKey: queryKeys.dailyStatus, queryFn: getDailyStatus })
@@ -64,32 +63,23 @@ export function DailyFollowUpModal({ onClose }: { onClose: () => void }) {
     if (shareText) return <ShareModal text={shareText} onClose={onClose} />
     if (!shareFailed) return null
     return (
-      <div
-        className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-6 animate-[modal-backdrop-in_200ms_ease-out]"
-        {...backdrop}
-      >
-        <div
-          className="w-full max-w-md rounded-2xl border border-line-soft bg-surface p-6 shadow-card animate-[modal-card-in_260ms_ease-out]"
-          role="presentation"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <h2 className="text-lg font-bold text-ink">{t("daily.share.button")}</h2>
-          <p className="mt-4 text-sm text-body">{t("daily.share.buildError")}</p>
-          <div className="mt-6 flex gap-3">
-            <Button
-              variant="primary"
-              className="flex-1 py-2.5"
-              onClick={() => setShareAttempt((n) => n + 1)}
-              loading={shareBuilding}
-            >
-              {t("common.error.retry")}
-            </Button>
-            <Button variant="secondary" className="flex-1 py-2.5" onClick={onClose}>
-              {t("common.back")}
-            </Button>
-          </div>
+      <Modal onClose={onClose} cardClassName="max-w-md" animated>
+        <ModalTitle>{t("daily.share.button")}</ModalTitle>
+        <p className="mt-4 text-sm text-body">{t("daily.share.buildError")}</p>
+        <div className="mt-6 flex gap-3">
+          <Button
+            variant="primary"
+            className="flex-1 py-2.5"
+            onClick={() => setShareAttempt((n) => n + 1)}
+            loading={shareBuilding}
+          >
+            {t("common.error.retry")}
+          </Button>
+          <Button variant="secondary" className="flex-1 py-2.5" onClick={onClose}>
+            {t("common.back")}
+          </Button>
         </div>
-      </div>
+      </Modal>
     )
   }
   // Nothing cached yet (the day's status is still in flight) - render nothing for now; the
@@ -100,55 +90,45 @@ export function DailyFollowUpModal({ onClose }: { onClose: () => void }) {
     return modeStatus.status === "in_progress" ? t("common.continueCta") : t("mainMenu.notPlayed")
   }
 
-  // Overlay/card shell copied from auth/RecentGamesModal.tsx, rows included - same "pick one of a
-  // few games" list, and modals in this app copy that shell rather than sharing a component.
+  // Rows copied from auth/RecentGamesModal.tsx - same "pick one of a few games" list.
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-6 animate-[modal-backdrop-in_200ms_ease-out]"
-      {...backdrop}
-    >
-      <div
-        className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line-soft bg-surface p-6 shadow-card animate-[modal-card-in_260ms_ease-out]"
-        role="presentation"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 className="text-lg font-bold text-ink">{t("daily.followUp.title")}</h2>
+    <Modal onClose={onClose} cardClassName="max-h-[80vh] max-w-md overflow-y-auto" animated>
+      <ModalTitle>{t("daily.followUp.title")}</ModalTitle>
 
-        <ul className="mt-4 flex flex-col gap-2">
-          {pending.map(({ status: modeStatus, game, mode }) => (
-            <li key={`${modeStatus.game_type}:${modeStatus.mode}`}>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose()
-                  navigate(`/daily/${modeStatus.game_type}/${modeStatus.mode}`)
-                }}
-                className="flex w-full items-center gap-3 rounded-xl border border-line-soft p-3 text-left transition-colors hover:bg-hover-tint"
-              >
-                {mode.coverUrl ? (
-                  <img
-                    src={mode.coverUrl}
-                    alt=""
-                    className="h-10 w-10 flex-none rounded-lg object-cover"
-                  />
-                ) : (
-                  <div className="h-10 w-10 flex-none rounded-lg bg-primary" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-ink">
-                    {`${t(game.gameTitleKey)} - ${t(mode.modeTitleKey)}`}
-                  </p>
-                  <p className="text-xs text-muted">{subtitleFor(modeStatus)}</p>
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
+      <ul className="mt-4 flex flex-col gap-2">
+        {pending.map(({ status: modeStatus, game, mode }) => (
+          <li key={`${modeStatus.game_type}:${modeStatus.mode}`}>
+            <button
+              type="button"
+              onClick={() => {
+                onClose()
+                navigate(`/daily/${modeStatus.game_type}/${modeStatus.mode}`)
+              }}
+              className="flex w-full items-center gap-3 rounded-xl border border-line-soft p-3 text-left transition-colors hover:bg-hover-tint"
+            >
+              {mode.coverUrl ? (
+                <img
+                  src={mode.coverUrl}
+                  alt=""
+                  className="h-10 w-10 flex-none rounded-lg object-cover"
+                />
+              ) : (
+                <div className="h-10 w-10 flex-none rounded-lg bg-primary" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-ink">
+                  {`${t(game.gameTitleKey)} - ${t(mode.modeTitleKey)}`}
+                </p>
+                <p className="text-xs text-muted">{subtitleFor(modeStatus)}</p>
+              </div>
+            </button>
+          </li>
+        ))}
+      </ul>
 
-        <Button variant="secondary" className="mt-6 w-full py-2.5" onClick={onClose}>
-          {t("common.back")}
-        </Button>
-      </div>
-    </div>
+      <Button variant="secondary" className="mt-6 w-full py-2.5" onClick={onClose}>
+        {t("common.back")}
+      </Button>
+    </Modal>
   )
 }

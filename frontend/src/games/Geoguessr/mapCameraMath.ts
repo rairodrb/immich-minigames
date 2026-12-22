@@ -29,9 +29,15 @@ export function haversineDistanceMeters(a: LatLng, b: LatLng): number {
 // The zoom level at which `distanceMeters` renders as exactly `targetPx` on screen, at the given
 // latitude - solved from the standard Web Mercator meters-per-pixel formula
 // (WEB_MERCATOR_ZOOM0_MPP * cos(lat) / 2^zoom = distanceMeters / targetPx).
-function zoomForPixelSeparation(distanceMeters: number, latitude: number, targetPx: number): number {
+function zoomForPixelSeparation(
+  distanceMeters: number,
+  latitude: number,
+  targetPx: number,
+): number {
   const requiredMetersPerPixel = distanceMeters / targetPx
-  return Math.log2((WEB_MERCATOR_ZOOM0_MPP * Math.cos(toRadians(latitude))) / requiredMetersPerPixel)
+  return Math.log2(
+    (WEB_MERCATOR_ZOOM0_MPP * Math.cos(toRadians(latitude))) / requiredMetersPerPixel,
+  )
 }
 
 // The maxZoom to hand fitBounds. fitBounds always picks min(the bbox's own natural zoom, this

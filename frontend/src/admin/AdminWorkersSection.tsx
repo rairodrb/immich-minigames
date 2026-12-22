@@ -8,7 +8,12 @@ import { apiErrorMessage } from "../api/errors"
 import { queryKeys, setQueryDataNow } from "../api/queryClient"
 import type { EmbeddingEntity, EmbeddingScope, EmbeddingWorkersStatusOut } from "../api/types/admin"
 import { Button } from "../games/shared/Button"
-import { coverageLabel, isJobRunning, jobProgressLabel, jobProgressPercent } from "./embeddingWorkerFormat"
+import {
+  coverageLabel,
+  isJobRunning,
+  jobProgressLabel,
+  jobProgressPercent,
+} from "./embeddingWorkerFormat"
 
 function EntityBlock({
   title,
@@ -33,10 +38,20 @@ function EntityBlock({
         <span className="text-sm text-muted">{coverage}</span>
       </div>
       <div className="mt-3 flex gap-3">
-        <Button variant="secondary" className="flex-1 py-2" onClick={onProcessMissing} disabled={disabled}>
+        <Button
+          variant="secondary"
+          className="flex-1 py-2"
+          onClick={onProcessMissing}
+          disabled={disabled}
+        >
           {t("admin.workers.processMissing")}
         </Button>
-        <Button variant="secondary" className="flex-1 py-2" onClick={onReprocessAll} disabled={disabled}>
+        <Button
+          variant="secondary"
+          className="flex-1 py-2"
+          onClick={onReprocessAll}
+          disabled={disabled}
+        >
           {t("admin.workers.reprocessAll")}
         </Button>
       </div>
@@ -108,7 +123,8 @@ export function AdminWorkersSection() {
     }
   }
 
-  if (loadError && !status) return <p className="text-sm font-semibold text-rose-600">{loadError}</p>
+  if (loadError && !status)
+    return <p className="text-sm font-semibold text-rose-600">{loadError}</p>
   if (!status) return <p className="text-sm text-faint">{t("admin.workers.loading")}</p>
 
   const job = status.job
@@ -149,7 +165,8 @@ export function AdminWorkersSection() {
       {job && running && (
         <div className="rounded-xl border border-line-soft p-4">
           <p className="text-sm font-semibold text-body">
-            {t(`admin.workers.entityLabel.${job.entity}`)} — {t(`admin.workers.scopeLabel.${job.scope}`)}
+            {t(`admin.workers.entityLabel.${job.entity}`)} —{" "}
+            {t(`admin.workers.scopeLabel.${job.scope}`)}
           </p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-hover-tint">
             <div
@@ -172,7 +189,9 @@ export function AdminWorkersSection() {
       )}
 
       {job && job.status === "failed" && job.error && (
-        <p className="text-sm font-semibold text-rose-600">{t("admin.workers.failed", { error: job.error })}</p>
+        <p className="text-sm font-semibold text-rose-600">
+          {t("admin.workers.failed", { error: job.error })}
+        </p>
       )}
 
       {actionError && <p className="text-sm font-semibold text-rose-600">{actionError}</p>}

@@ -167,20 +167,22 @@ describe("applyGame", () => {
   })
 })
 
-describe("onResume / onNewRound", () => {
-  it("fires onResume only when picking an existing game back up", async () => {
+describe("answeredRounds / onNewRound", () => {
+  it("rebuilds the answered history on resume and grows it on each advance", async () => {
     const env = await freshEnv()
-    const onResume = vi.fn()
-    env.getCurrentGame.mockResolvedValue(gameOut([round("r1")]))
-    env.createGame.mockResolvedValue(gameOut([round("r1")]))
+    env.getCurrentGame.mockResolvedValue(gameOut([round("r0"), round("r1")]))
 
-    const { result } = env.renderHook(() => env.useRoundGame(config({ onResume })))
-    await env.act(() => result.current.startGame())
-    expect(onResume).not.toHaveBeenCalled()
-
+    const { result } = env.renderHook(() => env.useRoundGame(config()))
     await env.act(() => result.current.resumeGame())
-    expect(onResume).toHaveBeenCalledTimes(1)
-    expect(onResume).toHaveBeenCalledWith(expect.objectContaining({ id: "g1" }))
+    expect(result.current.answeredRounds.map((r) => r.id)).toEqual(["r0"])
+
+    await env.act(() => result.current.submitGuess({ slot: 0 }))
+    // Being revealed is still "on screen", not answered-and-moved-past.
+    expect(result.current.answeredRounds.map((r) => r.id)).toEqual(["r0"])
+
+    env.act(() => vi.advanceTimersByTime(REVEAL_HOLD_MS))
+    expect(result.current.answeredRounds.map((r) => r.id)).toEqual(["r0", "r1"])
+    expect(result.current.round?.id).toBe("r2")
   })
 
   it("fires onNewRound at game start and again on every auto-advance", async () => {

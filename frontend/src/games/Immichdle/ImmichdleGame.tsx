@@ -1,36 +1,89 @@
+import type { ComponentType } from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate } from "react-router-dom"
+import { useParams } from "react-router-dom"
 
-import { personThumbnailUrl, playRound } from "../../api/games"
+import { playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
-import type { GameOut, RoundOut } from "../../api/types/common"
-import type { ImmichdleRoundOut, PersondleRevealOut } from "../../api/types/immichdle"
+import type { GameOut, PlayRoundIn, RoundOut } from "../../api/types/common"
+import type {
+  AlbumdleRevealOut,
+  AlbumdleRoundOut,
+  ImmichdleRoundOut,
+  PersondleRevealOut,
+} from "../../api/types/immichdle"
 import type { GameComponentProps } from "../catalog"
-import { ErrorScreen, FinishedScreen, IdleScreen } from "../shared/GameScreens"
+import { SessionScreens } from "../shared/GameScreens"
 import { GuardedBackButton } from "../shared/GuardedBackButton"
 import { PersonAvatar } from "../shared/PersonAvatar"
-import { ScoreBadge } from "../shared/ScoreBadge"
 import { PersonSearchInput } from "../shared/PersonSearchInput"
+import { ScoreBadge } from "../shared/ScoreBadge"
 import { useGameSession } from "../shared/useGameSession"
+import type { AlbumTargetSnapshot } from "./albumClueColors"
+import { AlbumSearchInput } from "./AlbumSearchInput"
+import type { TargetSnapshot } from "./clueColors"
 import { GuessTable } from "./GuessTable"
+import type { GuessTableSpec } from "./guessTableSpecs"
+import { ALBUMDLE_TABLE, PERSONDLE_TABLE } from "./guessTableSpecs"
 
 const GAME_TYPE = GameType.Immichdle
-const MODE = Mode.Person
 
-// This component only ever creates/plays "immichdle" games in the "person" mode, so a mismatched
-// game_type/mode here means the backend returned something unexpected - the error screen (via
-// useGameSession's applyGame contract), not a thrown exception - the same type-guard convention
-// every other game uses. The `mode` check (not just game_type) is required because Albumdle shares
-// the same game_type with a differently-shaped round - see api/types/immichdle.ts's mode field.
-function isImmichdleRound(round: RoundOut): round is ImmichdleRoundOut {
-  return round.game_type === GameType.Immichdle && round.mode === Mode.Person
+interface SearchInputProps {
+  excludeIds: Set<string>
+  onSelect: (id: string) => void
+  disabled: boolean
+  pending?: boolean
+  focusOnTypeAnywhere?: boolean
 }
 
-// GameOut.reveal is a plain union (Persondle/Albumdle share no discriminator field, unlike
-// RoundOut's game_type/mode) - narrowed structurally on a field only Persondle's shape has.
+// What differs between Immichdle's two modes - Persondle guesses a person, Albumdle an album; the
+// loop itself (search, guess, animated clue row, won/lost) is the same game.
+interface ModeConfig<TRound extends ImmichdleRoundOut | AlbumdleRoundOut, TTarget> {
+  mode: string
+  // A mismatched game_type/mode means the backend returned something unexpected - the error
+  // screen (via useGameSession's applyGame contract), not a thrown exception. The `mode` check
+  // (not just game_type) is required because both modes share the same game_type with
+  // differently-shaped rounds.
+  isRound: (round: RoundOut) => round is TRound
+  // GameOut.reveal is a plain union (the two modes share no discriminator field, unlike RoundOut's
+  // game_type/mode) - narrowed structurally on a field only this mode's shape has.
+  revealTarget: (reveal: GameOut["reveal"]) => { id: string; name: string } | null
+  guessBody: (id: string) => PlayRoundIn
+  table: GuessTableSpec<TRound, TTarget>
+  SearchInput: ComponentType<SearchInputProps>
+  descriptionKey: string
+}
+
 function isPersondleReveal(reveal: GameOut["reveal"]): reveal is PersondleRevealOut {
   return reveal != null && "person_id" in reveal
+}
+
+function isAlbumdleReveal(reveal: GameOut["reveal"]): reveal is AlbumdleRevealOut {
+  return reveal != null && "album_id" in reveal
+}
+
+const PERSONDLE: ModeConfig<ImmichdleRoundOut, TargetSnapshot> = {
+  mode: Mode.Person,
+  isRound: (round): round is ImmichdleRoundOut =>
+    round.game_type === GameType.Immichdle && round.mode === Mode.Person,
+  revealTarget: (reveal) =>
+    isPersondleReveal(reveal) ? { id: reveal.person_id, name: reveal.person_name } : null,
+  guessBody: (id) => ({ person_id: id }),
+  table: PERSONDLE_TABLE,
+  SearchInput: PersonSearchInput,
+  descriptionKey: "immichdle.start.description",
+}
+
+const ALBUMDLE: ModeConfig<AlbumdleRoundOut, AlbumTargetSnapshot> = {
+  mode: Mode.Album,
+  isRound: (round): round is AlbumdleRoundOut =>
+    round.game_type === GameType.Immichdle && round.mode === Mode.Album,
+  revealTarget: (reveal) =>
+    isAlbumdleReveal(reveal) ? { id: reveal.album_id, name: reveal.album_name } : null,
+  guessBody: (id) => ({ album_id: id }),
+  table: ALBUMDLE_TABLE,
+  SearchInput: AlbumSearchInput,
+  descriptionKey: "immichdle.album.start.description",
 }
 
 interface GameState {
@@ -38,49 +91,57 @@ interface GameState {
   score: number
   finished: boolean
   won: boolean
-  targetName: string | null
-  targetPersonId: string | null
+  target: { id: string; name: string } | null
 }
 
-export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameComponentProps) {
+// Both Immichdle modes render through here; the route's mode picks the config. Mounted with a key
+// per mode (GameRoute/DailyGameRoute), so switching modes never carries state across.
+export function ImmichdleGame({ daily = false }: GameComponentProps) {
+  const { mode } = useParams<{ mode: string }>()
+  return mode === Mode.Album ? (
+    <ImmichdleModeGame config={ALBUMDLE} daily={daily} />
+  ) : (
+    <ImmichdleModeGame config={PERSONDLE} daily={daily} />
+  )
+}
+
+function ImmichdleModeGame<TRound extends ImmichdleRoundOut | AlbumdleRoundOut, TTarget>({
+  config,
+  daily,
+}: {
+  config: ModeConfig<TRound, TTarget>
+  daily: boolean
+}) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-  const backToMenu = () => navigate("/")
+  const { isRound, revealTarget, table, SearchInput } = config
 
   const [game, setGame] = useState<GameState | null>(null)
   const [pendingRoundId, setPendingRoundId] = useState<string | null>(null)
-  const [history, setHistory] = useState<ImmichdleRoundOut[]>([])
-  // The guess-reveal sequence. `animatingRoundId` is the row
-  // GuessTable/AnimatedGuessRow is currently running its own entrance/reveal timers for; the effect
-  // below only advances past it once that row reports done.
+  const [history, setHistory] = useState<TRound[]>([])
+  // The guess-reveal sequence. `animatingRoundId` is the row GuessTable/AnimatedGuessRow is
+  // currently running its own entrance/reveal timers for; the effect below only advances past it
+  // once that row reports done.
   const [animatingRoundId, setAnimatingRoundId] = useState<string | null>(null)
   const [rowAnimationDone, setRowAnimationDone] = useState(false)
-  // Stable reference across renders that don't change history - PersonSearchInput's debounced
-  // search effect depends on excludeIds by reference (see its own docstring, and the other
-  // consumers - EditProfilePage/AdminUserRow/FaceGuessPopover - that already follow this
-  // contract).
-  const guessedIds = useMemo(() => new Set(history.map((r) => r.guess_person_id!)), [history])
+  // Stable reference across renders that don't change history - the search input's debounced
+  // search effect depends on excludeIds by reference.
+  const guessedIds = useMemo(
+    () => new Set(history.map((r) => table.guessEntity(r).id)),
+    [history, table],
+  )
 
   // One in-flight ref for guesses - start/resume have their own inside useGameSession.
   const guessInFlightRef = useRef(false)
 
   // Shared by startGame (fresh GameOut, a single pending round) and resumeGame (an existing one,
   // any number of already-answered rounds plus one pending) - `g.rounds.slice(0, -1)` is the
-  // answered history either way (empty for a fresh game), so both share this without needing to
-  // branch on isResume.
-  function applyGame(g: GameOut, _isResume: boolean): boolean {
+  // answered history either way (empty for a fresh game), so both share this.
+  function applyGame(g: GameOut): boolean {
     const answered = g.rounds.slice(0, -1)
-    if (!answered.every(isImmichdleRound)) return false
+    if (!answered.every(isRound)) return false
     const pending = g.rounds.at(-1)
-    if (!pending || !isImmichdleRound(pending)) return false
-    setGame({
-      id: g.id,
-      score: g.score,
-      finished: false,
-      won: false,
-      targetName: null,
-      targetPersonId: null,
-    })
+    if (!pending || !isRound(pending)) return false
+    setGame({ id: g.id, score: g.score, finished: false, won: false, target: null })
     setPendingRoundId(pending.id)
     setHistory([...answered].reverse())
     setAnimatingRoundId(null)
@@ -90,14 +151,13 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
 
   function hydrateFinishedDaily(g: GameOut): boolean {
     const lastRound = g.rounds.at(-1)
-    if (!lastRound || !isImmichdleRound(lastRound)) return false
+    if (!lastRound || !isRound(lastRound)) return false
     setGame({
       id: g.id,
       score: g.score,
       finished: true,
       won: lastRound.correct === true,
-      targetName: isPersondleReveal(g.reveal) ? g.reveal.person_name : null,
-      targetPersonId: isPersondleReveal(g.reveal) ? g.reveal.person_id : null,
+      target: revealTarget(g.reveal),
     })
     return true
   }
@@ -115,26 +175,30 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
     markRecordBeaten,
     isCurrent,
     guarded,
-  } = useGameSession({ gameType: GAME_TYPE, mode: MODE, daily, applyGame, hydrateFinishedDaily })
+  } = useGameSession({
+    gameType: GAME_TYPE,
+    mode: config.mode,
+    daily,
+    applyGame,
+    hydrateFinishedDaily,
+  })
 
-  async function handleGuess(personId: string) {
+  async function handleGuess(id: string) {
     if (!game || !pendingRoundId) return
     await guarded(guessInFlightRef, async (token) => {
       setBusy(true)
       try {
-        const result = await playRound(game.id, pendingRoundId, { person_id: personId })
+        const result = await playRound(game.id, pendingRoundId, config.guessBody(id))
         if (!isCurrent(token)) return
-        if (!isImmichdleRound(result.answered_round)) {
-          setScreen("error")
-          return
-        }
-        if (result.next_round && !isImmichdleRound(result.next_round)) {
-          setScreen("error")
-          return
-        }
         const answeredRound = result.answered_round
+        if (!isRound(answeredRound) || (result.next_round && !isRound(result.next_round))) {
+          setScreen("error")
+          return
+        }
 
         setHistory((h) => [answeredRound, ...h])
+        // Only set on the guess that finished the game - nothing to reveal before that.
+        const target = revealTarget(result.reveal)
         setGame((g) =>
           g
             ? {
@@ -142,11 +206,7 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
                 score: result.score,
                 finished: result.finished,
                 won: result.correct === true,
-                // Only set on the guess that finished the game - nothing to reveal before that.
-                ...(isPersondleReveal(result.reveal) && {
-                  targetName: result.reveal.person_name,
-                  targetPersonId: result.reveal.person_id,
-                }),
+                ...(target && { target }),
               }
             : g,
         )
@@ -176,66 +236,30 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
     if (game?.finished) setScreen("finished")
   }, [animatingRoundId, rowAnimationDone, game?.finished, setScreen])
 
-  // Daily's "already played today" check (useGameSession's idle effect) resolves async -
-  // hasCurrentGame stays null until it does, so this avoids a beat of the idle/start screen before
-  // screen flips to "finished".
-  if (daily && hasCurrentGame === null) return <div className="min-h-dvh bg-app-bg" />
-
-  if (screen === "idle") {
+  if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
-      <IdleScreen
-        title={t("immichdle.title")}
-        modeTitle={t("immichdle.modes.person")}
-        description={t("immichdle.start.description")}
-        coverUrl={coverUrl}
-        onStart={startGame}
-        onBack={backToMenu}
-        busy={busy}
-        hasCurrentGame={hasCurrentGame}
-        onContinue={resumeGame}
-        allowNewGame={!daily}
-      />
-    )
-  }
-
-  if (screen === "error") {
-    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
-  }
-
-  if (screen === "finished" && game) {
-    return (
-      <FinishedScreen
-        score={game.score}
-        onPlayAgain={startGame}
-        onBack={backToMenu}
-        busy={busy}
-        gameId={game.id}
-        hasRoundsView={hasRoundsView}
-        title={t(game.won ? "immichdle.finished.won" : "immichdle.finished.lost")}
-        allowPlayAgain={!daily}
-        dailyShare={
-          daily
-            ? {
-                gameId: game.id,
-                gameType: GAME_TYPE,
-                mode: MODE,
-                gameTitle: t("immichdle.title"),
-                modeTitle: t("immichdle.modes.person"),
-              }
-            : undefined
+      <SessionScreens
+        session={{ screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle }}
+        daily={daily}
+        description={t(config.descriptionKey)}
+        score={game?.score ?? 0}
+        gameId={game?.id}
+        finishedTitle={
+          game ? t(game.won ? "immichdle.finished.won" : "immichdle.finished.lost") : undefined
         }
-      >
-        {game.targetPersonId && (
-          <div className="flex flex-col items-center gap-2">
-            <PersonAvatar
-              src={personThumbnailUrl(game.targetPersonId)}
-              alt={game.targetName ?? ""}
-              size="lg"
-            />
-            {game.targetName && <p className="text-xl font-bold text-primary">{game.targetName}</p>}
-          </div>
-        )}
-      </FinishedScreen>
+        finishedChildren={
+          game?.target && (
+            <div className="flex flex-col items-center gap-2">
+              <PersonAvatar
+                src={table.thumbnailUrl(game.target.id)}
+                alt={game.target.name}
+                size="lg"
+              />
+              <p className="text-xl font-bold text-primary">{game.target.name}</p>
+            </div>
+          )
+        }
+      />
     )
   }
 
@@ -254,7 +278,7 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
             -4xl's 896px cap, so at -4xl it clips by a couple pixels and triggers an unnecessary
             horizontal scrollbar on desktop even though the table visually "fits". */}
         <div className="w-full md:max-w-md">
-          <PersonSearchInput
+          <SearchInput
             excludeIds={guessedIds}
             onSelect={handleGuess}
             disabled={busy || !pendingRoundId || animatingRoundId !== null}
@@ -264,6 +288,7 @@ export function ImmichdleGame({ coverUrl, hasRoundsView, daily = false }: GameCo
         </div>
 
         <GuessTable
+          spec={table}
           history={history}
           animatingRoundId={animatingRoundId}
           onRowAnimationDone={() => setRowAnimationDone(true)}

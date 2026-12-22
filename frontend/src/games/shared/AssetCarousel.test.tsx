@@ -13,7 +13,9 @@ describe("AssetCarousel", () => {
 
   it("clicking next reports index + 1, without touching its own state", () => {
     const onIndexChange = vi.fn()
-    render(<AssetCarousel assetIds={["a", "b", "c"]} alt="" index={0} onIndexChange={onIndexChange} />)
+    render(
+      <AssetCarousel assetIds={["a", "b", "c"]} alt="" index={0} onIndexChange={onIndexChange} />,
+    )
 
     fireEvent.click(screen.getByLabelText("common.nextPhoto"))
 
@@ -22,7 +24,9 @@ describe("AssetCarousel", () => {
 
   it("clicking prev reports index - 1", () => {
     const onIndexChange = vi.fn()
-    render(<AssetCarousel assetIds={["a", "b", "c"]} alt="" index={2} onIndexChange={onIndexChange} />)
+    render(
+      <AssetCarousel assetIds={["a", "b", "c"]} alt="" index={2} onIndexChange={onIndexChange} />,
+    )
 
     fireEvent.click(screen.getByLabelText("common.previousPhoto"))
 
@@ -56,7 +60,9 @@ describe("AssetCarousel", () => {
     )
     expect(screen.getByAltText("alt text")).toHaveAttribute("src", expect.stringContaining("a"))
 
-    rerender(<AssetCarousel assetIds={["a", "b"]} alt="alt text" index={1} onIndexChange={vi.fn()} />)
+    rerender(
+      <AssetCarousel assetIds={["a", "b"]} alt="alt text" index={1} onIndexChange={vi.fn()} />,
+    )
     expect(screen.getByAltText("alt text")).toHaveAttribute("src", expect.stringContaining("b"))
   })
 })

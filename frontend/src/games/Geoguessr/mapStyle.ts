@@ -43,6 +43,13 @@ const DARK = {
   PRIMARY: "#a5c9ff", // --color-primary (.dark)
 }
 
+// MapLibre's Marker takes a literal color too, so the markers read the same hand-synced values.
+export const REVEAL_ACTUAL_COLOR = "#e11d48" // --color-reveal-actual (same in both themes)
+
+export function guessMarkerColor(resolved: ResolvedTheme): string {
+  return (resolved === "dark" ? DARK : LIGHT).PRIMARY
+}
+
 // Explicitly typed (not `as const`) - MapLibre's expression types need a mutable array, and
 // `as const` would freeze this into a readonly tuple that then can't be spread into each layer's
 // layout object below.

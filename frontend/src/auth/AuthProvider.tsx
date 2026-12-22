@@ -154,7 +154,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, register, logout, logoutEverywhere, updateProfile, updateSkin, changePassword }}
+      value={{
+        user,
+        loading,
+        login,
+        register,
+        logout,
+        logoutEverywhere,
+        updateProfile,
+        updateSkin,
+        changePassword,
+      }}
     >
       {sessionCheck === "loading" ? (
         <AppSplash />

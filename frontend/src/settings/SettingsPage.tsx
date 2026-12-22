@@ -5,54 +5,34 @@ import { Link } from "react-router-dom"
 
 import { setNotificationLanguage } from "../api/notifications"
 import { SegmentedControl } from "../games/shared/SegmentedControl"
-import i18n, { loadLanguage, saveLanguagePreference } from "../i18n"
+import { SUPPORTED_LANGUAGES, asLanguage, setLanguage } from "../i18n"
+import type { Language } from "../i18n"
 import type { ThemePreference } from "../theme/themeContext"
 import { useTheme } from "../theme/useTheme"
 import { NotificationsCard } from "./NotificationsCard"
+import { ChevronLeftIcon } from "../games/shared/icons"
 
 // Language names are NOT run through i18next on purpose - a language's own display name
 // shouldn't change depending on which language is currently active (same reason browsers/OSes
 // show language pickers untranslated).
-const LANGUAGE_LABELS: Record<"en" | "es" | "fr" | "de", string> = {
+const LANGUAGE_LABELS: Record<Language, string> = {
   en: "English",
   es: "Español",
   fr: "Français",
   de: "Deutsch",
 }
 
-function BackArrowIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="block shrink-0"
-    >
-      <path d="M15 18l-6-6 6-6" />
-    </svg>
-  )
-}
-
 function LanguageSelector() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   // The bundle for the chosen language couldn't be fetched (offline, say). The select itself stays
   // on the current language - it follows i18n.language, which never changed.
   const [loadFailed, setLoadFailed] = useState(false)
-  const current = (["en", "es", "fr", "de"].includes(i18n.language) ? i18n.language : "en") as "en" | "es" | "fr" | "de"
+  const current = asLanguage(i18n.language)
 
-  function handleChange(lang: "en" | "es" | "fr" | "de") {
-    // Loaded on demand (see i18n/index.ts) - awaited here so switching to a
-    // language not loaded yet doesn't flash the fallback language while its bundle fetches.
+  function handleChange(lang: Language) {
     setLoadFailed(false)
-    loadLanguage(lang).then(
+    setLanguage(lang).then(
       () => {
-        saveLanguagePreference(lang)
-        i18n.changeLanguage(lang)
         // Keeps push notification copy (composed server-side, see api/dto/notifications.py's
         // SetLanguageIn) in sync with the UI language - best-effort: the interface's own language
         // switch can't depend on this backend call succeeding, and the worst case is that push stays
@@ -67,10 +47,10 @@ function LanguageSelector() {
     <>
       <select
         value={current}
-        onChange={(e) => handleChange(e.target.value as "en" | "es" | "fr" | "de")}
+        onChange={(e) => handleChange(asLanguage(e.target.value))}
         className="h-11 w-full cursor-pointer rounded-xl border border-line-soft bg-surface px-3.5 text-[15px] font-semibold text-ink outline-none transition-colors hover:bg-hover-tint focus:border-primary"
       >
-        {(["en", "es", "fr", "de"] as const).map((lang) => (
+        {SUPPORTED_LANGUAGES.map((lang) => (
           <option key={lang} value={lang}>
             {LANGUAGE_LABELS[lang]}
           </option>
@@ -89,7 +69,9 @@ function ThemeSelector() {
     { value: "dark", label: t("settings.themeOptions.dark") },
     { value: "system", label: t("settings.themeOptions.system") },
   ]
-  return <SegmentedControl options={options} value={preference} onChange={setPreference} size="lg" />
+  return (
+    <SegmentedControl options={options} value={preference} onChange={setPreference} size="lg" />
+  )
 }
 
 export function SettingCard({ label, children }: { label: string; children: ReactNode }) {
@@ -115,7 +97,7 @@ export function SettingsPage() {
             to="/"
             className="flex items-center gap-2 rounded-full py-2 pr-3 pl-2 text-sm font-semibold text-body transition-colors hover:bg-hover-tint"
           >
-            <BackArrowIcon />
+            <ChevronLeftIcon className="block shrink-0" />
             {/* Optical alignment nudge - see admin/AdminPage.tsx's identical back link. */}
             <span className="translate-y-[1px]">{t("common.back")}</span>
           </Link>

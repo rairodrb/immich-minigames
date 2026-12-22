@@ -3,6 +3,7 @@ import type { ImmichdleRoundOut } from "../../api/types/immichdle"
 import type { RoundsComponentProps } from "../catalog"
 import type { TargetSnapshot } from "./clueColors"
 import { GuessTable } from "./GuessTable"
+import { PERSONDLE_TABLE } from "./guessTableSpecs"
 
 // The GuessTable as it stood at the end of a finished Immichdle game, plus the target row -
 // "list" family (registered with no roundsLayout in
@@ -19,7 +20,9 @@ export function ImmichdleRounds({ game }: RoundsComponentProps) {
   // it. As a side effect the target row above (always first) now sits next to the *last* guess
   // instead of the first, which is the more natural reading ("this is how it ended").
   const history = game.rounds
-    .filter((r): r is ImmichdleRoundOut => r.game_type === GameType.Immichdle && r.mode === Mode.Person)
+    .filter(
+      (r): r is ImmichdleRoundOut => r.game_type === GameType.Immichdle && r.mode === Mode.Person,
+    )
     .filter((r) => r.guess_person_id !== null && !r.correct)
     .reverse()
 
@@ -43,7 +46,7 @@ export function ImmichdleRounds({ game }: RoundsComponentProps) {
     // column) is wider than -4xl's 896px cap, which would force an unnecessary horizontal
     // scrollbar (see the same fix/reasoning in ImmichdleGame.tsx).
     <div className="mx-auto w-full max-w-5xl">
-      <GuessTable history={history} target={target} />
+      <GuessTable spec={PERSONDLE_TABLE} history={history} target={target} />
     </div>
   )
 }

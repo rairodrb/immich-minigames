@@ -47,7 +47,7 @@ export function ResetPasswordPage() {
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <AuthField
-          id="token"
+          name="token"
           type="text"
           label={t("auth.resetPassword.token")}
           required
@@ -55,7 +55,7 @@ export function ResetPasswordPage() {
           onChange={(e) => setToken(e.target.value)}
         />
         <AuthField
-          id="newPassword"
+          name="newPassword"
           type="password"
           label={t("auth.resetPassword.newPassword")}
           autoComplete="new-password"

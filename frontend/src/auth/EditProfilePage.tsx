@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import type { FormEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
 import { apiErrorMessage } from "../api/errors"
+import type { User } from "../api/types/auth"
 import { Button } from "../games/shared/Button"
 import { PersonSearchInput } from "../games/shared/PersonSearchInput"
 import { AuthCard } from "./AuthCard"
@@ -30,19 +31,16 @@ export function EditProfilePage() {
     [user?.skin_person_id],
   )
 
-  // Synced from `user` rather than a plain useState(user?.username) initializer - user arrives
-  // asynchronously (AuthProvider's getMe() on mount), so the very first render (before loading
-  // finishes) would otherwise permanently lock these fields to "". Depends on user?.id, not
-  // `user` itself: applySkin() below causes AuthProvider to setUser() a new object identity for
-  // the same account, and depending on the whole object would re-run this and wipe out whatever
-  // the user was mid-typing in the form.
-  useEffect(() => {
-    if (user) {
-      setUsername(user.username)
-      setFullName(user.full_name)
-    }
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, [user?.id])
+  // Synced from `user` rather than a plain useState(user?.username) initializer, keyed by the
+  // account id: applySkin() below makes AuthProvider setUser() a new object for the same account,
+  // and re-syncing on that would wipe whatever the user was mid-typing. Adjusted during render, so
+  // the form never paints with the previous account's values.
+  const [formUserId, setFormUserId] = useState<User["id"] | null>(null)
+  if (user && user.id !== formUserId) {
+    setFormUserId(user.id)
+    setUsername(user.username)
+    setFullName(user.full_name)
+  }
 
   // RequireAuth (App.tsx) already guarantees a session before this page ever
   // mounts; this is just a TypeScript narrowing helper (user: User | null), not reachable at
@@ -105,7 +103,7 @@ export function EditProfilePage() {
 
       <form onSubmit={handleSave} className="flex flex-col gap-4">
         <AuthField
-          id="fullName"
+          name="fullName"
           type="text"
           label={t("auth.fields.fullName")}
           autoComplete="name"
@@ -117,7 +115,7 @@ export function EditProfilePage() {
           }}
         />
         <AuthField
-          id="username"
+          name="username"
           type="text"
           label={t("auth.fields.username")}
           autoComplete="username"

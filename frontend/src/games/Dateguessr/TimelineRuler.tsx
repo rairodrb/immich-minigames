@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useNonPassiveWheel } from "../shared/useNonPassiveWheel"
@@ -11,6 +11,7 @@ import {
 } from "./rulerMath"
 import type { Tick } from "./rulerMath"
 import { dayIndexFromIso, isoFromDayIndex, todayDayIndex } from "./timeMath"
+import { MinusIcon, PlusIcon } from "../shared/icons"
 
 // Zoom is expressed as pixels-per-day, the direct analog of MapPicker.tsx's MapLibre zoom level -
 // same "zoom anchored under the cursor/pinch midpoint" UX principle, implemented by hand here since
@@ -18,6 +19,8 @@ import { dayIndexFromIso, isoFromDayIndex, todayDayIndex } from "./timeMath"
 const MIN_PX_PER_DAY = 0.02 // ~80+ years visible across a typical viewport
 const MAX_PX_PER_DAY = 60 // a single day comfortably fills a tap target
 const DEFAULT_PX_PER_DAY = 2.2 // starting zoom - months visible, matches the "month" LOD tier
+
+type Viewport = { pxPerDay: number; centerDayIndex: number }
 
 const WHEEL_ZOOM_SENSITIVITY = 0.0015
 const CLICK_MOVEMENT_THRESHOLD_PX = 6
@@ -34,12 +37,10 @@ const ZOOM_BUTTON_ANIMATION_MS = 220
 // fitted - mirrors MapPicker.tsx's fitBounds(..., { padding: 48 }).
 const REVEAL_FIT_FRACTION = 0.7
 
-// Plain DOM (unlike MapPicker.tsx's canvas-rendered MapLibre markers), so these can reference the
-// shared CSS custom properties directly instead of computing per-theme hex in JS - `.dark` on
-// <html> resolves the guess marker's color automatically. Matches MapPicker's
-// GUESS_MARKER_COLOR/ACTUAL_MARKER_COLOR.
+// Plain DOM (unlike MapPicker.tsx's canvas-rendered MapLibre markers), so these reference the
+// design tokens directly - `.dark` on <html> resolves the guess marker's color automatically.
 const GUESS_MARKER_COLOR = "var(--color-primary)"
-const ACTUAL_MARKER_COLOR = "#e11d48"
+const ACTUAL_MARKER_COLOR = "var(--color-reveal-actual)"
 
 // The ruler is a full-width bar pinned to the bottom of the screen. Its height and the two derived
 // bottom offsets live here together so a height change is a single edit, not a hunt across files.
@@ -80,16 +81,24 @@ export function TimelineRuler({
   const [containerWidth, setContainerWidth] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth : 800,
   )
-  const [pxPerDay, setPxPerDay] = useState(DEFAULT_PX_PER_DAY)
-  const [centerDayIndex, setCenterDayIndex] = useState(() => todayDayIndex())
+  // Zoom and center are one value: zooming keeps the day under the cursor/anchor in place, so every
+  // zoom recomputes the center against it.
+  const [viewport, setViewport] = useState<Viewport>(() => ({
+    pxPerDay: DEFAULT_PX_PER_DAY,
+    centerDayIndex: todayDayIndex(),
+  }))
+  const { pxPerDay, centerDayIndex } = viewport
   // Read by the wheel handler below, which can fire several times between two renders (a trackpad
   // easily does): each event has to build on the previous one's result, not on the render-time
-  // values all of them would otherwise share. The handler writes them straight away; every render
-  // re-syncs them with whatever the other gestures/animations set. Same pattern as AssetPhoto.tsx.
-  const pxPerDayRef = useRef(pxPerDay)
-  pxPerDayRef.current = pxPerDay
-  const centerDayIndexRef = useRef(centerDayIndex)
-  centerDayIndexRef.current = centerDayIndex
+  // value all of them would otherwise share. The handler writes it straight away; every render
+  // re-syncs it with whatever the other gestures/animations set. Same pattern as AssetPhoto.tsx.
+  const viewportRef = useRef(viewport)
+  viewportRef.current = viewport
+
+  function applyWheelViewport(next: Viewport) {
+    viewportRef.current = next
+    setViewport(next)
+  }
 
   // Start-of-gesture snapshots - captured in onDragStart/onPinchStart below, read in the matching
   // .../Move callback. usePointerGestures owns pointer capture/classification (drag vs. pinch,
@@ -124,25 +133,24 @@ export function TimelineRuler({
     // instead of zooming, the same gesture MoreOrLess/Geoguessr's own scroll areas don't need
     // (this is the one game screen with genuine horizontal content to pan).
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-      const nextCenter = centerDayIndexRef.current + e.deltaX / pxPerDayRef.current
-      centerDayIndexRef.current = nextCenter
-      setCenterDayIndex(nextCenter)
+      const current = viewportRef.current
+      applyWheelViewport({
+        ...current,
+        centerDayIndex: current.centerDayIndex + e.deltaX / current.pxPerDay,
+      })
       return
     }
 
-    // Computed from the refs, not inside a setPxPerDay updater: updaters must be pure, and setting
-    // the center from inside one would read a center captured at render time.
+    // Computed from the ref, not inside a setViewport updater: updaters must be pure (StrictMode
+    // runs them twice).
     const rect = containerRef.current!.getBoundingClientRect()
     const cursorOffset = e.clientX - rect.left - rect.width / 2
-    const prevPxPerDay = pxPerDayRef.current
-    const dayUnderCursor = centerDayIndexRef.current + cursorOffset / prevPxPerDay
+    const prevPxPerDay = viewportRef.current.pxPerDay
+    const dayUnderCursor = viewportRef.current.centerDayIndex + cursorOffset / prevPxPerDay
     const factor = Math.exp(-e.deltaY * WHEEL_ZOOM_SENSITIVITY)
     const nextPxPerDay = clamp(prevPxPerDay * factor, MIN_PX_PER_DAY, MAX_PX_PER_DAY)
     const nextCenter = dayUnderCursor - cursorOffset / nextPxPerDay
-    pxPerDayRef.current = nextPxPerDay
-    centerDayIndexRef.current = nextCenter
-    setPxPerDay(nextPxPerDay)
-    setCenterDayIndex(nextCenter)
+    applyWheelViewport({ pxPerDay: nextPxPerDay, centerDayIndex: nextCenter })
   })
 
   function cancelRevealAnimation() {
@@ -165,10 +173,14 @@ export function TimelineRuler({
 
   // Once the actual date is revealed, smoothly pan/zoom so both the guess and actual markers are
   // visible - the ruler's equivalent of MapPicker.tsx's fitBounds() reveal animation.
-  useEffect(() => {
-    if (!actual || !selected || containerWidth === 0) return
-    const guessDayIndex = dayIndexFromIso(selected)
-    const actualDayIndex = dayIndexFromIso(actual)
+  const cancelRevealAnimationEvent = useEffectEvent(cancelRevealAnimation)
+
+  // An Effect Event: it reads the viewport just as the animation's start point, so the effect
+  // below re-runs only on [actual, selected, containerWidth], not on every tick the animation
+  // itself produces.
+  const startRevealAnimation = useEffectEvent((actualIso: string, selectedIso: string) => {
+    const guessDayIndex = dayIndexFromIso(selectedIso)
+    const actualDayIndex = dayIndexFromIso(actualIso)
     const spanDays = Math.max(Math.abs(actualDayIndex - guessDayIndex), 1)
     const targetPxPerDay = clamp(
       (containerWidth * REVEAL_FIT_FRACTION) / spanDays,
@@ -185,16 +197,19 @@ export function TimelineRuler({
     function step(now: number) {
       const t = clamp((now - startTime) / REVEAL_ANIMATION_MS, 0, 1)
       const eased = easeOutCubic(t)
-      setPxPerDay(startPxPerDay + (targetPxPerDay - startPxPerDay) * eased)
-      setCenterDayIndex(startCenterDayIndex + (targetCenterDayIndex - startCenterDayIndex) * eased)
+      setViewport({
+        pxPerDay: startPxPerDay + (targetPxPerDay - startPxPerDay) * eased,
+        centerDayIndex: startCenterDayIndex + (targetCenterDayIndex - startCenterDayIndex) * eased,
+      })
       if (t < 1) revealAnimationFrameRef.current = requestAnimationFrame(step)
     }
     revealAnimationFrameRef.current = requestAnimationFrame(step)
-    return cancelRevealAnimation
-    // Deliberately depends only on [actual, selected, containerWidth] - it reads pxPerDay/
-    // centerDayIndex just as the animation's start point, not to re-run on every tick the
-    // animation itself produces.
-    // oxlint-disable-next-line react/exhaustive-deps
+  })
+
+  useEffect(() => {
+    if (!actual || !selected || containerWidth === 0) return
+    startRevealAnimation(actual, selected)
+    return () => cancelRevealAnimationEvent()
   }, [actual, selected, containerWidth])
 
   function dayIndexToX(dayIndex: number): number {
@@ -229,8 +244,10 @@ export function TimelineRuler({
     function step(now: number) {
       const t = clamp((now - startTime) / ZOOM_BUTTON_ANIMATION_MS, 0, 1)
       const eased = easeOutCubic(t)
-      setPxPerDay(startPxPerDay + (targetPxPerDay - startPxPerDay) * eased)
-      setCenterDayIndex(startCenterDayIndex + (targetCenterDayIndex - startCenterDayIndex) * eased)
+      setViewport({
+        pxPerDay: startPxPerDay + (targetPxPerDay - startPxPerDay) * eased,
+        centerDayIndex: startCenterDayIndex + (targetCenterDayIndex - startCenterDayIndex) * eased,
+      })
       if (t < 1) zoomAnimationFrameRef.current = requestAnimationFrame(step)
     }
     zoomAnimationFrameRef.current = requestAnimationFrame(step)
@@ -268,7 +285,10 @@ export function TimelineRuler({
     },
     onDragMove: (point, startPoint) => {
       const dx = point.x - startPoint.x
-      setCenterDayIndex(dragStartCenterDayIndexRef.current - dx / pxPerDay)
+      setViewport((v) => ({
+        ...v,
+        centerDayIndex: dragStartCenterDayIndexRef.current - dx / v.pxPerDay,
+      }))
     },
     onDragEnd: (point, moved) => {
       if (moved >= CLICK_MOVEMENT_THRESHOLD_PX) return
@@ -298,8 +318,10 @@ export function TimelineRuler({
         MAX_PX_PER_DAY,
       )
       const midOffset = midX - rect.left - containerWidth / 2
-      setPxPerDay(nextPxPerDay)
-      setCenterDayIndex(pinchStartRef.current.anchorDayIndex - midOffset / nextPxPerDay)
+      setViewport({
+        pxPerDay: nextPxPerDay,
+        centerDayIndex: pinchStartRef.current.anchorDayIndex - midOffset / nextPxPerDay,
+      })
     },
     onPinchEnd: () => {
       pinchStartRef.current = null
@@ -401,17 +423,7 @@ export function TimelineRuler({
             aria-label={t("dateguessr.zoomOut")}
             className="flex h-11 w-11 items-center justify-center rounded-full border border-line-strong bg-surface text-body shadow-card transition-colors hover:bg-hover-tint disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-surface"
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-            >
-              <path d="M5 12h14" />
-            </svg>
+            <MinusIcon />
           </button>
           <button
             type="button"
@@ -420,17 +432,7 @@ export function TimelineRuler({
             aria-label={t("dateguessr.zoomIn")}
             className="flex h-11 w-11 items-center justify-center rounded-full border border-line-strong bg-surface text-body shadow-card transition-colors hover:bg-hover-tint disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-surface"
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+            <PlusIcon />
           </button>
         </div>
       )}

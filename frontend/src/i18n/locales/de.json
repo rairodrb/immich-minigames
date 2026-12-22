@@ -134,7 +134,9 @@
       "message": "Du wirst diese Runde ohne Antwort verlassen, aber du kannst dieses Spiel später über sein Menü fortsetzen.",
       "confirm": "Beenden",
       "cancel": "Abbrechen"
-    }
+    },
+    "save": "Änderungen speichern",
+    "saved": "Änderungen gespeichert"
   },
   "moreOrLess": {
     "title": "Mehr oder Weniger",
@@ -157,12 +159,7 @@
     "guessMore": "Mehr",
     "guessLess": "Weniger",
     "guessAfter": "Danach",
-    "guessBefore": "Davor",
-    "result": {
-      "correct": "Richtig!",
-      "incorrect": "Nicht ganz.",
-      "continue": "Fortfahren"
-    }
+    "guessBefore": "Davor"
   },
   "geoguessr": {
     "title": "Geoguessr",
@@ -203,7 +200,6 @@
     "searchPlaceholder": "Eine Person nach Name suchen...",
     "searching": "Wird gesucht...",
     "noResults": "Keine Treffer gefunden.",
-    "unknown": "?",
     "clues": {
       "age": "Alter",
       "assetCount": "Fotos",
@@ -257,7 +253,7 @@
     "start": {
       "description": "Fügen Sie jedes neue Foto an der richtigen Stelle in die Zeitleiste ein. Ein Fehler beendet das Spiel."
     },
-    "cardLabel": "Karte {{count}}",
+    "photoViewer": "Foto",
     "confirmSlot": "Position bestätigen",
     "selectSlotAria": "Einfügepunkt auswählen",
     "result": {
@@ -347,8 +343,6 @@
         "saved": "Passwort geändert"
       },
       "skin": {
-        "label": "Skin",
-        "none": "Keine",
         "clear": "Löschen"
       },
       "recentGames": {
@@ -445,7 +439,6 @@
       }
     },
     "daily": {
-      "title": "Tägliches Spiel",
       "enabledLabel": "Für die tägliche Rotation aktivieren",
       "settings": {
         "no_repeat_days": "Fenster ohne Wiederholung (Tage)",

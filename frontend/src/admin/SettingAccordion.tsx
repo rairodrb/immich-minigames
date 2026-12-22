@@ -1,22 +1,5 @@
 import { useState, type ReactNode } from "react"
-
-function ChevronIcon({ open }: { open: boolean }) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={`transition-transform ${open ? "rotate-180" : ""}`}
-    >
-      <path d="M6 9l6 6 6-6" />
-    </svg>
-  )
-}
+import { ChevronDownIcon } from "../games/shared/icons"
 
 interface SettingAccordionProps {
   icon?: ReactNode
@@ -81,7 +64,10 @@ export function SettingAccordion({
           </div>
         </div>
         <div className="flex flex-none place-content-center place-items-center rounded-full p-3 text-muted transition-colors hover:bg-primary/10 hover:text-primary">
-          <ChevronIcon open={open} />
+          <ChevronDownIcon
+            strokeWidth={2.2}
+            className={`transition-transform ${open ? "rotate-180" : ""}`}
+          />
         </div>
       </button>
       {/* Same grid-rows trick as menu/GameSection.tsx's game-list collapse: animates from 0fr to

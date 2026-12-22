@@ -1,15 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-function InfoIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9" />
-      <line x1="12" y1="11" x2="12" y2="16.5" />
-      <circle cx="12" cy="7.5" r="0.75" fill="currentColor" stroke="none" />
-    </svg>
-  )
-}
+import { useDismissable } from "../games/shared/useDismissable"
+import { InfoIcon } from "../games/shared/icons"
 
 interface SettingInfoProps {
   helpText: string
@@ -38,34 +31,23 @@ export function SettingInfo({ helpText }: SettingInfoProps) {
     const rect = buttonRef.current.getBoundingClientRect()
     setPopoverPosition({
       top: rect.bottom + POPOVER_GAP_PX,
-      left: Math.max(POPOVER_GAP_PX, Math.min(rect.left, window.innerWidth - POPOVER_WIDTH_PX - POPOVER_GAP_PX)),
+      left: Math.max(
+        POPOVER_GAP_PX,
+        Math.min(rect.left, window.innerWidth - POPOVER_WIDTH_PX - POPOVER_GAP_PX),
+      ),
     })
   }, [open])
 
-  useEffect(() => {
-    if (!open) return
-    function close() {
+  // Same "a fixed popover doesn't move with the page" reasoning as EntryOptionsMenu.
+  useDismissable(
+    open,
+    rootRef,
+    () => {
       setOpen(false)
       setPinned(false)
-    }
-    function handlePointerDown(e: PointerEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) close()
-    }
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") close()
-    }
-    // Same "a fixed popover doesn't move with the page" reasoning as EntryOptionsMenu - closing on
-    // scroll is simpler than tracking position continuously. Capture phase so this also catches a
-    // nested scroll container (e.g. the admin accordion body itself).
-    document.addEventListener("pointerdown", handlePointerDown)
-    document.addEventListener("keydown", handleKeyDown)
-    document.addEventListener("scroll", close, true)
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown)
-      document.removeEventListener("keydown", handleKeyDown)
-      document.removeEventListener("scroll", close, true)
-    }
-  }, [open])
+    },
+    { scroll: true },
+  )
 
   function handleClick() {
     const next = !pinned
@@ -86,7 +68,7 @@ export function SettingInfo({ helpText }: SettingInfoProps) {
         onClick={handleClick}
         className="flex h-4 w-4 flex-none items-center justify-center rounded-full text-faint transition-colors hover:text-primary"
       >
-        <InfoIcon />
+        <InfoIcon size={13} />
       </button>
 
       {open && popoverPosition && (

@@ -52,7 +52,14 @@ interface TriviumOptionProps {
   children: ReactNode
 }
 
-export function TriviumOption({ state, disabled, onClick, photoUrl, hideCaption, children }: TriviumOptionProps) {
+export function TriviumOption({
+  state,
+  disabled,
+  onClick,
+  photoUrl,
+  hideCaption,
+  children,
+}: TriviumOptionProps) {
   if (photoUrl !== undefined) {
     return (
       <button
