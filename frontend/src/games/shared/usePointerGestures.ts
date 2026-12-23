@@ -15,8 +15,9 @@ interface PointerGestureCallbacks {
   // a single drag - not the previous move's point, so consumers computing a delta don't drift.
   onDragMove?: (point: Point, startPoint: Point) => void
   // `moved` is the largest distance (px) reached from the drag's start - a consumer that wants tap
-  // detection compares it against its own threshold; one isn't imposed here.
-  onDragEnd?: (point: Point, moved: number) => void
+  // detection compares it against its own threshold; one isn't imposed here. `cancelled` means the
+  // browser took the pointer away (a system gesture, say) rather than the player lifting it.
+  onDragEnd?: (point: Point, moved: number, cancelled: boolean) => void
   // A pinch: two active pointers. `a`/`b` are raw client coordinates - anchor/midpoint math is each
   // consumer's own decision (2D translate+scale for AssetPhoto, 1D pxPerDay/centerDay for
   // TimelineRuler), not shared here.
@@ -99,7 +100,7 @@ export function usePointerGestures({
   function onPointerUp(e: React.PointerEvent) {
     const point = { x: e.clientX, y: e.clientY }
     if (!disabled && activePointersRef.current.size === 1 && dragStartRef.current) {
-      onDragEnd?.(point, movedRef.current)
+      onDragEnd?.(point, movedRef.current, e.type === "pointercancel")
     }
 
     activePointersRef.current.delete(e.pointerId)

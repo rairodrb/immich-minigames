@@ -4,6 +4,7 @@ import { Link } from "react-router-dom"
 
 import { ChevronLeftIcon } from "../games/shared/icons"
 import { useGoBack } from "../useGoBack"
+import { PinnedHeader } from "./PinnedHeader"
 
 // A page reached from another one rather than from the navigation (settings, the admin panel,
 // editing the profile...): its header is the way back to `parent`.
@@ -21,7 +22,7 @@ export function SubPageLayout({
 
   return (
     <div className="min-h-page bg-app-bg">
-      <header className="sticky top-0 z-10 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
+      <PinnedHeader>
         <div className="flex h-16 items-center px-6 md:px-10">
           <Link
             to={parent}
@@ -38,7 +39,7 @@ export function SubPageLayout({
             <span className="translate-y-[1px]">{t("common.back")}</span>
           </Link>
         </div>
-      </header>
+      </PinnedHeader>
 
       <main className="mx-auto max-w-3xl px-6 py-8 md:px-10">
         {title && <h1 className="text-2xl font-bold text-ink">{title}</h1>}

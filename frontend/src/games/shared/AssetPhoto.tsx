@@ -22,6 +22,13 @@ type View = { scale: number; translate: Point }
 const IDENTITY_VIEW: View = { scale: 1, translate: { x: 0, y: 0 } }
 const WHEEL_ZOOM_SENSITIVITY = 0.0015
 
+// A drag counts as a swipe past this distance, and only when it's clearly horizontal.
+const SWIPE_MIN_PX = 50
+const SWIPE_HORIZONTAL_RATIO = 1.5
+// Slightly above MIN_SCALE: a pinch back out rarely lands on exactly 1, and a zoom too small to
+// notice shouldn't silently disable swiping.
+const SWIPE_MAX_SCALE = 1.05
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
@@ -44,6 +51,7 @@ export function AssetPhoto({
   alt,
   overlay,
   onReadyChange,
+  onSwipe,
 }: {
   src: string
   alt: string
@@ -56,6 +64,9 @@ export function AssetPhoto({
   // (imageLoading.ts), so a photo that never arrives holds this back for a few attempts rather
   // than resolving on the first hiccup.
   onReadyChange?: (ready: boolean) => void
+  // A horizontal swipe while not zoomed in (zoomed in, the same drag pans the photo instead).
+  // Swiping left asks for the next photo, right for the previous one, as in any gallery.
+  onSwipe?: (direction: "next" | "prev") => void
 }) {
   // Load/timeout/retry lives in the shared hook - see its docstring for why an <img> alone can
   // sit on a spinner forever, and why a retry has to remount the element via `imgKey`.
@@ -96,6 +107,7 @@ export function AssetPhoto({
   // .../Move callback. usePointerGestures owns pointer capture/classification; this component owns
   // what a drag/pinch actually does to translate+scale.
   const dragStartTranslateRef = useRef<Point>({ x: 0, y: 0 })
+  const dragStartPointRef = useRef<Point>({ x: 0, y: 0 })
   const pinchStartRef = useRef<{
     startDistance: number
     startScale: number
@@ -137,7 +149,8 @@ export function AssetPhoto({
   })
 
   const gesture = usePointerGestures({
-    onDragStart: () => {
+    onDragStart: (point) => {
+      dragStartPointRef.current = point
       dragStartTranslateRef.current = viewRef.current.translate
     },
     onDragMove: (point, startPoint) => {
@@ -149,6 +162,16 @@ export function AssetPhoto({
           y: dragStartTranslateRef.current.y + (point.y - startPoint.y),
         }),
       })
+    },
+    onDragEnd: (point, moved, cancelled) => {
+      // An infinite `moved` is the finger left over from a pinch (usePointerGestures.ts), not a
+      // drag of its own.
+      if (cancelled || !Number.isFinite(moved) || viewRef.current.scale > SWIPE_MAX_SCALE) return
+      const dx = point.x - dragStartPointRef.current.x
+      const dy = point.y - dragStartPointRef.current.y
+      if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * SWIPE_HORIZONTAL_RATIO)
+        return
+      onSwipe?.(dx < 0 ? "next" : "prev")
     },
     onPinchStart: (a, b) => {
       const rect = containerRef.current!.getBoundingClientRect()

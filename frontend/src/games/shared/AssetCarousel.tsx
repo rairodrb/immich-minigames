@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useEffectEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import { assetThumbnailUrl } from "../../api/games"
@@ -30,8 +30,29 @@ export function AssetCarousel({
   const showArrows = assetIds.length > 1
   const isFirst = index === 0
   const isLast = index === assetIds.length - 1
-  const goPrev = () => onIndexChange(Math.max(index - 1, 0))
-  const goNext = () => onIndexChange(Math.min(index + 1, assetIds.length - 1))
+  const goPrev = () => {
+    if (!isFirst) onIndexChange(index - 1)
+  }
+  const goNext = () => {
+    if (!isLast) onIndexChange(index + 1)
+  }
+
+  // Left/right arrow keys, from anywhere on the page. A focused control with its own use for them
+  // (Dateguessr's ruler, the map) calls preventDefault and keeps them; with a modifier they're
+  // browser shortcuts (Alt+Left goes back).
+  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
+    if (e.target instanceof Element && e.target.closest("input, textarea, select")) return
+    if (document.querySelector("dialog[open]")) return
+    if (e.key === "ArrowLeft") goPrev()
+    else goNext()
+  })
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => onKeyDown(e)
+    window.addEventListener("keydown", handler)
+    return () => window.removeEventListener("keydown", handler)
+  }, [])
 
   // Warms the browser's HTTP cache for every other photo in the round while the player looks at
   // index 0 (this component always mounts with a fresh `key={round.id}`, so index really is 0 at
@@ -50,7 +71,14 @@ export function AssetCarousel({
 
   return (
     <div className="relative h-full w-full">
-      {assetId && <AssetPhoto key={assetId} src={assetThumbnailUrl(assetId)} alt={alt} />}
+      {assetId && (
+        <AssetPhoto
+          key={assetId}
+          src={assetThumbnailUrl(assetId)}
+          alt={alt}
+          onSwipe={(direction) => (direction === "next" ? goNext() : goPrev())}
+        />
+      )}
       {showArrows && (
         <>
           <button
