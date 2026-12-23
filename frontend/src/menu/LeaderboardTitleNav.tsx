@@ -30,14 +30,16 @@ export function LeaderboardTitleNav({
   const go = (href: string) => navigate(href, { replace: true })
 
   return (
-    <div className="mt-2 flex flex-col gap-0.5">
+    <div className="mt-1 flex flex-col gap-0.5">
       <CycleNav
         prevLabel={t("leaderboard.nav.previousGame")}
         nextLabel={t("leaderboard.nav.nextGame")}
         onPrev={() => go(nav.prevCategoryHref)}
         onNext={() => go(nav.nextCategoryHref)}
       >
-        <h2 className="truncate text-xl font-bold text-ink">{t(nav.category.titleKey)}</h2>
+        <h2 className="truncate text-2xl font-bold text-ink md:text-3xl">
+          {t(nav.category.titleKey)}
+        </h2>
       </CycleNav>
       <CycleNav
         prevLabel={t("leaderboard.nav.previousMode")}

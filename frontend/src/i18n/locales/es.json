@@ -81,6 +81,8 @@
     "streak_other": "Racha de {{count}} días",
     "streakPending": "Juega un daily hoy para mantenerla",
     "leaderboard": {
+      "answerPerson": "Persona del día",
+      "answerAlbum": "Álbum del día",
       "previousDay": "Día anterior",
       "nextDay": "Día siguiente",
       "streak": "Racha de {{count}} días"
@@ -112,6 +114,7 @@
   },
   "leaderboard": {
     "title": "Clasificación",
+    "you": "Tú",
     "nav": {
       "previousGame": "Juego anterior",
       "nextGame": "Juego siguiente",

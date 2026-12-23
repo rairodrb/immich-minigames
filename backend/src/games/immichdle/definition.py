@@ -2,7 +2,9 @@
 needing Immich-ML for their similarity clue."""
 
 from typing import Any
+from uuid import UUID
 
+from games.daily import DailyAnswer
 from games.definition import BuildContext, GameDefinition, ModeDefinition
 from games.immichdle import daily
 from games.immichdle.albumdle import AlbumdleGame, AlbumdleRound
@@ -16,11 +18,19 @@ def _build_kwargs(ctx: BuildContext) -> dict[str, Any]:
     return {"immich_service": ctx.content, "ml_service": ctx.ml}
 
 
+def _daily_person(spec: dict[str, Any]) -> DailyAnswer:
+    return DailyAnswer("person", UUID(spec["target"]["id"]), spec["target"]["name"])
+
+
+def _daily_album(spec: dict[str, Any]) -> DailyAnswer:
+    return DailyAnswer("album", UUID(spec["target"]["id"]), spec["target"]["name"])
+
+
 DEFINITION = GameDefinition(
     game_type=GAME_TYPE,
     modes={
-        MODE_PERSON: ModeDefinition(PersondleGame, PersondleRound, _build_kwargs, daily),
-        MODE_ALBUM: ModeDefinition(AlbumdleGame, AlbumdleRound, _build_kwargs, daily),
+        MODE_PERSON: ModeDefinition(PersondleGame, PersondleRound, _build_kwargs, daily, _daily_person),
+        MODE_ALBUM: ModeDefinition(AlbumdleGame, AlbumdleRound, _build_kwargs, daily, _daily_album),
     },
     setting_specs=SETTING_SPECS,
     daily_setting_specs=DAILY_SETTING_SPECS,

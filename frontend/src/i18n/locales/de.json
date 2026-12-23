@@ -81,6 +81,8 @@
     "streak_other": "{{count}}-Tage-Serie",
     "streakPending": "Spiele heute ein Daily, um sie zu halten",
     "leaderboard": {
+      "answerPerson": "Person des Tages",
+      "answerAlbum": "Album des Tages",
       "previousDay": "Vorheriger Tag",
       "nextDay": "Nächster Tag",
       "streak": "{{count}}-Tage-Serie"
@@ -112,6 +114,7 @@
   },
   "leaderboard": {
     "title": "Rangliste",
+    "you": "Sie",
     "nav": {
       "previousGame": "Vorheriges Spiel",
       "nextGame": "Nächstes Spiel",

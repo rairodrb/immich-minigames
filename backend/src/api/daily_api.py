@@ -60,13 +60,13 @@ def create_daily_game(
 def get_daily_leaderboard(
     game_type: str,
     mode: str,
+    user: Annotated[UserModel, Depends(get_current_user)],
     scores_service: Annotated[ScoresService, Depends(get_scores_service)],
     date_: Annotated[date | None, Query(alias="date")] = None,
 ) -> DailyLeaderboardOut:
-    # No auth dependency of its own, but the default-deny middleware now requires a session for
-    # every route regardless - this route just never needed one on top of that.
     # Defaults to today; a date with no challenge for this (game_type, mode) just reads empty.
     today = clock.today()
     challenge_date = date_ or today
     entries = scores_service.get_daily_leaderboard(game_type, mode, challenge_date)
-    return DailyLeaderboardOut.from_entries(challenge_date, today, entries)
+    answer = scores_service.get_daily_answer(game_type, mode, challenge_date, user.id)
+    return DailyLeaderboardOut.from_entries(challenge_date, today, entries, answer)

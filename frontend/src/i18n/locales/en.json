@@ -81,6 +81,8 @@
     "streak_other": "{{count}}-day streak",
     "streakPending": "Play a daily today to keep it",
     "leaderboard": {
+      "answerPerson": "Person of the day",
+      "answerAlbum": "Album of the day",
       "previousDay": "Previous day",
       "nextDay": "Next day",
       "streak": "{{count}}-day streak"
@@ -112,6 +114,7 @@
   },
   "leaderboard": {
     "title": "Leaderboard",
+    "you": "You",
     "nav": {
       "previousGame": "Previous game",
       "nextGame": "Next game",

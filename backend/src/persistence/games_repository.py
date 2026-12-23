@@ -7,7 +7,7 @@ has to duplicate a SELECT/UPDATE shape the others already need.
 
 from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import Row, func, or_, select, tuple_
@@ -126,6 +126,11 @@ class GameRepository:
             )
         ).scalar_one_or_none()
 
+    def daily_spec(self, challenge_id: UUID) -> dict[str, Any]:
+        return self._session.execute(
+            select(DailyChallengeModel.spec).where(DailyChallengeModel.id == challenge_id)
+        ).scalar_one()
+
     def daily_leaderboard_rows(self, challenge_id: UUID) -> Sequence[Row]:
         best_score = func.max(GameModel.score).label("best_score")
         stmt = (
@@ -226,6 +231,18 @@ class GameRepository:
         return (
             self._session.execute(
                 select(GameModel.id).where(GameModel.daily_challenge_id == challenge_id, GameModel.user_id == user_id)
+            ).scalar_one_or_none()
+            is not None
+        )
+
+    def has_finished_challenge(self, challenge_id: UUID, user_id: UUID) -> bool:
+        return (
+            self._session.execute(
+                select(GameModel.id).where(
+                    GameModel.daily_challenge_id == challenge_id,
+                    GameModel.user_id == user_id,
+                    GameModel.finished.is_(True),
+                )
             ).scalar_one_or_none()
             is not None
         )

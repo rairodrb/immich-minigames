@@ -525,3 +525,58 @@ class TestGetDailyLeaderboard:
         entries = scores_service.get_daily_leaderboard(IMMICHDLE_TYPE, MODE_PERSON, day1, today=day2)
 
         assert [e.streak for e in entries] == [None]
+
+
+class TestGetDailyAnswer:
+    @pytest.fixture
+    def challenge_day(self, daily_games_service, daily_settings_service, auth_service):
+        """A day whose persondle one account has started but not finished."""
+        daily_settings_service.update_settings(IMMICHDLE_TYPE, MODE_PERSON, enabled=True)
+        day = _next_date()
+        user = _register_user(auth_service)
+        game = daily_games_service.create_daily_game(
+            game_type=IMMICHDLE_TYPE, mode=MODE_PERSON, user_id=user.id, today=day
+        )
+        return day, user, game
+
+    def test_hidden_until_the_account_finishes_it(self, challenge_day, scores_service, db_session, auth_service):
+        day, user, game = challenge_day
+        someone_else = _register_user(auth_service)
+
+        def answer_for(account):
+            return scores_service.get_daily_answer(IMMICHDLE_TYPE, MODE_PERSON, day, account.id, today=day)
+
+        assert answer_for(user) is None
+        db_session.get(GameModel, game.id).finished = True
+        db_session.commit()
+
+        answer = answer_for(user)
+        assert (answer.kind, answer.id, answer.name) == ("person", game.target.id, game.target.name)
+        assert answer_for(someone_else) is None
+
+    def test_shown_to_everyone_once_the_day_is_over(self, challenge_day, scores_service, auth_service):
+        day, _, game = challenge_day
+        someone_else = _register_user(auth_service)
+
+        answer = scores_service.get_daily_answer(
+            IMMICHDLE_TYPE, MODE_PERSON, day, someone_else.id, today=day + timedelta(days=1)
+        )
+
+        assert answer.id == game.target.id
+
+    def test_a_day_that_has_not_come_yet_stays_hidden(self, challenge_day, scores_service, auth_service):
+        day, _, _ = challenge_day
+        someone_else = _register_user(auth_service)
+
+        assert (
+            scores_service.get_daily_answer(
+                IMMICHDLE_TYPE, MODE_PERSON, day, someone_else.id, today=day - timedelta(days=1)
+            )
+            is None
+        )
+
+    def test_none_without_a_challenge_or_for_a_mode_without_a_single_answer(self, scores_service, auth_service):
+        user = _register_user(auth_service)
+
+        assert scores_service.get_daily_answer(IMMICHDLE_TYPE, MODE_PERSON, _next_date(), user.id) is None
+        assert scores_service.get_daily_answer(WHOS_THAT_PERSON_TYPE, MODE_NAMED_FACES, _next_date(), user.id) is None

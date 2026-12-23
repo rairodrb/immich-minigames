@@ -11,6 +11,7 @@ from typing import Literal
 from uuid import UUID
 
 import clock
+from games.daily import DailyAnswer
 from games.registry import GAMES
 from persistence.games_repository import GameRepository
 from services.errors import UnsupportedGameError
@@ -138,6 +139,26 @@ class ScoresService:
             )
             for rank, (user_id, username, skin_person_id, score) in enumerate(rows, start=1)
         ]
+
+    def get_daily_answer(
+        self, game_type: str, mode: str, challenge_date: date, user_id: UUID, today: date | None = None
+    ) -> DailyAnswer | None:
+        """What that day's challenge asked everyone to guess - None for a mode without a single
+        answer, for a day without a challenge, and while telling `user_id` would spoil it: they
+        haven't finished that challenge and its day isn't over (or, with the next day's challenge
+        already generated, hasn't come)."""
+        mode_definition = GAMES.get((game_type, mode))
+        if mode_definition is None:
+            raise UnsupportedGameError(f"unsupported game/mode: {game_type}/{mode}")
+        if mode_definition.daily_answer is None:
+            return None
+        challenge_id = self._repository.daily_challenge_id(game_type, mode, challenge_date)
+        if challenge_id is None:
+            return None
+        is_over = challenge_date < (today or clock.today())
+        if not is_over and not self._repository.has_finished_challenge(challenge_id, user_id):
+            return None
+        return mode_definition.daily_answer(self._repository.daily_spec(challenge_id))
 
     def get_recent_games(self, user_id: UUID, limit: int = 5) -> list[RecentGame]:
         """ "Ver juegos" profile modal - a logged-in player's last `limit` games that

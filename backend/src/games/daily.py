@@ -5,10 +5,20 @@ implementation is the `<game>/daily.py` module itself (its three top-level funct
 instance - games/definition.py's `ModeDefinition.daily` holds the module directly.
 """
 
-from typing import Any, Protocol
+from dataclasses import dataclass
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from games.ports import ContentQueries, SimilarityQueries
+
+
+@dataclass(frozen=True)
+class DailyAnswer:
+    """What everyone had to guess in a daily whose whole game is a single mystery target."""
+
+    kind: Literal["person", "album"]
+    id: UUID
+    name: str
 
 
 class DailySupport(Protocol):

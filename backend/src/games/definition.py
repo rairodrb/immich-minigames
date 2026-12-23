@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from games.base import BaseGame, BaseRound
-from games.daily import DailySupport
+from games.daily import DailyAnswer, DailySupport
 from games.ports import ContentQueries, SimilarityQueries
 from games.report_spec import ReportReason
 from games.settings_spec import SettingSpec
@@ -36,6 +36,8 @@ class ModeDefinition:
     build_kwargs: Callable[[BuildContext], dict[str, Any]]
     # This mode's `games/<game>/daily.py` module, or None if it isn't offered as a daily.
     daily: DailySupport | None = None
+    # Reads the answer out of a daily spec, for a mode with a single one per day - None otherwise.
+    daily_answer: Callable[[dict[str, Any]], DailyAnswer] | None = None
 
 
 @dataclass(frozen=True)

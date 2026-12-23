@@ -1175,6 +1175,21 @@ export interface components {
     CurrentGameOut: {
       game: components["schemas"]["GameOut"] | null
     }
+    /** DailyAnswerOut */
+    DailyAnswerOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "person" | "album"
+      /** Name */
+      name: string
+    }
     /** DailyAvailableNotificationOut */
     DailyAvailableNotificationOut: {
       /**
@@ -1210,6 +1225,7 @@ export interface components {
     }
     /** DailyLeaderboardOut */
     DailyLeaderboardOut: {
+      answer: components["schemas"]["DailyAnswerOut"] | null
       /**
        * Date
        * Format: date

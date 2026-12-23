@@ -20,4 +20,8 @@ export interface DailyLeaderboardEntryOut extends LeaderboardEntryOut {
 
 // - today: The server's current day (YYYY-MM-DD) whatever `date` was asked for - the browser's own
 //   date can be a different day than the server's daily reset when the two sit in different zones.
+// - answer: The day's mystery person/album (Immichdle's modes only) - null while it would spoil it
+//   for this account.
 export type DailyLeaderboardOut = Schemas["DailyLeaderboardOut"]
+
+export type DailyAnswerOut = Schemas["DailyAnswerOut"]

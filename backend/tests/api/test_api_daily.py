@@ -100,6 +100,7 @@ class TestGetDailyLeaderboard:
 
         assert response.status_code == 200
         assert response.json()["entries"] == []
+        assert response.json()["answer"] is None
 
     def test_defaults_to_today(self, logged_client, db_session):
         _enable(db_session)
