@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, renderHook } from "@testing-library/react"
 
-import { useImageLoad } from "./imageLoading"
+import { prefetchInOrder, useImageLoad } from "./imageLoading"
 import {
   IMAGE_TIMEOUT_MS,
   MAX_IMAGE_ATTEMPTS,
@@ -268,5 +268,47 @@ describe("useImageLoad", () => {
 
     expect(result.current.status).toBe("loading")
     expect(result.current.imgKey).not.toBe(failedKey)
+  })
+})
+
+describe("prefetchInOrder", () => {
+  let images: { src: string; onload?: () => void; onerror?: () => void }[]
+
+  beforeEach(() => {
+    images = []
+    vi.stubGlobal(
+      "Image",
+      class {
+        src = ""
+        constructor() {
+          images.push(this)
+        }
+      },
+    )
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const requested = () => images.map((img) => img.src)
+
+  it.each(["onload", "onerror"] as const)("holds the rest until the first one's %s", (event) => {
+    prefetchInOrder(["a", "b", "c"])
+    expect(requested()).toEqual(["a"])
+
+    images[0]![event]!()
+    expect(requested()).toEqual(["a", "b", "c"])
+  })
+
+  it("requests nothing more once called off", () => {
+    const cancel = prefetchInOrder(["a", "b"])
+    cancel()
+    images[0]!.onload!()
+    expect(requested()).toEqual(["a"])
+  })
+
+  it("does nothing without photos", () => {
+    prefetchInOrder([])
+    expect(requested()).toEqual([])
   })
 })

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useReducer, useRef } from "react"
 
 import type { GameOut, PlayRoundOut, RoundOut } from "../../api/types/common"
+import { prefetchInOrder } from "./imageLoading"
 import { useGameSession } from "./useGameSession"
 
 // Only the fields that stay live for the whole game. The full GameOut also carries `rounds`, but
@@ -107,6 +108,9 @@ interface UseRoundGameConfig<TRound extends RoundOut, TGuess> {
   // Resets the component-owned guess input whenever a fresh round becomes active (game start and
   // each auto-advance).
   onNewRound: () => void
+  // The fullscreen photos a round shows, the one it opens with first. The next round's are fetched
+  // while the current one's result is still on screen.
+  roundPhotoUrls?: (round: TRound) => string[]
   // See useGameSession's own docstring for what this changes.
   daily?: boolean
 }
@@ -118,6 +122,7 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
   isRound,
   playRound,
   onNewRound,
+  roundPhotoUrls,
   daily = false,
 }: UseRoundGameConfig<TRound, TGuess>) {
   const [{ game, round, pendingNextRound, phase, answeredRounds }, dispatch] = useReducer(
@@ -231,6 +236,14 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
     const timer = setTimeout(() => onRevealHoldElapsed(), revealHoldMs)
     return () => clearTimeout(timer)
   }, [phase, revealHoldMs])
+
+  // Advancing clears pendingNextRound, so the cleanup hands loading over to the round's own screen.
+  const prefetchRound = useEffectEvent((next: TRound) =>
+    prefetchInOrder(roundPhotoUrls?.(next) ?? []),
+  )
+  useEffect(() => {
+    if (pendingNextRound) return prefetchRound(pendingNextRound)
+  }, [pendingNextRound])
 
   return {
     screen,

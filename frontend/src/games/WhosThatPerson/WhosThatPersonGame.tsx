@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { playRound } from "../../api/games"
+import { assetThumbnailUrl, playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
 import type { RoundOut } from "../../api/types/common"
 import type { WhosThatPersonRoundOut } from "../../api/types/whosThatPerson"
@@ -63,6 +63,7 @@ export function WhosThatPersonGame({ daily = false }: GameComponentProps) {
       setGuesses({})
       setActiveFaceId(null)
     },
+    roundPhotoUrls: (next) => [assetThumbnailUrl(next.asset_id)],
     daily,
   })
 

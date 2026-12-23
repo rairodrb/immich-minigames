@@ -14,6 +14,27 @@ export function prefetchImage(url: string): void {
   img.src = url
 }
 
+// Prefetches a round that isn't on screen yet: its first photo alone, and the rest only once that
+// one settles - on a slow connection they'd otherwise share the bandwidth of the only photo the
+// round needs to start. Returns a function that calls off whatever hasn't been requested yet; a
+// request already under way is left to finish, since the <img> about to show it picks it up.
+export function prefetchInOrder(urls: string[]): () => void {
+  const [first, ...rest] = urls
+  if (first === undefined) return () => {}
+  let cancelled = false
+  const prefetchRest = () => {
+    if (!cancelled) rest.forEach(prefetchImage)
+  }
+  const img = new Image()
+  img.decoding = "async"
+  img.onload = prefetchRest
+  img.onerror = prefetchRest
+  img.src = first
+  return () => {
+    cancelled = true
+  }
+}
+
 export type ImageLoadStatus = RetryStatus
 
 export interface ImageLoad {

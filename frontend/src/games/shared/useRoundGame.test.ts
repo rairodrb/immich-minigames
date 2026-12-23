@@ -461,3 +461,33 @@ describe("finishing a game", () => {
     ])
   })
 })
+
+describe("next round's photos", () => {
+  it("are requested during the reveal, before the round is on screen", async () => {
+    const requested: string[] = []
+    vi.stubGlobal(
+      "Image",
+      class {
+        set src(url: string) {
+          requested.push(url)
+        }
+      },
+    )
+    try {
+      const env = await freshEnv()
+      env.getCurrentGame.mockResolvedValue(null)
+      env.createGame.mockResolvedValue(gameOut([round("r1")]))
+      const cfg = config({ roundPhotoUrls: (r: TimelineRoundOut) => [r.card_id] })
+
+      const { result } = env.renderHook(() => env.useRoundGame(cfg))
+      await env.act(() => result.current.startGame())
+      expect(requested).toEqual([])
+
+      await env.act(() => result.current.submitGuess({ slot: 0 }))
+      expect(result.current.round?.id).toBe("r1")
+      expect(requested).toEqual(["asset-r2"])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

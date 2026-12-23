@@ -106,6 +106,8 @@ export function TimelineGame({ daily = false }: GameComponentProps) {
       setSelectedSlot(null)
       dispatchFly({ type: "newRound" })
     },
+    // A person's face is a small thumbnail with its own loading queue - only photos are worth it.
+    roundPhotoUrls: (next) => (next.card_name === null ? [assetThumbnailUrl(next.card_id)] : []),
     daily,
   })
 

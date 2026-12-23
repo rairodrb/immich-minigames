@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { playRound } from "../../api/games"
+import { assetThumbnailUrl, playRound } from "../../api/games"
 import { GameType } from "../../api/types/common"
 import type { Mode, PlayRoundIn, RoundOut } from "../../api/types/common"
 import type { GuessrRoundOut } from "../../api/types/guessr"
@@ -88,6 +88,7 @@ export function GuessrGameScreen<TRound extends GuessrRoundOut>({
       onNewRound()
       setAssetIndex(0)
     },
+    roundPhotoUrls: (next) => next.asset_ids.map((id) => assetThumbnailUrl(id)),
     daily,
   })
 

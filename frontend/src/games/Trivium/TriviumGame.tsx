@@ -88,6 +88,8 @@ export function TriviumGame({ daily = false }: GameComponentProps) {
     isRound: isTriviumRound,
     playRound: (gameId, roundId, guess) => playRound(gameId, roundId, guess),
     onNewRound: () => dispatchReveal({ type: "newRound" }),
+    roundPhotoUrls: ({ media }) =>
+      media.kind === "asset" && media.asset_id ? [assetThumbnailUrl(media.asset_id)] : [],
     daily,
   })
 
