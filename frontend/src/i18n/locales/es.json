@@ -301,10 +301,12 @@
   "timeline": {
     "title": "Timeline",
     "modes": {
-      "arcade": "Arcade"
+      "pictures": "Fotos",
+      "persons": "Personas"
     },
     "start": {
-      "description": "Inserta cada foto nueva en el lugar correcto de la línea de tiempo. Un error termina la partida."
+      "pictures": "Inserta cada foto nueva en el lugar correcto de la línea de tiempo. Un error termina la partida.",
+      "persons": "Inserta a cada persona nueva en el lugar correcto según su fecha de nacimiento. Un error termina la partida."
     },
     "photoViewer": "Foto",
     "confirmSlot": "Confirmar posición",
@@ -325,6 +327,7 @@
     "modes": {
       "birthday": "Cumpleaños",
       "photos": "Fotos",
+      "persons": "Personas",
       "location": "Ubicación",
       "mixed": "Mixto"
     },
@@ -341,7 +344,8 @@
       "locationCountry": "¿En qué **país** fue tomada esta foto?",
       "locationCity": "¿En qué **ciudad** fue tomada esta foto?",
       "mixedFaceToName": "¿Cómo **se llama** esta persona?",
-      "mixedNameToFace": "¿Quién es **{{name}}?**"
+      "mixedNameToFace": "¿Quién es **{{name}}?**",
+      "personNamePart": "¿Qué parte **falta** en este nombre? **{{name}}**"
     },
     "result": {
       "correct": "¡Correcto!",

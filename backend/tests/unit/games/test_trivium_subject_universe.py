@@ -21,6 +21,7 @@ from games.trivium.questions.location_city import LocationCityQuestion
 from games.trivium.questions.location_country import LocationCountryQuestion
 from games.trivium.questions.mixed_face_to_name import MixedFaceToNameQuestion
 from games.trivium.questions.mixed_name_to_face import MixedNameToFaceQuestion
+from games.trivium.questions.person_name_part import PersonNamePartQuestion
 from games.trivium.questions.photos_first_asset_year import PhotosFirstAssetYearQuestion
 from games.trivium.questions.photos_together import PhotosTogetherQuestion
 from games.trivium.questions.photos_total_assets import PhotosTotalAssetsQuestion
@@ -187,12 +188,13 @@ class TestReportedPeopleAcrossPools:
     keep them out of *every* alternative, not just the subject."""
 
     def _people(self) -> tuple[list[Person], Person]:
-        people = [_person(f"P{i}", asset_count=10 * (i + 1)) for i in range(6)]
-        reported = _person("Reported", asset_count=1_000)
+        people = [_person(f"Name{i} Surname{i}", asset_count=10 * (i + 1)) for i in range(6)]
+        reported = _person("Reported Reported2", asset_count=1_000)
         return [*people, reported], reported
 
     @pytest.mark.parametrize(
-        "question_type", [MixedFaceToNameQuestion(), MixedNameToFaceQuestion(), PhotosTotalAssetsQuestion()]
+        "question_type",
+        [MixedFaceToNameQuestion(), MixedNameToFaceQuestion(), PersonNamePartQuestion(), PhotosTotalAssetsQuestion()],
     )
     def test_types_sampling_only_get_persons_never_show_a_reported_person(self, question_type) -> None:
         people, reported = self._people()
@@ -200,7 +202,7 @@ class TestReportedPeopleAcrossPools:
 
         for question in _run(question_type, service):
             assert question is not None
-            assert reported.name not in repr(question.alternatives)
+            assert "Reported" not in repr(question.alternatives)
 
     def test_photos_together_never_offers_a_reported_person(self) -> None:
         people, reported = self._people()

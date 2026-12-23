@@ -46,5 +46,7 @@ class GameDefinition:
     setting_specs: dict[str, list[SettingSpec]]
     # Extra settings that only apply to this game's daily challenges, shared by every mode.
     daily_setting_specs: list[SettingSpec] = field(default_factory=list)
+    # The same, for one that only some modes have, keyed by mode.
+    mode_daily_setting_specs: dict[str, list[SettingSpec]] = field(default_factory=dict)
     # Open-report reasons that keep an entity out of a mode's content, keyed by mode.
     report_exclusions: dict[str, frozenset[ReportReason]] = field(default_factory=dict)

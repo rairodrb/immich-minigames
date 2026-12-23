@@ -40,7 +40,11 @@ GAME_SETTING_SPECS: dict[tuple[str, str], list[SettingSpec]] = {
 
 # A daily plays with the same knobs as a normal game of that mode, plus the game's daily-only ones.
 DAILY_SETTING_SPECS: dict[tuple[str, str], list[SettingSpec]] = {
-    (game.game_type, mode): [*game.setting_specs.get(mode, []), *game.daily_setting_specs]
+    (game.game_type, mode): [
+        *game.setting_specs.get(mode, []),
+        *game.daily_setting_specs,
+        *game.mode_daily_setting_specs.get(mode, []),
+    ]
     for game in DEFINITIONS
     for mode in game.modes
 }

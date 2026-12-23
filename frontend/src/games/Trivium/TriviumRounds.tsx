@@ -18,6 +18,7 @@ import {
   PERSON_ALTERNATIVE_KINDS,
   QUESTION_TEXT_KEYS,
   formatAlternative,
+  questionName,
   questionSegments,
 } from "./questionText"
 import { TriviumBoard } from "./TriviumBoard"
@@ -31,7 +32,7 @@ function isTriviumRound(round: RoundOut): round is TriviumRoundOut {
 
 // Which entity (if any) "Ver en Immich"/"Reportar" apply to, per question_kind - the round's own
 // media is the obvious choice when there is one (an asset for location_*, the subject's face for
-// birthday_*/photos_together/mixed_face_to_name). photos_total_assets/mixed_name_to_face have no
+// birthday_*/photos_together/mixed_face_to_name/person_name_part). photos_total_assets/mixed_name_to_face have no
 // media of their own (params has no {persona} either for the former) - the correct alternative is
 // the next best single, unambiguous entity to report a name/face mismatch against.
 function entityFor(round: TriviumRoundOut): { kind: "asset" | "person"; id: string } | null {
@@ -67,8 +68,9 @@ export function TriviumRounds({ game, onBack }: RoundsComponentProps) {
   const { round, index, total, prev, next } = stepper
 
   const questionTextKey = QUESTION_TEXT_KEYS[round.question_kind]
-  const params = round.params as unknown as PersonRef
-  const questionText = questionTextKey ? t(questionTextKey, { name: params.person_name }) : ""
+  const questionText = questionTextKey
+    ? t(questionTextKey, { name: questionName(round.params) })
+    : ""
 
   const personThumbnailSrc =
     round.media.kind === "person_thumbnail" && round.media.person_id

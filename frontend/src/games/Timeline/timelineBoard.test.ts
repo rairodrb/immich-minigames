@@ -2,15 +2,22 @@ import { describe, expect, it } from "vitest"
 import { GameType } from "../../api/types/common"
 import type { RoundOut } from "../../api/types/common"
 import type { TimelineCardOut } from "../../api/types/timeline"
-import { adjustedMarkerSlot, insertCard, isTimelineRound, toTrackCard } from "./timelineBoard"
+import {
+  adjustedMarkerSlot,
+  cardImageUrl,
+  cardKind,
+  insertCard,
+  isTimelineRound,
+  toTrackCard,
+} from "./timelineBoard"
 
-const card = (id: string, date: string): TimelineCardOut => ({ asset_id: id, date })
+const card = (id: string, date: string): TimelineCardOut => ({ id, name: null, date })
 
 const board: TimelineCardOut[] = [card("a", "2001-01-01"), card("b", "2010-01-01")]
 
 describe("insertCard", () => {
   it("inserts at the front", () => {
-    expect(insertCard(board, 0, card("new", "1990-01-01")).map((c) => c.asset_id)).toEqual([
+    expect(insertCard(board, 0, card("new", "1990-01-01")).map((c) => c.id)).toEqual([
       "new",
       "a",
       "b",
@@ -18,7 +25,7 @@ describe("insertCard", () => {
   })
 
   it("inserts in the middle", () => {
-    expect(insertCard(board, 1, card("new", "2005-01-01")).map((c) => c.asset_id)).toEqual([
+    expect(insertCard(board, 1, card("new", "2005-01-01")).map((c) => c.id)).toEqual([
       "a",
       "new",
       "b",
@@ -26,9 +33,11 @@ describe("insertCard", () => {
   })
 
   it("inserts past the last card when the slot equals the board length", () => {
-    expect(
-      insertCard(board, board.length, card("new", "2020-01-01")).map((c) => c.asset_id),
-    ).toEqual(["a", "b", "new"])
+    expect(insertCard(board, board.length, card("new", "2020-01-01")).map((c) => c.id)).toEqual([
+      "a",
+      "b",
+      "new",
+    ])
   })
 
   it("inserts into an empty board", () => {
@@ -67,10 +76,25 @@ describe("isTimelineRound", () => {
 })
 
 describe("toTrackCard", () => {
-  it("renames the wire field to the track's own", () => {
+  it("carries what the card shows", () => {
     expect(toTrackCard(card("asset-1", "2001-01-01"))).toEqual({
-      assetId: "asset-1",
+      id: "asset-1",
+      name: null,
       date: "2001-01-01",
     })
+  })
+})
+
+describe("cardKind / cardImageUrl", () => {
+  it("treats a card without a name as a photo", () => {
+    expect(cardKind({ name: null })).toBe("asset")
+    expect(cardImageUrl({ id: "a", name: null }, "thumbnail")).toBe(
+      "/api/v1/assets/a/thumbnail?size=thumbnail",
+    )
+  })
+
+  it("treats a card with a name as a person", () => {
+    expect(cardKind({ name: "Ana" })).toBe("person")
+    expect(cardImageUrl({ id: "p", name: "Ana" }, "thumbnail")).toBe("/api/v1/people/p/thumbnail")
   })
 })

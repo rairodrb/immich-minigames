@@ -18,7 +18,7 @@ from games.immichdle import MODE_PERSON
 from games.more_or_less import GAME_TYPE as MORE_OR_LESS_TYPE
 from games.more_or_less import MODE_ALBUM_ASSETS, MODE_PERSON_ASSETS, MODE_PERSON_BIRTH_DATE
 from games.timeline import GAME_TYPE as TIMELINE_TYPE
-from games.timeline import MODE_ARCADE as TIMELINE_MODE_ARCADE
+from games.timeline import MODE_PICTURES as TIMELINE_MODE_PICTURES
 from games.trivium import GAME_TYPE as TRIVIUM_TYPE
 from games.trivium import MODE_BIRTHDAY as TRIVIUM_MODE_BIRTHDAY
 from games.whos_that_person import GAME_TYPE as WHOS_THAT_PERSON_TYPE
@@ -142,9 +142,9 @@ class TestSpecShapePerGame:
     def test_timeline_cards_chain_length(self, daily_challenge_service, daily_settings_service):
         # The first mode with both chain_length *and* no_repeat_days (see TestExclusionWindow's own
         # timeline test below for that half).
-        daily_settings_service.update_settings(TIMELINE_TYPE, TIMELINE_MODE_ARCADE, values={"chain_length": 10})
+        daily_settings_service.update_settings(TIMELINE_TYPE, TIMELINE_MODE_PICTURES, values={"chain_length": 10})
 
-        challenge = daily_challenge_service.get_or_create_challenge(_next_date(), TIMELINE_TYPE, TIMELINE_MODE_ARCADE)
+        challenge = daily_challenge_service.get_or_create_challenge(_next_date(), TIMELINE_TYPE, TIMELINE_MODE_PICTURES)
 
         assert len(challenge.spec["cards"]) == 11  # chain_length + 1 (the seed card)
         assert "id" in challenge.spec["cards"][0]
@@ -180,8 +180,8 @@ class TestGetOrCreateIsIdempotent:
         # rather than generating a fresh chain.
         d = _next_date()
 
-        first = daily_challenge_service.get_or_create_challenge(d, TIMELINE_TYPE, TIMELINE_MODE_ARCADE)
-        second = daily_challenge_service.get_or_create_challenge(d, TIMELINE_TYPE, TIMELINE_MODE_ARCADE)
+        first = daily_challenge_service.get_or_create_challenge(d, TIMELINE_TYPE, TIMELINE_MODE_PICTURES)
+        second = daily_challenge_service.get_or_create_challenge(d, TIMELINE_TYPE, TIMELINE_MODE_PICTURES)
 
         assert first.id == second.id
         assert first.spec == second.spec
@@ -231,13 +231,13 @@ class TestExclusionWindow:
         # Unlike MoreOrLess just above, Timeline's own content *is* concrete assets, so it keeps
         # the normal no_repeat_days exclusion on top of its chain_length cap.
         daily_settings_service.update_settings(
-            TIMELINE_TYPE, TIMELINE_MODE_ARCADE, values={"chain_length": 10, "no_repeat_days": 3}
+            TIMELINE_TYPE, TIMELINE_MODE_PICTURES, values={"chain_length": 10, "no_repeat_days": 3}
         )
         day1 = _next_date()
         day2 = day1 + timedelta(days=1)
 
-        first = daily_challenge_service.get_or_create_challenge(day1, TIMELINE_TYPE, TIMELINE_MODE_ARCADE)
-        second = daily_challenge_service.get_or_create_challenge(day2, TIMELINE_TYPE, TIMELINE_MODE_ARCADE)
+        first = daily_challenge_service.get_or_create_challenge(day1, TIMELINE_TYPE, TIMELINE_MODE_PICTURES)
+        second = daily_challenge_service.get_or_create_challenge(day2, TIMELINE_TYPE, TIMELINE_MODE_PICTURES)
 
         first_ids = {card["id"] for card in first.spec["cards"]}
         second_ids = {card["id"] for card in second.spec["cards"]}

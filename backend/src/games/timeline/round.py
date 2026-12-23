@@ -10,7 +10,6 @@ from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
-from domain.asset import Asset
 from games.base import BaseRound
 from games.shared.serialization import DictCodec
 
@@ -25,11 +24,8 @@ class CardSnapshot(DictCodec):
 
     id: UUID
     date: date
-
-    @classmethod
-    def of(cls, asset: Asset) -> "CardSnapshot":
-        # Local calendar day, not the UTC day of file_created_at - see domain/asset.py's local_date.
-        return cls(id=asset.id, date=asset.local_date)
+    # Set when the card is a person, who is shown by name; None for a photo.
+    name: str | None = None
 
 
 class TimelineRound(BaseRound):

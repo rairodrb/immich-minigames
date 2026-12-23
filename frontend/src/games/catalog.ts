@@ -186,10 +186,17 @@ export const GAME_CATALOG: CatalogGame[] = [
     gameTitleKey: "timeline.title",
     modes: [
       {
-        mode: Mode.Arcade,
-        modeTitleKey: "timeline.modes.arcade",
+        mode: Mode.Pictures,
+        modeTitleKey: "timeline.modes.pictures",
         component: TimelineGame,
         coverUrl: "/covers/timeline.webp",
+        roundsComponent: TimelineRounds,
+        roundsLayout: "fullscreen",
+      },
+      {
+        mode: Mode.Persons,
+        modeTitleKey: "timeline.modes.persons",
+        component: TimelineGame,
         roundsComponent: TimelineRounds,
         roundsLayout: "fullscreen",
       },
@@ -220,6 +227,14 @@ export const GAME_CATALOG: CatalogGame[] = [
         roundsLayout: "fullscreen",
       },
       {
+        // Same components again - questions about names and faces.
+        mode: Mode.Persons,
+        modeTitleKey: "trivium.modes.persons",
+        component: TriviumGame,
+        roundsComponent: TriviumRounds,
+        roundsLayout: "fullscreen",
+      },
+      {
         // Same components again - always shows an image (see TriviumGame's AssetPhoto branch).
         mode: Mode.Location,
         modeTitleKey: "trivium.modes.location",
@@ -229,9 +244,7 @@ export const GAME_CATALOG: CatalogGame[] = [
         roundsLayout: "fullscreen",
       },
       {
-        // Same components again - the union of every other mode's question kinds plus its own two
-        // (face -> name, name -> face), both already covered by TriviumGame's/TriviumRounds'
-        // existing photo-alternatives grid (see PERSON_ALTERNATIVE_KINDS).
+        // Same components again - the union of every other mode's question kinds.
         mode: Mode.Mixed,
         modeTitleKey: "trivium.modes.mixed",
         component: TriviumGame,

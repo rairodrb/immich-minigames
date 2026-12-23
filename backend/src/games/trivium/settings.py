@@ -4,12 +4,12 @@ services/game_settings_service.py for how they're read/written."""
 
 from games.settings_spec import CHAIN_LENGTH_SPEC, NO_REPEAT_DAYS_SPEC, SettingSpec
 from games.trivium.game import MAX_ROUNDS
-from games.trivium.modes import MODE_BIRTHDAY, MODE_LOCATION, MODE_MIXED, MODE_PHOTOS
+from games.trivium.modes import MODE_BIRTHDAY, MODE_LOCATION, MODE_MIXED, MODE_PERSONS, MODE_PHOTOS
 from games.trivium.round import ANSWER_TIME_SECONDS, MAX_POINTS, MIN_POINTS
 
 # Same knobs for every mode (they all share TriviumGame/TriviumRound - see games/trivium/game.py's
 # module docstring for why there's only one Game/Round pair) - defined once and reused rather than
-# four structurally-identical literal lists.
+# structurally-identical literal lists.
 _MODE_SETTING_SPECS: list[SettingSpec] = [
     SettingSpec("max_points", MAX_POINTS, "int", 1, 1000),
     SettingSpec("min_points", MIN_POINTS, "int", 0, 1000),
@@ -21,6 +21,7 @@ _MODE_SETTING_SPECS: list[SettingSpec] = [
 SETTING_SPECS: dict[str, list[SettingSpec]] = {
     MODE_BIRTHDAY: _MODE_SETTING_SPECS,
     MODE_PHOTOS: _MODE_SETTING_SPECS,
+    MODE_PERSONS: _MODE_SETTING_SPECS,
     MODE_LOCATION: _MODE_SETTING_SPECS,
     MODE_MIXED: _MODE_SETTING_SPECS,
 }

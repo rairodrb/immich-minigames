@@ -1,8 +1,7 @@
 """Registry mapping a Trivium mode to the question types it can ask - see
 games/trivium/questions/base.py's QuestionType: a mode is a *topic*, not a single mechanic, so a
 random type from the mode's list is picked round after round (no memory - the same type can repeat
-back to back). The mixed mode is the union of every other mode's types plus its own two exclusive
-ones (face -> name and name -> face), not a fourth independent list built from scratch."""
+back to back). The mixed mode is the union of every other mode's types."""
 
 import random
 from uuid import UUID
@@ -16,27 +15,24 @@ from games.trivium.questions.location_city import LocationCityQuestion
 from games.trivium.questions.location_country import LocationCountryQuestion
 from games.trivium.questions.mixed_face_to_name import MixedFaceToNameQuestion
 from games.trivium.questions.mixed_name_to_face import MixedNameToFaceQuestion
+from games.trivium.questions.person_name_part import PersonNamePartQuestion
 from games.trivium.questions.photos_first_asset_year import PhotosFirstAssetYearQuestion
 from games.trivium.questions.photos_together import PhotosTogetherQuestion
 from games.trivium.questions.photos_total_assets import PhotosTotalAssetsQuestion
 
 MODE_BIRTHDAY = "birthday"
 MODE_PHOTOS = "photos"
+MODE_PERSONS = "persons"
 MODE_LOCATION = "location"
 MODE_MIXED = "mixed"
 
 MODES: dict[str, list[QuestionType]] = {
     MODE_BIRTHDAY: [BirthYearQuestion(), BirthdayDayMonthQuestion(), BirthdayFullDateQuestion()],
     MODE_PHOTOS: [PhotosTotalAssetsQuestion(), PhotosTogetherQuestion(), PhotosFirstAssetYearQuestion()],
+    MODE_PERSONS: [MixedFaceToNameQuestion(), MixedNameToFaceQuestion(), PersonNamePartQuestion()],
     MODE_LOCATION: [LocationCountryQuestion(), LocationCityQuestion()],
 }
-MODES[MODE_MIXED] = [
-    *MODES[MODE_BIRTHDAY],
-    *MODES[MODE_PHOTOS],
-    *MODES[MODE_LOCATION],
-    MixedFaceToNameQuestion(),
-    MixedNameToFaceQuestion(),
-]
+MODES[MODE_MIXED] = [question_type for question_types in MODES.values() for question_type in question_types]
 
 
 def pick_question(

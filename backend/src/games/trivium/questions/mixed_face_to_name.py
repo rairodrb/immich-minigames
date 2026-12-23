@@ -1,7 +1,8 @@
 """mixed_face_to_name question type - "what's this person's name", subject: a random named person
 shown as a face. Alternatives are 4 real names (never invented) - the correct one plus 3 other
 people's, guaranteed distinct so the correct answer is never ambiguous between two same-named
-people. Exclusive to the mixed mode - see games/trivium/modes.py."""
+people. The kind keeps the name of the mode it was
+born in, since stored rounds carry it."""
 
 import random
 from uuid import UUID

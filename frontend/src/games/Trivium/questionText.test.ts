@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { questionSegments } from "./questionText"
+import { questionName, questionSegments } from "./questionText"
 
 describe("questionSegments", () => {
   it("marks a single bold word", () => {
@@ -42,5 +42,13 @@ describe("questionSegments", () => {
       { word: "then", bold: false },
       { word: "bold", bold: true },
     ])
+  })
+})
+
+describe("questionName", () => {
+  it("is the person's name, or the one with a blank when there is one", () => {
+    expect(questionName({ person_name: "Ana Soto" })).toBe("Ana Soto")
+    expect(questionName({ masked_name: "Juan ____ Pérez" })).toBe("Juan ____ Pérez")
+    expect(questionName({})).toBeUndefined()
   })
 })

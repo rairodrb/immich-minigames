@@ -3,12 +3,12 @@ from datetime import datetime
 from games.guessr import GAME_TYPE as GUESSR_TYPE
 from games.guessr import MODE_DATEGUESSR, MODE_GEOGUESSR
 from games.timeline import GAME_TYPE as TIMELINE_TYPE
-from games.timeline import MODE_ARCADE
+from games.timeline import MODE_PICTURES
 from services.notifications.schedule import active_kinds_for_tick, decide_daily_notification
 
 _GEO = (GUESSR_TYPE, MODE_GEOGUESSR)  # earlier in games/registry.py's order
 _DATE = (GUESSR_TYPE, MODE_DATEGUESSR)
-_TIMELINE = (TIMELINE_TYPE, MODE_ARCADE)  # later in games/registry.py's order
+_TIMELINE = (TIMELINE_TYPE, MODE_PICTURES)  # later in games/registry.py's order
 
 
 class TestActiveKindsForTick:

@@ -9,11 +9,12 @@ describe("movedPath", () => {
     ["/daily/geoguessr/distanceBetweenGuess", "/daily/guessr/geoguessr"],
     ["/daily/dateguessr/daysToDate/leaderboard", "/daily/guessr/dateguessr/leaderboard"],
     ["/geoguessr/distanceBetweenGuess/game/abc/rounds", "/guessr/geoguessr/game/abc/rounds"],
+    ["/daily/timeline/arcade", "/daily/timeline/pictures"],
   ])("sends %s to %s", (from, to) => {
     expect(movedPath(from)).toBe(to)
   })
 
-  it.each(["/", "/guessr/geoguessr", "/timeline/arcade", "/geoguessr/distanceBetweenGuessX"])(
+  it.each(["/", "/guessr/geoguessr", "/timeline/pictures", "/geoguessr/distanceBetweenGuessX"])(
     "leaves %s alone",
     (path) => {
       expect(movedPath(path)).toBeNull()

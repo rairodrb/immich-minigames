@@ -2041,15 +2041,17 @@ export interface components {
     /** TimelineCardOut */
     TimelineCardOut: {
       /**
-       * Asset Id
-       * Format: uuid
-       */
-      asset_id: string
-      /**
        * Date
        * Format: date
        */
       date: string
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /** Name */
+      name: string | null
     }
     /** TimelinePlayRoundIn */
     TimelinePlayRoundIn: {
@@ -2060,13 +2062,15 @@ export interface components {
     TimelineRoundOut: {
       /** Board */
       board: components["schemas"]["TimelineCardOut"][]
-      /**
-       * Card Asset Id
-       * Format: uuid
-       */
-      card_asset_id: string
       /** Card Date */
       card_date: string | null
+      /**
+       * Card Id
+       * Format: uuid
+       */
+      card_id: string
+      /** Card Name */
+      card_name: string | null
       /** Correct */
       correct: boolean | null
       /** Correct Slot */

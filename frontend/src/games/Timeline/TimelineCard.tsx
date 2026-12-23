@@ -1,10 +1,10 @@
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { assetThumbnailUrl } from "../../api/games"
 import { PhotoError } from "../shared/PhotoError"
 import { Spinner } from "../shared/Spinner"
 import { useQueuedThumbnail } from "../shared/thumbnailQueue"
+import { cardImageUrl } from "./timelineBoard"
 
 // The central "card to place" is a plain AssetPhoto now (TimelineGame.tsx), not a TimelineCard -
 // this component only renders track cards: the live-play track's small cards ("sm") and the
@@ -26,6 +26,11 @@ const DATE_STRIP_CLASS: Record<TimelineCardSize, string> = {
   sm: "h-11 text-sm md:h-12 md:text-base",
 }
 
+const NAME_CLASS: Record<TimelineCardSize, string> = {
+  md: "text-sm md:text-base",
+  sm: "text-xs",
+}
+
 const VARIANT_BORDER: Record<TimelineCardVariant, string> = {
   default: "border-line",
   correct: "border-emerald-500",
@@ -36,7 +41,9 @@ const VARIANT_BORDER: Record<TimelineCardVariant, string> = {
 const IMG_FIT_CLASS = "object-cover"
 
 interface TimelineCardProps {
-  assetId: string
+  id: string
+  // Set when the card is a person, printed over their photo.
+  name: string | null
   // null renders "?" - the card's date hasn't been revealed yet.
   date: string | null
   size?: TimelineCardSize
@@ -55,7 +62,8 @@ interface TimelineCardProps {
 }
 
 export function TimelineCard({
-  assetId,
+  id,
+  name,
   date,
   size = "sm",
   variant = "default",
@@ -68,7 +76,7 @@ export function TimelineCard({
   const { url, failed, retry } = useQueuedThumbnail(
     // A small card is at most ~128 CSS px wide - the ~250px derivative is plenty there; the large
     // one needs ~600px on a 3x phone screen, so it keeps the full preview.
-    assetThumbnailUrl(assetId, size === "sm" ? "thumbnail" : "preview"),
+    cardImageUrl({ id, name }, size === "sm" ? "thumbnail" : "preview"),
   )
 
   // Two lines - "month, day" on top, "year" below - rather than one combined string, for a taller,
@@ -147,6 +155,13 @@ export function TimelineCard({
           <div className="absolute inset-0 flex items-center justify-center">
             <Spinner className="h-6 w-6" />
           </div>
+        )}
+        {name !== null && (
+          <p
+            className={`absolute inset-x-0 bottom-0 bg-black/60 px-1.5 py-1 text-center font-semibold text-white ${NAME_CLASS[size]}`}
+          >
+            <span className="line-clamp-2 break-words">{name}</span>
+          </p>
         )}
       </div>
       <div

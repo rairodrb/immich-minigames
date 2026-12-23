@@ -1,6 +1,7 @@
 """mixed_name_to_face question type - "who is {person}", subject: a random named person shown by
 name only. Alternatives are 4 real faces (the correct person plus 3 others) - the inverse of
-mixed_face_to_name. Exclusive to the mixed mode - see games/trivium/modes.py."""
+mixed_face_to_name. The kind keeps the name of the mode it was
+born in, since stored rounds carry it."""
 
 import random
 from uuid import UUID

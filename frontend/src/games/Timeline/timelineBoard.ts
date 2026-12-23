@@ -1,3 +1,5 @@
+import { assetThumbnailUrl, personThumbnailUrl } from "../../api/games"
+import type { ThumbnailSize } from "../../api/games"
 import { GameType } from "../../api/types/common"
 import type { RoundOut } from "../../api/types/common"
 import type { TimelineCardOut, TimelineRoundOut } from "../../api/types/timeline"
@@ -15,7 +17,18 @@ export function isTimelineRound(round: RoundOut): round is TimelineRoundOut {
 }
 
 export function toTrackCard(card: TimelineCardOut): TrackCard {
-  return { assetId: card.asset_id, date: card.date }
+  return { id: card.id, name: card.name, date: card.date }
+}
+
+// Which kind of thing a card is: only people come with a name.
+export function cardKind(card: { name: string | null }): "asset" | "person" {
+  return card.name === null ? "asset" : "person"
+}
+
+export function cardImageUrl(card: { id: string; name: string | null }, size: ThumbnailSize) {
+  return cardKind(card) === "person"
+    ? personThumbnailUrl(card.id)
+    : assetThumbnailUrl(card.id, size)
 }
 
 export function insertCard(

@@ -1,8 +1,10 @@
-// Addresses that changed because a game became a mode of another one. Links to the old ones are
+// Addresses that changed because a game became a mode of another one, or a mode was
+// renamed. Links to the old ones are
 // still around: bookmarks, shared results, notifications already sent, the browser's history.
 const MOVED: Record<string, string> = {
   "/geoguessr/distanceBetweenGuess": "/guessr/geoguessr",
   "/dateguessr/daysToDate": "/guessr/dateguessr",
+  "/timeline/arcade": "/timeline/pictures",
 }
 
 // The current address of a page under an old one, whatever comes after the mode (leaderboard, a

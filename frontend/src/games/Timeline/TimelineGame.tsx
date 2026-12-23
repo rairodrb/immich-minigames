@@ -1,6 +1,7 @@
 import type { TransitionEvent } from "react"
 import { useEffect, useEffectEvent, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useParams } from "react-router-dom"
 
 import { assetThumbnailUrl, playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
@@ -13,6 +14,7 @@ import { GuardedBackButton } from "../shared/GuardedBackButton"
 import { RevealResultCard } from "../shared/RevealResultCard"
 import { ScoreBadge } from "../shared/ScoreBadge"
 import { useRoundGame } from "../shared/useRoundGame"
+import { PersonFace } from "./PersonFace"
 import { PlacedCardModal } from "./PlacedCardModal"
 import { INITIAL_TIMELINE_FLY, timelineFlyReducer } from "./timelineFlyReducer"
 import type { TrackCard, TrackSlotKind } from "./TimelineTrack"
@@ -20,7 +22,10 @@ import { TimelineTrack } from "./TimelineTrack"
 import { adjustedMarkerSlot, isTimelineRound, toTrackCard } from "./timelineBoard"
 
 const GAME_TYPE = GameType.Timeline
-const MODE = Mode.Arcade
+const DESCRIPTION_KEYS: Record<string, string> = {
+  [Mode.Pictures]: "timeline.start.pictures",
+  [Mode.Persons]: "timeline.start.persons",
+}
 const REVEAL_HOLD_MS = 2200
 const FLY_TRANSITION_MS = 500
 // How long past the fly-in's own duration to wait for transitionend before finishing it anyway - it
@@ -55,12 +60,15 @@ const BIG_CARD_RING_CLASS: Record<"default" | "correct" | "wrong", string> = {
   wrong: "ring-4 ring-rose-500",
 }
 
+// Every mode plays the same - what changes is what the cards are, which each card tells by itself
+// (see timelineBoard.ts's cardKind).
 export function TimelineGame({ daily = false }: GameComponentProps) {
   const { t } = useTranslation()
+  const { mode = Mode.Pictures } = useParams<{ mode: string }>()
 
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null)
-  // Full-photo view for a tap on an already-placed track card (PlacedCardModal, rendered below).
-  const [viewingAssetId, setViewingAssetId] = useState<string | null>(null)
+  // Full-size view for a tap on an already-placed track card (PlacedCardModal, rendered below).
+  const [viewingCard, setViewingCard] = useState<TrackCard | null>(null)
 
   // Reveal fly-in animation (see timelineFlyReducer.ts): the big card's offset to the guessed slot
   // is measured for real via getBoundingClientRect (never a fixed pixel constant, which would only
@@ -90,7 +98,7 @@ export function TimelineGame({ daily = false }: GameComponentProps) {
     failure,
   } = useRoundGame<TimelineRoundOut, number>({
     gameType: GAME_TYPE,
-    mode: MODE,
+    mode,
     revealHoldMs: REVEAL_HOLD_MS,
     isRound: isTimelineRound,
     playRound: (gameId, roundId, guess) => playRound(gameId, roundId, { slot: guess }),
@@ -187,7 +195,7 @@ export function TimelineGame({ daily = false }: GameComponentProps) {
           failure,
         }}
         daily={daily}
-        description={t("timeline.start.description")}
+        description={t(DESCRIPTION_KEYS[mode] ?? "timeline.start.pictures")}
         score={game?.score ?? 0}
         gameId={game?.id}
       />
@@ -201,7 +209,8 @@ export function TimelineGame({ daily = false }: GameComponentProps) {
       ? [
           ...round.board.slice(0, round.guess_slot).map(toTrackCard),
           {
-            assetId: round.card_asset_id,
+            id: round.card_id,
+            name: round.card_name,
             date: round.card_date,
             variant: round.correct ? "correct" : "wrong",
             visible: revealDone,
@@ -244,8 +253,8 @@ export function TimelineGame({ daily = false }: GameComponentProps) {
       >
         {/* key forces a full remount per round so a previous round's zoom/pan doesn't carry over. */}
         <div
-          key={round.card_asset_id}
-          className={`relative h-full w-full overflow-hidden transition-[border-radius,box-shadow] ${
+          key={round.card_id}
+          className={`relative h-full w-full overflow-hidden bg-app-bg transition-[border-radius,box-shadow] ${
             phase === "guessing"
               ? ""
               : `rounded-2xl ${
@@ -259,7 +268,11 @@ export function TimelineGame({ daily = false }: GameComponentProps) {
                 }`
           }`}
         >
-          <AssetPhoto src={assetThumbnailUrl(round.card_asset_id)} alt="" />
+          {round.card_name === null ? (
+            <AssetPhoto src={assetThumbnailUrl(round.card_id)} alt="" />
+          ) : (
+            <PersonFace id={round.card_id} name={round.card_name} />
+          )}
         </div>
       </div>
 
@@ -302,12 +315,16 @@ export function TimelineGame({ daily = false }: GameComponentProps) {
           registerSlotRef={registerSlotRef}
           focusToken={focusToken}
           focusTarget={focusTarget}
-          onCardClick={setViewingAssetId}
+          onCardClick={setViewingCard}
         />
       </div>
 
-      {viewingAssetId && (
-        <PlacedCardModal assetId={viewingAssetId} onClose={() => setViewingAssetId(null)} />
+      {viewingCard && (
+        <PlacedCardModal
+          id={viewingCard.id}
+          name={viewingCard.name}
+          onClose={() => setViewingCard(null)}
+        />
       )}
     </div>
   )

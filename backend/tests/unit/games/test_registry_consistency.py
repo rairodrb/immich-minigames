@@ -26,6 +26,7 @@ def test_settings_and_exclusions_only_name_real_modes():
     for game in DEFINITIONS:
         assert set(game.setting_specs) <= set(game.modes), game.game_type
         assert set(game.report_exclusions) <= set(game.modes), game.game_type
+        assert set(game.mode_daily_setting_specs) <= set(game.modes), game.game_type
 
 
 def test_every_mode_declares_its_report_exclusions():

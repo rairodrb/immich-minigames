@@ -1,4 +1,4 @@
-"""Trivium's `mixed` mode's two exclusive question types (face -> name, name -> face). Happy-path
+"""Trivium's face -> name and name -> face question types, asked by the `persons` and `mixed` modes. Happy-path
 generation is tested against the real dev Immich Postgres (see tests/conftest.py) - the "library
 doesn't give enough" edge cases (fewer than 4 named people, a same-name collision) use a small
 in-memory ContentQueries double instead."""

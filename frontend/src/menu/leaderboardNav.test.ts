@@ -58,7 +58,7 @@ describe("buildCategories", () => {
 
 describe("withCurrentTarget", () => {
   it("keeps a target that is no longer in the rotation navigable", () => {
-    const current = { gameType: "timeline", mode: "arcade" }
+    const current = { gameType: "timeline", mode: "pictures" }
     expect(withCurrentTarget(dailyTargets, current)).toEqual([...dailyTargets, current])
   })
 
@@ -70,14 +70,18 @@ describe("withCurrentTarget", () => {
 describe("leaderboardHref", () => {
   it("prefixes daily boards and carries their date", () => {
     expect(
-      leaderboardHref(DAILY_CATEGORY, { gameType: "timeline", mode: "arcade" }, "?date=2026-08-20"),
-    ).toBe("/daily/timeline/arcade/leaderboard?date=2026-08-20")
+      leaderboardHref(
+        DAILY_CATEGORY,
+        { gameType: "timeline", mode: "pictures" },
+        "?date=2026-08-20",
+      ),
+    ).toBe("/daily/timeline/pictures/leaderboard?date=2026-08-20")
   })
 
   it("never puts a date on a normal board", () => {
     expect(
-      leaderboardHref("timeline", { gameType: "timeline", mode: "arcade" }, "?date=2026-08-20"),
-    ).toBe("/timeline/arcade/leaderboard")
+      leaderboardHref("timeline", { gameType: "timeline", mode: "pictures" }, "?date=2026-08-20"),
+    ).toBe("/timeline/pictures/leaderboard")
   })
 })
 

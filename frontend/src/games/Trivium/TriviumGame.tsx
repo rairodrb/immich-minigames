@@ -21,6 +21,7 @@ import {
   PERSON_ALTERNATIVE_KINDS,
   QUESTION_TEXT_KEYS,
   formatAlternative,
+  questionName,
   questionSegments,
 } from "./questionText"
 import { TriviumBoard } from "./TriviumBoard"
@@ -135,9 +136,9 @@ export function TriviumGame({ daily = false }: GameComponentProps) {
     )
 
   const questionTextKey = round ? QUESTION_TEXT_KEYS[round.question_kind] : undefined
-  const params = round?.params as PersonRef | undefined
+  const params = round?.params
   const questionText =
-    questionTextKey && params ? t(questionTextKey, { name: params.person_name }) : ""
+    questionTextKey && params ? t(questionTextKey, { name: questionName(params) }) : ""
   const questionWords = questionText ? questionSegments(questionText) : []
 
   // Reveals one more word at a time, then hands off to "holding" once every word is visible. Each

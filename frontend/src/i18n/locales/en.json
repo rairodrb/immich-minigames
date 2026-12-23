@@ -301,10 +301,12 @@
   "timeline": {
     "title": "Timeline",
     "modes": {
-      "arcade": "Arcade"
+      "pictures": "Pictures",
+      "persons": "Persons"
     },
     "start": {
-      "description": "Insert each new photo into the correct spot in the timeline. One mistake ends the run."
+      "pictures": "Insert each new photo into the correct spot in the timeline. One mistake ends the run.",
+      "persons": "Insert each new person into the correct spot by their birth date. One mistake ends the run."
     },
     "photoViewer": "Photo",
     "confirmSlot": "Confirm position",
@@ -325,6 +327,7 @@
     "modes": {
       "birthday": "Birthday",
       "photos": "Photos",
+      "persons": "Persons",
       "location": "Location",
       "mixed": "Mixed"
     },
@@ -341,7 +344,8 @@
       "locationCountry": "In what **country** was this photo taken?",
       "locationCity": "In what **city** was this photo taken?",
       "mixedFaceToName": "What's this person's **name?**",
-      "mixedNameToFace": "Who is **{{name}}?**"
+      "mixedNameToFace": "Who is **{{name}}?**",
+      "personNamePart": "Which part is **missing** from this name? **{{name}}**"
     },
     "result": {
       "correct": "Correct!",

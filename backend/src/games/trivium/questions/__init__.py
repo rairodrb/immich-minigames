@@ -11,6 +11,7 @@ from games.trivium.questions.location_city import LocationCityQuestion
 from games.trivium.questions.location_country import LocationCountryQuestion
 from games.trivium.questions.mixed_face_to_name import MixedFaceToNameQuestion
 from games.trivium.questions.mixed_name_to_face import MixedNameToFaceQuestion
+from games.trivium.questions.person_name_part import PersonNamePartQuestion
 from games.trivium.questions.photos_first_asset_year import PhotosFirstAssetYearQuestion
 from games.trivium.questions.photos_together import PhotosTogetherQuestion
 from games.trivium.questions.photos_total_assets import PhotosTotalAssetsQuestion
@@ -26,6 +27,7 @@ __all__ = [
     "MediaSpec",
     "MixedFaceToNameQuestion",
     "MixedNameToFaceQuestion",
+    "PersonNamePartQuestion",
     "PhotosFirstAssetYearQuestion",
     "PhotosTogetherQuestion",
     "PhotosTotalAssetsQuestion",

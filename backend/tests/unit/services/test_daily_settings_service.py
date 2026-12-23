@@ -5,7 +5,7 @@ from games.guessr import MODE_GEOGUESSR
 from games.more_or_less import GAME_TYPE as MORE_OR_LESS_TYPE
 from games.more_or_less import MODE_PERSON_ASSETS
 from games.timeline import GAME_TYPE as TIMELINE_TYPE
-from games.timeline import MODE_ARCADE as TIMELINE_MODE_ARCADE
+from games.timeline import MODE_PICTURES as TIMELINE_MODE_PICTURES
 from persistence.daily import DailyConfigModel
 from services.game_settings_service import InvalidGameSettingValueError, UnknownGameSettingError
 
@@ -41,10 +41,17 @@ class TestGetSpecsAndSettings:
         assert "chain_length" in keys
         assert "no_repeat_days" not in keys
 
+    def test_timeline_persons_has_no_no_repeat_days(self, daily_settings_service):
+        # Too few people have a birth date for a day to leave any unused for the next one.
+        keys = {spec.key for spec in daily_settings_service.get_specs(TIMELINE_TYPE, "persons")}
+
+        assert "chain_length" in keys
+        assert "no_repeat_days" not in keys
+
     def test_timeline_gets_both_chain_length_and_no_repeat_days(self, daily_settings_service):
         # The first mode that needs both chain_length and no_repeat_days at once. The two tests
         # above already pin that Geoguessr/MoreOrLess keep their own single-spec behavior.
-        specs = daily_settings_service.get_specs(TIMELINE_TYPE, TIMELINE_MODE_ARCADE)
+        specs = daily_settings_service.get_specs(TIMELINE_TYPE, TIMELINE_MODE_PICTURES)
 
         keys = {s.key for s in specs}
         assert "chain_length" in keys

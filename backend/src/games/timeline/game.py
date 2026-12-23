@@ -1,5 +1,6 @@
 """
-Based on the Timeline board game. Photos are "cards" with their date printed below - the player
+Based on the Timeline board game. Photos (or people, by birth date - a mode only changes what the
+cards are, see games/timeline/modes.py) are "cards" with their date printed below - the player
 starts with one card already placed (date visible) and, round after round, must insert a new card
 (date hidden) into the chronologically correct slot relative to the cards already on the board. A
 correct guess chains into a new round (the new card joins the board at its real position); a wrong
@@ -22,7 +23,8 @@ from games.timeline.content import TimelineContent
 from games.timeline.round import TOLERANCE_DAYS, CardSnapshot, TimelineRound
 
 GAME_TYPE = "timeline"
-MODE_ARCADE = "arcade"
+MODE_PICTURES = "pictures"
+MODE_PERSONS = "persons"
 
 MIN_SEPARATION_DAYS = 30
 MAX_CARDS = 0  # 0 = no limit
@@ -30,12 +32,12 @@ MAX_CARDS = 0  # 0 = no limit
 
 class TimelineGame(BaseGame):
     game_type = GAME_TYPE
-    mode = MODE_ARCADE
-    _not_enough_assets_message = "not enough photos in Immich to start a Timeline game"
+    _not_enough_cards_message = "not enough dated content in Immich to start a Timeline game"
 
     def __init__(
         self,
         id: UUID,
+        mode: str,
         rounds: list[BaseRound],
         content: TimelineContent,
         score: int = 0,
@@ -45,7 +47,7 @@ class TimelineGame(BaseGame):
         super().__init__(
             id=id,
             game_type=self.game_type,
-            mode=self.mode,
+            mode=mode,
             rounds=rounds,
             score=score,
             finished=finished,
@@ -87,8 +89,8 @@ class TimelineGame(BaseGame):
     # -- game loop ------------------------------------------------------------
 
     @property
-    def _shown_asset_ids(self) -> frozenset[UUID]:
-        # Every asset ever shown this game - whether on the board or as a still-pending card - so
+    def _shown_card_ids(self) -> frozenset[UUID]:
+        # Every card ever shown this game - whether on the board or as a still-pending card - so
         # none is picked again. Round 1's seed board plus each round's drawn card is exactly that
         # set (every later board is built from those and nothing else), which keeps this O(R) -
         # flattening every round's shown_entities would revisit the same ids O(R^2) times.
@@ -98,27 +100,28 @@ class TimelineGame(BaseGame):
         return seed_ids | frozenset(round_.card.id for round_ in self.rounds)
 
     @classmethod
-    def start(cls, id: UUID, content: TimelineContent, settings: Mapping[str, float] | None = None) -> "TimelineGame":
-        game = cls(id=id, rounds=[], content=content, settings=settings)
+    def start(
+        cls, id: UUID, mode: str, content: TimelineContent, settings: Mapping[str, float] | None = None
+    ) -> "TimelineGame":
+        game = cls(id=id, mode=mode, rounds=[], content=content, settings=settings)
         min_separation_days = game._min_separation_days
 
-        initial = content.pick_card(frozenset(), [], min_separation_days=min_separation_days)
-        if initial is None:
-            raise NotEnoughContentError(cls._not_enough_assets_message)
-        initial_card = CardSnapshot.of(initial)
+        initial_card = content.pick_card(frozenset(), [], min_separation_days=min_separation_days)
+        if initial_card is None:
+            raise NotEnoughContentError(cls._not_enough_cards_message)
 
         next_card = content.pick_card(
-            frozenset({initial.id}), [initial_card.date], min_separation_days=min_separation_days
+            frozenset({initial_card.id}), [initial_card.date], min_separation_days=min_separation_days
         )
         if next_card is None:
-            raise NotEnoughContentError(cls._not_enough_assets_message)
+            raise NotEnoughContentError(cls._not_enough_cards_message)
 
         first_round = TimelineRound(
             id=uuid4(),
             game_id=id,
             round_index=1,
             board=[initial_card],
-            card=CardSnapshot.of(next_card),
+            card=next_card,
         )
         game.rounds.append(first_round)
         return game
@@ -132,24 +135,24 @@ class TimelineGame(BaseGame):
             # Total cards ever drawn (the round-1 initial board card + one per round played) has
             # reached the admin-configured cap - ends as a perfect run, not a loss.
             return False
-        return self._content.has_more(self._shown_asset_ids)
+        return self._content.has_more(self._shown_card_ids)
 
     def create_next_round(self) -> BaseRound:
         previous = self.current_round
         board = list(previous.board)
         board.insert(previous.correct_slot, previous.card)
 
-        exclude_ids = self._shown_asset_ids
+        exclude_ids = self._shown_card_ids
         next_card = self._content.pick_card(
             exclude_ids, [c.date for c in board], min_separation_days=self._min_separation_days
         )
         if next_card is None:
-            raise NotEnoughContentError("no more eligible assets left - has_next_round() should have returned False")
+            raise NotEnoughContentError("no more eligible cards left - has_next_round() should have returned False")
 
         return TimelineRound(
             id=uuid4(),
             game_id=self.id,
             round_index=previous.round_index + 1,
             board=board,
-            card=CardSnapshot.of(next_card),
+            card=next_card,
         )

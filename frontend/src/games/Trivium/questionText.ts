@@ -16,6 +16,7 @@ export const QUESTION_TEXT_KEYS: Record<string, string> = {
   location_city: "trivium.questions.locationCity",
   mixed_face_to_name: "trivium.questions.mixedFaceToName",
   mixed_name_to_face: "trivium.questions.mixedNameToFace",
+  person_name_part: "trivium.questions.personNamePart",
 }
 
 // question_kinds whose alternatives are people ({person_id, person_name}) rather than a raw
@@ -33,6 +34,12 @@ export const PERSON_ALTERNATIVE_KINDS = new Set([
 // photo. photos_total_assets/photos_together are the opposite: the name is the very thing being
 // compared, so they keep their caption (see TriviumOption.tsx's hideCaption).
 export const FACE_ONLY_ALTERNATIVE_KINDS = new Set(["mixed_name_to_face"])
+
+// The name a question's text mentions, from its params - with one part blanked out ("Juan ____
+// Pérez") when that part is what's being asked.
+export function questionName(params: Record<string, unknown>): string | undefined {
+  return (params.masked_name ?? params.person_name) as string | undefined
+}
 
 // Formats one alternative for display, per question_kind - birthday_year/photos_first_asset_year's
 // are plain numbers (rendered as-is), birthday_day_month/birthday_full_date carry no pre-built

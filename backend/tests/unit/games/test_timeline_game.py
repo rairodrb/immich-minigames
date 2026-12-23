@@ -1,51 +1,36 @@
-from datetime import date, datetime
+from datetime import date
 from uuid import UUID, uuid4
 
 import pytest
 
-from domain.asset import Asset
-from games.timeline import CardSnapshot, TimelineGame, TimelineRound
+from games.timeline import MODE_PICTURES, CardSnapshot, TimelineGame, TimelineRound
 
 
-def _asset(d: date, id: UUID | None = None) -> Asset:
-    return Asset(
-        id=id or uuid4(),
-        type="IMAGE",
-        file_created_at=datetime(d.year, d.month, d.day),
-        local_date=d,
-        original_file_name="",
-        width=None,
-        height=None,
-        is_favorite=False,
-        latitude=None,
-        longitude=None,
-        city=None,
-        state=None,
-        country=None,
-    )
+def _card(d: date) -> CardSnapshot:
+    return CardSnapshot(id=uuid4(), date=d)
 
 
 class _FiniteContent:
-    """Deterministic TimelineContent test double - plays back a fixed list of assets in order, so
+    """Deterministic TimelineContent test double - plays back a fixed list of cards in order, so
     board-position/exhaustion/max_cards tests don't depend on how many (or which) photos happen to
     be in the dev Immich library."""
 
-    def __init__(self, assets: list[Asset]) -> None:
-        self._assets = list(assets)
+    def __init__(self, cards: list[CardSnapshot]) -> None:
+        self._cards = list(cards)
         self._next = 0
 
     def pick_card(
         self, exclude_ids: frozenset[UUID], board_dates: list[date], *, min_separation_days: int
-    ) -> Asset | None:
-        while self._next < len(self._assets):
-            asset = self._assets[self._next]
+    ) -> CardSnapshot | None:
+        while self._next < len(self._cards):
+            card = self._cards[self._next]
             self._next += 1
-            if asset.id not in exclude_ids:
-                return asset
+            if card.id not in exclude_ids:
+                return card
         return None
 
     def has_more(self, exclude_ids: frozenset[UUID]) -> bool:
-        return any(a.id not in exclude_ids for a in self._assets[self._next :])
+        return any(a.id not in exclude_ids for a in self._cards[self._next :])
 
 
 class TestTimelineRoundScoring:
@@ -163,6 +148,13 @@ class TestTimelineRoundTrip:
         assert restored.board == board
         assert restored.card == card
 
+    def test_a_payload_from_before_cards_had_names_still_loads(self):
+        card = {"id": str(uuid4()), "date": "2020-03-01"}
+
+        restored = TimelineRound.from_payload(uuid4(), uuid4(), 1, {"board": [card], "card": card, "guess": None}, None)
+
+        assert restored.card.name is None
+
     def test_round_trip_with_an_unanswered_round(self):
         board = [CardSnapshot(id=uuid4(), date=date(2020, 1, 1))]
         card = CardSnapshot(id=uuid4(), date=date(2020, 6, 1))
@@ -183,7 +175,14 @@ def _replayed(game: TimelineGame, rounds_payloads: list[dict] | None = None) -> 
         TimelineRound.from_payload(round_.id, round_.game_id, round_.round_index, payload, round_.score_delta)
         for round_, payload in zip(game.rounds, payloads, strict=True)
     ]
-    return TimelineGame(id=game.id, rounds=rounds, content=_FiniteContent([]), score=game.score, finished=game.finished)
+    return TimelineGame(
+        id=game.id,
+        mode=MODE_PICTURES,
+        rounds=rounds,
+        content=_FiniteContent([]),
+        score=game.score,
+        finished=game.finished,
+    )
 
 
 class TestTimelineBoardHydration:
@@ -191,13 +190,13 @@ class TestTimelineBoardHydration:
     ids derived from them) exactly as they were when played."""
 
     def _played_game(self) -> TimelineGame:
-        assets = [
-            _asset(date(2020, 6, 1)),
-            _asset(date(2020, 1, 1)),
-            _asset(date(2020, 12, 1)),
-            _asset(date(2020, 8, 1)),
+        cards = [
+            _card(date(2020, 6, 1)),
+            _card(date(2020, 1, 1)),
+            _card(date(2020, 12, 1)),
+            _card(date(2020, 8, 1)),
         ]
-        game = TimelineGame.start(id=uuid4(), content=_FiniteContent(assets))
+        game = TimelineGame.start(id=uuid4(), mode=MODE_PICTURES, content=_FiniteContent(cards))
         game.play_round(0)  # board=[Jun1], card=Jan1 -> slot 0
         game.play_round(2)  # board=[Jan1, Jun1], card=Dec1 -> slot 2; leaves round 3 pending
         return game
@@ -212,7 +211,7 @@ class TestTimelineBoardHydration:
             assert loaded.card == original.card
             assert loaded.guess == original.guess
             assert loaded.shown_entities == original.shown_entities
-        assert restored._shown_asset_ids == game._shown_asset_ids
+        assert restored._shown_card_ids == game._shown_card_ids
 
     def test_a_mix_of_legacy_and_slim_payloads_reconstructs_the_same_boards(self):
         # A game saved before the slimming and resumed after it: old rounds still carry their
@@ -229,8 +228,8 @@ class TestTimelineBoardHydration:
 
 class TestTimelineGame:
     def test_a_correct_guess_advances_the_game_and_draws_the_next_card(self):
-        assets = [_asset(date(2020, 1, 1)), _asset(date(2020, 6, 1)), _asset(date(2020, 3, 1))]
-        game = TimelineGame.start(id=uuid4(), content=_FiniteContent(assets))
+        cards = [_card(date(2020, 1, 1)), _card(date(2020, 6, 1)), _card(date(2020, 3, 1))]
+        game = TimelineGame.start(id=uuid4(), mode=MODE_PICTURES, content=_FiniteContent(cards))
 
         # round 1: board=[Jan1], card=Jun1 -> correct slot is 1 (after Jan1)
         game.play_round(1)
@@ -242,8 +241,8 @@ class TestTimelineGame:
         assert game.rounds[1].card.date == date(2020, 3, 1)
 
     def test_a_wrong_guess_ends_the_game(self):
-        assets = [_asset(date(2020, 1, 1)), _asset(date(2020, 6, 1))]
-        game = TimelineGame.start(id=uuid4(), content=_FiniteContent(assets))
+        cards = [_card(date(2020, 1, 1)), _card(date(2020, 6, 1))]
+        game = TimelineGame.start(id=uuid4(), mode=MODE_PICTURES, content=_FiniteContent(cards))
 
         game.play_round(0)  # correct slot is 1, not 0
 
@@ -252,13 +251,13 @@ class TestTimelineGame:
         assert len(game.rounds) == 1
 
     def test_correct_guess_inserts_the_previous_card_at_its_real_position(self):
-        assets = [
-            _asset(date(2020, 6, 1)),
-            _asset(date(2020, 1, 1)),
-            _asset(date(2020, 12, 1)),
-            _asset(date(2020, 8, 1)),  # keeps the pool alive past round 2 - not itself asserted on
+        cards = [
+            _card(date(2020, 6, 1)),
+            _card(date(2020, 1, 1)),
+            _card(date(2020, 12, 1)),
+            _card(date(2020, 8, 1)),  # keeps the pool alive past round 2 - not itself asserted on
         ]
-        game = TimelineGame.start(id=uuid4(), content=_FiniteContent(assets))
+        game = TimelineGame.start(id=uuid4(), mode=MODE_PICTURES, content=_FiniteContent(cards))
 
         # round 1: board=[Jun1], card=Jan1 -> correct slot is 0 (before Jun1)
         game.play_round(0)
@@ -273,8 +272,8 @@ class TestTimelineGame:
         ]
 
     def test_playing_an_already_finished_game_raises(self):
-        assets = [_asset(date(2020, 1, 1)), _asset(date(2020, 6, 1))]
-        game = TimelineGame.start(id=uuid4(), content=_FiniteContent(assets))
+        cards = [_card(date(2020, 1, 1)), _card(date(2020, 6, 1))]
+        game = TimelineGame.start(id=uuid4(), mode=MODE_PICTURES, content=_FiniteContent(cards))
         game.play_round(0)  # wrong -> finished
         assert game.finished is True
 
@@ -282,12 +281,12 @@ class TestTimelineGame:
             game.play_round(0)
 
     def test_pool_exhaustion_ends_the_game_as_a_perfect_run(self):
-        assets = [
-            _asset(date(2020, 1, 1)),
-            _asset(date(2020, 6, 1)),
-            _asset(date(2020, 3, 1)),
+        cards = [
+            _card(date(2020, 1, 1)),
+            _card(date(2020, 6, 1)),
+            _card(date(2020, 3, 1)),
         ]
-        game = TimelineGame.start(id=uuid4(), content=_FiniteContent(assets))
+        game = TimelineGame.start(id=uuid4(), mode=MODE_PICTURES, content=_FiniteContent(cards))
 
         game.play_round(1)  # correct: board=[Jan1], card=Jun1 -> slot 1
         assert game.finished is False
@@ -304,12 +303,14 @@ class TestTimelineAdminSettings:
     what GameSettingsService reports (see test_game_settings_service.py for that)."""
 
     def test_max_cards_ends_the_game_as_a_perfect_run(self):
-        assets = [
-            _asset(date(2020, 1, 1)),
-            _asset(date(2020, 6, 1)),
-            _asset(date(2020, 3, 1)),  # left unused - the cap kicks in before the pool would
+        cards = [
+            _card(date(2020, 1, 1)),
+            _card(date(2020, 6, 1)),
+            _card(date(2020, 3, 1)),  # left unused - the cap kicks in before the pool would
         ]
-        game = TimelineGame.start(id=uuid4(), content=_FiniteContent(assets), settings={"max_cards": 2})
+        game = TimelineGame.start(
+            id=uuid4(), mode=MODE_PICTURES, content=_FiniteContent(cards), settings={"max_cards": 2}
+        )
 
         game.play_round(1)  # correct
 
