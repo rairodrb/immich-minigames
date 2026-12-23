@@ -104,10 +104,14 @@ export function NavLayout() {
         className="fixed inset-y-0 left-0 z-20 hidden w-[calc(var(--nav-left)_+_env(safe-area-inset-left))] flex-col gap-1 overflow-y-auto border-r border-line bg-surface pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] md:flex"
       >
         <Link to="/" className="mb-3 flex h-16 flex-none items-center justify-center gap-2 lg:px-5">
-          <img src="/logo.svg" alt={t("appHeader.title")} className="h-11 w-11 flex-none" />
+          <img
+            src="/logo.svg"
+            alt={t("appHeader.title")}
+            className="h-11 w-11 flex-none lg:h-9 lg:w-9"
+          />
           <span
             aria-hidden="true"
-            className="hidden text-lg leading-tight font-bold text-ink lg:inline"
+            className="hidden text-[15px] font-bold whitespace-nowrap text-ink lg:inline"
           >
             {t("appHeader.title")}
           </span>
