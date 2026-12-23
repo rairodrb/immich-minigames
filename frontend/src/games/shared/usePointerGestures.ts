@@ -15,8 +15,9 @@ interface PointerGestureCallbacks {
   // a single drag - not the previous move's point, so consumers computing a delta don't drift.
   onDragMove?: (point: Point, startPoint: Point) => void
   // `moved` is the largest distance (px) reached from the drag's start - a consumer that wants tap
-  // detection compares it against its own threshold; one isn't imposed here.
-  onDragEnd?: (point: Point, moved: number) => void
+  // detection compares it against its own threshold; one isn't imposed here. `cancelled` means the
+  // browser took the pointer away (a system gesture, say) rather than the player lifting it.
+  onDragEnd?: (point: Point, moved: number, cancelled: boolean) => void
   // A pinch: two active pointers. `a`/`b` are raw client coordinates - anchor/midpoint math is each
   // consumer's own decision (2D translate+scale for AssetPhoto, 1D pxPerDay/centerDay for
   // TimelineRuler), not shared here.
@@ -72,7 +73,7 @@ export function usePointerGestures({
       dragStartRef.current = null
       pinchActiveRef.current = true
       const [a, b] = [...activePointersRef.current.values()]
-      onPinchStart?.(a, b)
+      if (a && b) onPinchStart?.(a, b)
     }
   }
 
@@ -82,7 +83,7 @@ export function usePointerGestures({
 
     if (activePointersRef.current.size >= 2 && pinchActiveRef.current) {
       const [a, b] = [...activePointersRef.current.values()]
-      onPinchMove?.(a, b)
+      if (a && b) onPinchMove?.(a, b)
       return
     }
 
@@ -99,7 +100,7 @@ export function usePointerGestures({
   function onPointerUp(e: React.PointerEvent) {
     const point = { x: e.clientX, y: e.clientY }
     if (!disabled && activePointersRef.current.size === 1 && dragStartRef.current) {
-      onDragEnd?.(point, movedRef.current)
+      onDragEnd?.(point, movedRef.current, e.type === "pointercancel")
     }
 
     activePointersRef.current.delete(e.pointerId)
@@ -112,7 +113,8 @@ export function usePointerGestures({
     } else if (activePointersRef.current.size === 1) {
       // One finger remains after a pinch ends - restart drag tracking from it, marked as already
       // past any tap threshold (Infinity) so lifting that finger next doesn't misfire a tap.
-      const [[, remaining]] = activePointersRef.current
+      const remaining = activePointersRef.current.values().next().value
+      if (!remaining) return
       dragStartRef.current = remaining
       movedRef.current = Infinity
       onDragStart?.(remaining)

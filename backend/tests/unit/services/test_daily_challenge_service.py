@@ -11,16 +11,14 @@ from datetime import date, timedelta
 
 import pytest
 
-from games.dateguessr import GAME_TYPE as DATEGUESSR_TYPE
-from games.dateguessr import MODE_DAYS_TO_DATE
-from games.geoguessr import GAME_TYPE as GEOGUESSR_TYPE
-from games.geoguessr import MODE_DISTANCE_BETWEEN_GUESS
+from games.guessr import GAME_TYPE as GUESSR_TYPE
+from games.guessr import MODE_DATEGUESSR, MODE_GEOGUESSR
 from games.immichdle import GAME_TYPE as IMMICHDLE_TYPE
 from games.immichdle import MODE_PERSON
 from games.more_or_less import GAME_TYPE as MORE_OR_LESS_TYPE
 from games.more_or_less import MODE_ALBUM_ASSETS, MODE_PERSON_ASSETS, MODE_PERSON_BIRTH_DATE
 from games.timeline import GAME_TYPE as TIMELINE_TYPE
-from games.timeline import MODE_ARCADE as TIMELINE_MODE_ARCADE
+from games.timeline import MODE_PICTURES as TIMELINE_MODE_PICTURES
 from games.trivium import GAME_TYPE as TRIVIUM_TYPE
 from games.trivium import MODE_BIRTHDAY as TRIVIUM_MODE_BIRTHDAY
 from games.whos_that_person import GAME_TYPE as WHOS_THAT_PERSON_TYPE
@@ -28,15 +26,16 @@ from games.whos_that_person import MODE_NAMED_FACES
 from persistence.base import get_session_factory
 from persistence.daily import DailyConfigModel
 from persistence.users import UserModel
-from services.daily_challenge_service import DailyChallengeService
+from services.daily.challenge_service import DailyChallengeService
+from services.errors import NotEnoughContentError
 
 _date_counter = itertools.count()
 _BASE_DATE = date(2020, 1, 1)
 
 _TOUCHED_GAME_TYPES = [
     MORE_OR_LESS_TYPE,
-    GEOGUESSR_TYPE,
-    DATEGUESSR_TYPE,
+    GUESSR_TYPE,
+    GUESSR_TYPE,
     IMMICHDLE_TYPE,
     WHOS_THAT_PERSON_TYPE,
     TIMELINE_TYPE,
@@ -86,9 +85,7 @@ class TestSpecShapePerGame:
         assert len(challenge.spec["chain"]) == 11
 
     def test_more_or_less_person_birth_date_chain_length(self, daily_challenge_service, daily_settings_service):
-        daily_settings_service.update_settings(
-            MORE_OR_LESS_TYPE, MODE_PERSON_BIRTH_DATE, values={"chain_length": 10}
-        )
+        daily_settings_service.update_settings(MORE_OR_LESS_TYPE, MODE_PERSON_BIRTH_DATE, values={"chain_length": 10})
 
         challenge = daily_challenge_service.get_or_create_challenge(
             _next_date(), MORE_OR_LESS_TYPE, MODE_PERSON_BIRTH_DATE
@@ -98,20 +95,18 @@ class TestSpecShapePerGame:
         assert isinstance(challenge.spec["chain"][0]["value"], str)  # ISO date, not an asset-count int
 
     def test_geoguessr_rounds(self, daily_challenge_service, daily_settings_service):
-        daily_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, values={"total_rounds": 2})
+        daily_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, values={"total_rounds": 2})
 
-        challenge = daily_challenge_service.get_or_create_challenge(
-            _next_date(), GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS
-        )
+        challenge = daily_challenge_service.get_or_create_challenge(_next_date(), GUESSR_TYPE, MODE_GEOGUESSR)
 
         assert len(challenge.spec["rounds"]) == 2
         assert "id" in challenge.spec["rounds"][0]["main"]
         assert "extras" in challenge.spec["rounds"][0]
 
     def test_dateguessr_rounds(self, daily_challenge_service, daily_settings_service):
-        daily_settings_service.update_settings(DATEGUESSR_TYPE, MODE_DAYS_TO_DATE, values={"total_rounds": 2})
+        daily_settings_service.update_settings(GUESSR_TYPE, MODE_DATEGUESSR, values={"total_rounds": 2})
 
-        challenge = daily_challenge_service.get_or_create_challenge(_next_date(), DATEGUESSR_TYPE, MODE_DAYS_TO_DATE)
+        challenge = daily_challenge_service.get_or_create_challenge(_next_date(), GUESSR_TYPE, MODE_DATEGUESSR)
 
         assert len(challenge.spec["rounds"]) == 2
         assert "date" in challenge.spec["rounds"][0]["main"]
@@ -137,11 +132,9 @@ class TestSpecShapePerGame:
     def test_effective_settings_are_snapshotted_onto_the_challenge(
         self, daily_challenge_service, daily_settings_service
     ):
-        daily_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, values={"total_rounds": 2})
+        daily_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, values={"total_rounds": 2})
 
-        challenge = daily_challenge_service.get_or_create_challenge(
-            _next_date(), GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS
-        )
+        challenge = daily_challenge_service.get_or_create_challenge(_next_date(), GUESSR_TYPE, MODE_GEOGUESSR)
 
         assert challenge.settings["total_rounds"] == 2
         assert challenge.settings["decay_km"] == 1500.0  # untouched key still falls back to its default
@@ -149,9 +142,9 @@ class TestSpecShapePerGame:
     def test_timeline_cards_chain_length(self, daily_challenge_service, daily_settings_service):
         # The first mode with both chain_length *and* no_repeat_days (see TestExclusionWindow's own
         # timeline test below for that half).
-        daily_settings_service.update_settings(TIMELINE_TYPE, TIMELINE_MODE_ARCADE, values={"chain_length": 10})
+        daily_settings_service.update_settings(TIMELINE_TYPE, TIMELINE_MODE_PICTURES, values={"chain_length": 10})
 
-        challenge = daily_challenge_service.get_or_create_challenge(_next_date(), TIMELINE_TYPE, TIMELINE_MODE_ARCADE)
+        challenge = daily_challenge_service.get_or_create_challenge(_next_date(), TIMELINE_TYPE, TIMELINE_MODE_PICTURES)
 
         assert len(challenge.spec["cards"]) == 11  # chain_length + 1 (the seed card)
         assert "id" in challenge.spec["cards"][0]
@@ -187,8 +180,8 @@ class TestGetOrCreateIsIdempotent:
         # rather than generating a fresh chain.
         d = _next_date()
 
-        first = daily_challenge_service.get_or_create_challenge(d, TIMELINE_TYPE, TIMELINE_MODE_ARCADE)
-        second = daily_challenge_service.get_or_create_challenge(d, TIMELINE_TYPE, TIMELINE_MODE_ARCADE)
+        first = daily_challenge_service.get_or_create_challenge(d, TIMELINE_TYPE, TIMELINE_MODE_PICTURES)
+        second = daily_challenge_service.get_or_create_challenge(d, TIMELINE_TYPE, TIMELINE_MODE_PICTURES)
 
         assert first.id == second.id
         assert first.spec == second.spec
@@ -238,13 +231,13 @@ class TestExclusionWindow:
         # Unlike MoreOrLess just above, Timeline's own content *is* concrete assets, so it keeps
         # the normal no_repeat_days exclusion on top of its chain_length cap.
         daily_settings_service.update_settings(
-            TIMELINE_TYPE, TIMELINE_MODE_ARCADE, values={"chain_length": 10, "no_repeat_days": 3}
+            TIMELINE_TYPE, TIMELINE_MODE_PICTURES, values={"chain_length": 10, "no_repeat_days": 3}
         )
         day1 = _next_date()
         day2 = day1 + timedelta(days=1)
 
-        first = daily_challenge_service.get_or_create_challenge(day1, TIMELINE_TYPE, TIMELINE_MODE_ARCADE)
-        second = daily_challenge_service.get_or_create_challenge(day2, TIMELINE_TYPE, TIMELINE_MODE_ARCADE)
+        first = daily_challenge_service.get_or_create_challenge(day1, TIMELINE_TYPE, TIMELINE_MODE_PICTURES)
+        second = daily_challenge_service.get_or_create_challenge(day2, TIMELINE_TYPE, TIMELINE_MODE_PICTURES)
 
         first_ids = {card["id"] for card in first.spec["cards"]}
         second_ids = {card["id"] for card in second.spec["cards"]}
@@ -300,8 +293,23 @@ class TestFallbackWithoutHistoricalExclusion:
     ):
         monkeypatch.setattr(immich_service, "get_persons", lambda **kwargs: [])
 
-        with pytest.raises(Exception, match="not enough named people"):
+        with pytest.raises(NotEnoughContentError, match="not enough named people"):
             daily_challenge_service.get_or_create_challenge(_next_date(), IMMICHDLE_TYPE, MODE_PERSON)
+
+    def test_a_bug_is_not_mistaken_for_missing_content(self, daily_challenge_service, immich_service, monkeypatch):
+        # A stray ValueError (a bad UUID, an unparseable date...) must surface as itself: no
+        # retry without exclusion, and no "not enough content" 422 hiding the real error.
+        calls = []
+
+        def broken_get_persons(**kwargs):
+            calls.append(kwargs)
+            raise ValueError("badly formed hexadecimal UUID string")
+
+        monkeypatch.setattr(immich_service, "get_persons", broken_get_persons)
+
+        with pytest.raises(ValueError, match="badly formed"):
+            daily_challenge_service.get_or_create_challenge(_next_date(), IMMICHDLE_TYPE, MODE_PERSON)
+        assert len(calls) == 1
 
 
 def _make_reporter(session) -> UserModel:

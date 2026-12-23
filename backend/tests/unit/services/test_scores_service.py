@@ -1,10 +1,12 @@
 import itertools
 import uuid
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from conftest import mint_invite_code
 
+import clock
 from games.immichdle import GAME_TYPE as IMMICHDLE_TYPE
 from games.immichdle import MODE_PERSON
 from games.whos_that_person import GAME_TYPE as WHOS_THAT_PERSON_TYPE
@@ -124,6 +126,30 @@ class TestLeaderboard:
         assert [e.username for e in ours] == [bob.username, carol.username, alice.username]
         assert [e.best_score for e in ours] == [90, 70, 50]
 
+    def test_ties_are_ordered_by_username_case_insensitively(
+        self, games_service, scores_service, db_session, auth_service
+    ):
+        # Far above any real score (and on a different game than test_limit_is_15's), so the three
+        # tied rows are guaranteed to make the top 15 together.
+        unique = uuid.uuid4().hex[:8]
+        users = [
+            auth_service.register(
+                email=f"{prefix.lower()}-{unique}@example.com",
+                username=f"{prefix}-{unique}",
+                full_name="Test User",
+                password="correct-horse-battery-staple",
+                invite_code=mint_invite_code(),
+            )
+            for prefix in ("zz", "Bb", "aa")
+        ]
+        for user in users:
+            self._seed_game(games_service, db_session, user_id=user.id, score=20_000_000)
+
+        entries = scores_service.get_leaderboard("more-or-less", "personAssets", "all")
+
+        ours = [e.username for e in entries if e.username in {u.username for u in users}]
+        assert ours == [f"aa-{unique}", f"Bb-{unique}", f"zz-{unique}"]
+
     def test_one_row_per_user_not_per_game(self, games_service, scores_service, db_session, auth_service):
         user = _register_user(auth_service)
         self._seed_game(games_service, db_session, user_id=user.id, score=30)
@@ -144,11 +170,11 @@ class TestLeaderboard:
             user_id=user.id,
             score=100,
             finished=False,
-            game_type="dateguessr",
-            mode="daysToDate",
+            game_type="guessr",
+            mode="dateguessr",
         )
 
-        entries = scores_service.get_leaderboard("dateguessr", "daysToDate", "all")
+        entries = scores_service.get_leaderboard("guessr", "dateguessr", "all")
 
         assert user.username not in {e.username for e in entries}
 
@@ -182,6 +208,36 @@ class TestLeaderboard:
         assert recent_user.username in {e.username for e in daily}
         assert old_user.username not in {e.username for e in daily}
 
+    def test_daily_window_starts_at_midnight_in_the_app_timezone(
+        self, games_service, scores_service, db_session, auth_service, monkeypatch
+    ):
+        # 23:30 the day before in Santiago is already the *next* day in UTC - the old
+        # date_trunc('day', now()) on a UTC database counted it in "today".
+        santiago = ZoneInfo("America/Santiago")
+        monkeypatch.setattr(clock, "app_timezone", lambda: santiago)
+        monkeypatch.setattr(clock, "now", lambda: datetime(2026, 3, 10, 10, 0, tzinfo=santiago))
+        yesterday_late = _register_user(auth_service)
+        today_early = _register_user(auth_service)
+        # Scores far above anything else seeded into this shared table, so both stay in the top 15.
+        for user, created_at in (
+            (yesterday_late, datetime(2026, 3, 9, 23, 30, tzinfo=santiago)),
+            (today_early, datetime(2026, 3, 10, 0, 30, tzinfo=santiago)),
+        ):
+            self._seed_game(
+                games_service,
+                db_session,
+                user_id=user.id,
+                score=50_000_000,
+                game_type="immichdle",
+                mode="person",
+                created_at=created_at,
+            )
+
+        daily = {e.username for e in scores_service.get_leaderboard("immichdle", "person", "daily")}
+
+        assert today_early.username in daily
+        assert yesterday_late.username not in daily
+
     def test_limit_is_15(self, games_service, scores_service, db_session, auth_service):
         # Scores start comfortably above any realistically-reachable real score (an HTTP-level
         # geoguessr test can finish a real, logged-in game against this same
@@ -198,11 +254,11 @@ class TestLeaderboard:
                 db_session,
                 user_id=user.id,
                 score=base + score,
-                game_type="geoguessr",
-                mode="distanceBetweenGuess",
+                game_type="guessr",
+                mode="geoguessr",
             )
 
-        entries = scores_service.get_leaderboard("geoguessr", "distanceBetweenGuess", "all")
+        entries = scores_service.get_leaderboard("guessr", "geoguessr", "all")
 
         assert len(entries) == 15
         ours = [e for e in entries if e.username in {u.username for u in users}]
@@ -213,7 +269,7 @@ class TestLeaderboard:
 
     def test_unsupported_game_type_raises(self, scores_service):
         with pytest.raises(UnsupportedGameError):
-            scores_service.get_leaderboard("geoguessr", "not-a-real-mode", "all")
+            scores_service.get_leaderboard("guessr", "not-a-real-mode", "all")
 
     def test_no_games_returns_an_empty_list(self, scores_service):
         entries = scores_service.get_leaderboard("whos-that-person", "namedFaces", "all")
@@ -426,9 +482,7 @@ class TestGetDailyLeaderboard:
         )
 
         mode_a_entries = scores_service.get_daily_leaderboard(IMMICHDLE_TYPE, MODE_PERSON, day2, today=day2)
-        mode_b_entries = scores_service.get_daily_leaderboard(
-            WHOS_THAT_PERSON_TYPE, MODE_NAMED_FACES, day2, today=day2
-        )
+        mode_b_entries = scores_service.get_daily_leaderboard(WHOS_THAT_PERSON_TYPE, MODE_NAMED_FACES, day2, today=day2)
 
         assert [e.streak for e in mode_a_entries] == [2]
         assert [e.streak for e in mode_b_entries] == [1]
@@ -471,3 +525,58 @@ class TestGetDailyLeaderboard:
         entries = scores_service.get_daily_leaderboard(IMMICHDLE_TYPE, MODE_PERSON, day1, today=day2)
 
         assert [e.streak for e in entries] == [None]
+
+
+class TestGetDailyAnswer:
+    @pytest.fixture
+    def challenge_day(self, daily_games_service, daily_settings_service, auth_service):
+        """A day whose persondle one account has started but not finished."""
+        daily_settings_service.update_settings(IMMICHDLE_TYPE, MODE_PERSON, enabled=True)
+        day = _next_date()
+        user = _register_user(auth_service)
+        game = daily_games_service.create_daily_game(
+            game_type=IMMICHDLE_TYPE, mode=MODE_PERSON, user_id=user.id, today=day
+        )
+        return day, user, game
+
+    def test_hidden_until_the_account_finishes_it(self, challenge_day, scores_service, db_session, auth_service):
+        day, user, game = challenge_day
+        someone_else = _register_user(auth_service)
+
+        def answer_for(account):
+            return scores_service.get_daily_answer(IMMICHDLE_TYPE, MODE_PERSON, day, account.id, today=day)
+
+        assert answer_for(user) is None
+        db_session.get(GameModel, game.id).finished = True
+        db_session.commit()
+
+        answer = answer_for(user)
+        assert (answer.kind, answer.id, answer.name) == ("person", game.target.id, game.target.name)
+        assert answer_for(someone_else) is None
+
+    def test_shown_to_everyone_once_the_day_is_over(self, challenge_day, scores_service, auth_service):
+        day, _, game = challenge_day
+        someone_else = _register_user(auth_service)
+
+        answer = scores_service.get_daily_answer(
+            IMMICHDLE_TYPE, MODE_PERSON, day, someone_else.id, today=day + timedelta(days=1)
+        )
+
+        assert answer.id == game.target.id
+
+    def test_a_day_that_has_not_come_yet_stays_hidden(self, challenge_day, scores_service, auth_service):
+        day, _, _ = challenge_day
+        someone_else = _register_user(auth_service)
+
+        assert (
+            scores_service.get_daily_answer(
+                IMMICHDLE_TYPE, MODE_PERSON, day, someone_else.id, today=day - timedelta(days=1)
+            )
+            is None
+        )
+
+    def test_none_without_a_challenge_or_for_a_mode_without_a_single_answer(self, scores_service, auth_service):
+        user = _register_user(auth_service)
+
+        assert scores_service.get_daily_answer(IMMICHDLE_TYPE, MODE_PERSON, _next_date(), user.id) is None
+        assert scores_service.get_daily_answer(WHOS_THAT_PERSON_TYPE, MODE_NAMED_FACES, _next_date(), user.id) is None

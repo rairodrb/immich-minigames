@@ -1,30 +1,37 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 
 import { resetPassword } from "../api/auth"
 import { apiErrorMessage } from "../api/errors"
 import { Button } from "../games/shared/Button"
 import { AuthCard } from "./AuthCard"
 import { AuthField } from "./AuthField"
+import { useLinkSecret } from "./linkSecret"
+import { useGoBack } from "../useGoBack"
 
 // Public page (unlike ChangePasswordPage.tsx, no auth guard: the whole point is
-// a locked-out user with no session) reached via the admin-generated /reset-password?token=...
-// link (see admin/AdminUserRow.tsx). Token pre-fills from the query param, same pattern
-// SignupPage.tsx already uses for its own ?invite= param - still editable, so a token shared
-// out-of-band from the link itself can be pasted in directly too.
+// a locked-out user with no session) reached via the admin-generated /reset-password#token=...
+// link (see admin/AdminUserRow.tsx). Token pre-fills from the link, same pattern SignupPage.tsx
+// uses for its own #invite= - still editable, so a token shared out-of-band from the link itself
+// can be pasted in directly too.
 export function ResetPasswordPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [token, setToken] = useState(searchParams.get("token") ?? "")
+  const goBack = useGoBack("/login")
+  const [token, setToken] = useLinkSecret("token")
   const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (newPassword !== confirmPassword) {
+      setError(t("auth.error.passwordMismatch"))
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -40,14 +47,10 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <AuthCard
-      title={t("auth.resetPassword.title")}
-      backLabel={t("common.back")}
-      onBack={() => navigate("/login")}
-    >
+    <AuthCard title={t("auth.resetPassword.title")} backLabel={t("common.back")} onBack={goBack}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <AuthField
-          id="token"
+          name="token"
           type="text"
           label={t("auth.resetPassword.token")}
           required
@@ -55,7 +58,7 @@ export function ResetPasswordPage() {
           onChange={(e) => setToken(e.target.value)}
         />
         <AuthField
-          id="newPassword"
+          name="newPassword"
           type="password"
           label={t("auth.resetPassword.newPassword")}
           autoComplete="new-password"
@@ -64,6 +67,17 @@ export function ResetPasswordPage() {
           required
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
+        />
+        <AuthField
+          name="confirmPassword"
+          type="password"
+          label={t("auth.fields.confirmPassword")}
+          autoComplete="new-password"
+          required
+          value={confirmPassword}
+          onChange={(e) => {
+            setConfirmPassword(e.target.value)
+          }}
         />
         {error && <p className="text-sm font-semibold text-rose-600">{error}</p>}
         <Button type="submit" variant="primary" className="mt-2 w-full py-2.5" disabled={busy}>

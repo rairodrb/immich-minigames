@@ -1,3 +1,5 @@
+import { SKIP_WAITING_MESSAGE } from "./messages"
+
 // Registration is gated on the feature-detect itself: `serviceWorker` in `navigator` is only
 // true in a secure context (https:// or localhost), so this silently no-ops everywhere else
 // instead of throwing.
@@ -19,20 +21,58 @@ const SW_REGISTRATION_OPTIONS: RegistrationOptions | undefined = import.meta.env
   ? { type: "module" }
   : undefined
 
+// Updates are silent but deferred: a new deploy's worker waits (sw.ts no longer calls
+// skipWaiting() on its own) until this tab reaches a moment where a reload can't land in the
+// middle of a round - page load, a route change (useApplyUpdateOnNavigate.ts) or the app going to
+// the background. Only then is it told to activate, and the reload that follows is what keeps
+// the tab from resolving chunk hashes the new worker's precache no longer has.
+let registration: ServiceWorkerRegistration | null = null
+// This tab sent SKIP_WAITING, so the controllerchange it causes should reload right away.
+let updateRequested = false
+// Another tab activated the new worker: this one still runs the old bundle and reloads at its own
+// next safe moment instead of immediately.
+let reloadPending = false
+let reloading = false
+
+function reload(): void {
+  if (reloading) return
+  reloading = true
+  window.location.reload()
+}
+
+// Called at every "safe" moment. No-op when there's no update waiting.
+export function applyPendingUpdate(): void {
+  if (reloadPending) {
+    reload()
+    return
+  }
+  const waiting = registration?.waiting
+  if (!waiting || updateRequested) return
+  updateRequested = true
+  waiting.postMessage({ type: SKIP_WAITING_MESSAGE })
+}
+
 export function registerServiceWorker(): void {
   if (!("serviceWorker" in navigator)) return
 
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register(SW_URL, SW_REGISTRATION_OPTIONS)
-      .then((registration) => {
+      .then((reg) => {
+        registration = reg
+        // A worker that was already waiting when the page loaded: nothing is in progress yet.
+        applyPendingUpdate()
+
         let lastUpdateCheck = Date.now()
         document.addEventListener("visibilitychange", () => {
-          if (document.visibilityState !== "visible") return
+          if (document.visibilityState === "hidden") {
+            applyPendingUpdate()
+            return
+          }
           const now = Date.now()
           if (now - lastUpdateCheck < UPDATE_CHECK_INTERVAL_MS) return
           lastUpdateCheck = now
-          registration.update().catch(() => {})
+          reg.update().catch(() => {})
         })
       })
       .catch((error: unknown) => {
@@ -40,14 +80,18 @@ export function registerServiceWorker(): void {
       })
   })
 
-  // With skipWaiting()/clientsClaim() in sw.ts, a new worker can take control mid-session while
-  // the open tab still references chunk URLs from the precache it just replaced - the next
-  // dynamic import() of another game would 404. Reloading here is what makes skipWaiting safe
-  // instead of a ticking "Failed to fetch dynamically imported module".
-  let reloading = false
+  // The very first install also fires controllerchange (clientsClaim() taking over a page that
+  // had no worker), but that page was loaded straight from the network - nothing to refresh.
+  let controlled = navigator.serviceWorker.controller !== null
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (reloading) return
-    reloading = true
-    window.location.reload()
+    if (!controlled) {
+      controlled = true
+      return
+    }
+    if (updateRequested) {
+      reload()
+    } else {
+      reloadPending = true
+    }
   })
 }

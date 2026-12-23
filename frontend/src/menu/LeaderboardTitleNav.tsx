@@ -9,8 +9,7 @@ import type { LeaderboardNav } from "./leaderboardNav"
 // menu/DailyLeaderboardPage.tsx: the top one walks game categories ("Daily" plus every game), the
 // bottom one walks that category's modes. Both wrap around - see menu/leaderboardNav.ts.
 //
-// Navigations `replace` instead of pushing: cycling isn't a trail worth walking back through, and
-// the page's own BackButton (which targets whatever board is on screen now) is the way out.
+// Navigations `replace` instead of pushing: cycling isn't a trail worth walking back through.
 export function LeaderboardTitleNav({
   nav,
   gameTitle,
@@ -30,14 +29,16 @@ export function LeaderboardTitleNav({
   const go = (href: string) => navigate(href, { replace: true })
 
   return (
-    <div className="mt-2 flex flex-col gap-0.5">
+    <div className="mt-1 flex flex-col gap-0.5">
       <CycleNav
         prevLabel={t("leaderboard.nav.previousGame")}
         nextLabel={t("leaderboard.nav.nextGame")}
         onPrev={() => go(nav.prevCategoryHref)}
         onNext={() => go(nav.nextCategoryHref)}
       >
-        <h2 className="truncate text-xl font-bold text-ink">{t(nav.category.titleKey)}</h2>
+        <h2 className="truncate text-2xl font-bold text-ink md:text-3xl">
+          {t(nav.category.titleKey)}
+        </h2>
       </CycleNav>
       <CycleNav
         prevLabel={t("leaderboard.nav.previousMode")}

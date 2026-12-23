@@ -61,6 +61,10 @@ class _FakeImmich:
     def get_person_first_asset_date(self, person_id: UUID) -> date | None:
         return self.first_asset_dates.get(person_id)
 
+    def get_first_asset_year_range(self) -> tuple[int, int] | None:
+        years = [self.first_asset_dates[p.id].year for p in self.persons if p.id in self.first_asset_dates]
+        return (min(years), max(years)) if years else None
+
 
 class TestPhotosTotalAssetsQuestionAgainstRealData:
     def test_generate_succeeds_with_the_dev_library(self, immich_service):
@@ -135,6 +139,28 @@ class TestPhotosTogetherQuestionEdgeCases:
 
         assert PhotosTogetherQuestion().generate(immich, frozenset()) is None
 
+    def test_a_library_where_nobody_shares_photos_costs_a_bounded_number_of_queries(self):
+        # Used to try every named person, with a co-occurrence query plus a filler query each.
+        people = [_person(f"P{i}") for i in range(200)]
+        immich = _FakeImmich(persons=people, co_occurrence={})
+        calls = {"co_occurring": 0, "persons": 0}
+        real_co, real_persons = immich.get_top_co_occurring_persons, immich.get_persons
+
+        def counting_co(*args, **kwargs):
+            calls["co_occurring"] += 1
+            return real_co(*args, **kwargs)
+
+        def counting_persons(*args, **kwargs):
+            calls["persons"] += 1
+            return real_persons(*args, **kwargs)
+
+        immich.get_top_co_occurring_persons = counting_co
+        immich.get_persons = counting_persons
+
+        assert PhotosTogetherQuestion().generate(immich, frozenset()) is None
+        assert calls["co_occurring"] <= 10
+        assert calls["persons"] == 1  # the subject listing only - no filler for a subject with nobody
+
     def test_generate_returns_none_when_the_top_co_occurrence_is_tied(self):
         subject = _person("Subject")
         a, b, c, d = (_person(f"P{i}") for i in range(4))
@@ -158,7 +184,7 @@ class TestPhotosTogetherQuestionEdgeCases:
         assert question.alternatives[question.correct_index]["person_id"] == str(a.id)
 
     def test_candidates_are_a_random_four_not_always_the_top_four(self):
-        # Confirmed by the owner: the correct answer shouldn't always be whoever has the single
+        # The correct answer shouldn't always be whoever has the single
         # highest co-occurrence with the subject - 8 people with strictly distinct counts (so
         # every possible group of 4 still has a valid unique max) makes it easy to tell whether
         # the same literal top-4 set is being reused every time.
@@ -202,6 +228,13 @@ class TestPhotosFirstAssetYearQuestionEdgeCases:
         people = [_person(f"P{i}") for i in range(4)]
         # Every person's first photo is from the same year - no room for 3 distinct distractors.
         immich = _FakeImmich(persons=people, first_asset_dates={p.id: date(2020, 1, 1) for p in people})
+
+        assert PhotosFirstAssetYearQuestion().generate(immich, frozenset()) is None
+
+    def test_generate_returns_none_when_the_subject_has_no_visible_first_asset(self):
+        # A named person whose photos are all archived/trashed/locked has no first-asset date.
+        people = [_person(f"P{i}") for i in range(4)]
+        immich = _FakeImmich(persons=people, first_asset_dates={})
 
         assert PhotosFirstAssetYearQuestion().generate(immich, frozenset()) is None
 

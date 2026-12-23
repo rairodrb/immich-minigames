@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useQueuedThumbnail } from "../shared/thumbnailQueue"
 
 const placeholderStyle = {
   backgroundImage:
@@ -11,19 +11,14 @@ const placeholderStyle = {
 const sizingClass =
   "aspect-square h-24 w-24 rounded-[14px] md:h-auto md:w-full md:max-h-none md:flex-none md:rounded-2xl"
 
+// Through the thumbnail queue rather than a bare <img src>: one 429 or a stalled request would
+// otherwise leave the card without its photo for the whole round, with no retry.
 export function PersonPhoto({ src, alt }: { src: string; alt: string }) {
-  const [failed, setFailed] = useState(false)
+  const { url, failed } = useQueuedThumbnail(src)
 
-  if (failed) {
+  if (!url || failed) {
     return <div className={sizingClass} style={placeholderStyle} />
   }
 
-  return (
-    <img
-      src={src}
-      alt={alt}
-      onError={() => setFailed(true)}
-      className={`${sizingClass} object-cover`}
-    />
-  )
+  return <img src={url} alt={alt} className={`${sizingClass} object-cover`} />
 }

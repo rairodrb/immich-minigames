@@ -7,10 +7,13 @@ import { apiErrorMessage } from "../api/errors"
 import { personThumbnailUrl } from "../api/games"
 import type { User } from "../api/types/auth"
 import { AuthField } from "../auth/AuthField"
+import { buildLinkWithSecret } from "../auth/linkSecret"
+import { useAuth } from "../auth/useAuth"
 import { Button } from "../games/shared/Button"
 import { PersonAvatar } from "../games/shared/PersonAvatar"
 import { PersonSearchInput } from "../games/shared/PersonSearchInput"
 import { ShareModal } from "../games/shared/ShareModal"
+import { DeleteUserModal } from "./DeleteUserModal"
 import { SettingAccordion } from "./SettingAccordion"
 
 interface AdminUserRowProps {
@@ -18,6 +21,7 @@ interface AdminUserRowProps {
   // Replaces this row's entry in the parent's list on a successful save, instead of refetching
   // every user for a single row's edit (see AdminUsersSection.tsx).
   onUpdated: (updated: User) => void
+  onDeleted: () => void
 }
 
 // Editing (full name/username/skin) for an arbitrary
@@ -25,13 +29,15 @@ interface AdminUserRowProps {
 // of the self-service api/auth.ts, and operating on the `user` prop instead of useAuth()'s own
 // account. The row's own skin doubles as the accordion header's icon (left of the user's name),
 // instead of a second avatar repeated inside the body.
-export function AdminUserRow({ user, onUpdated }: AdminUserRowProps) {
+export function AdminUserRow({ user, onUpdated, onDeleted }: AdminUserRowProps) {
   const { t } = useTranslation()
   const [username, setUsername] = useState(user.username)
   const [fullName, setFullName] = useState(user.full_name)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const { user: me } = useAuth()
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [resetLink, setResetLink] = useState<string | null>(null)
 
   const excludeIds = useMemo(
@@ -72,7 +78,7 @@ export function AdminUserRow({ user, onUpdated }: AdminUserRowProps) {
     setError(null)
     try {
       const created = await createPasswordReset(user.id)
-      setResetLink(`${window.location.origin}/reset-password?token=${created.token}`)
+      setResetLink(buildLinkWithSecret("/reset-password", "token", created.token))
     } catch (err) {
       setError(apiErrorMessage(err) ?? t("auth.error.generic"))
     } finally {
@@ -94,7 +100,7 @@ export function AdminUserRow({ user, onUpdated }: AdminUserRowProps) {
     >
       <form onSubmit={handleSave} className="flex flex-col gap-4">
         <AuthField
-          id={`fullName-${user.id}`}
+          name="fullName"
           type="text"
           label={t("auth.fields.fullName")}
           required
@@ -105,7 +111,7 @@ export function AdminUserRow({ user, onUpdated }: AdminUserRowProps) {
           }}
         />
         <AuthField
-          id={`username-${user.id}`}
+          name="username"
           type="text"
           label={t("auth.fields.username")}
           minLength={3}
@@ -155,6 +161,25 @@ export function AdminUserRow({ user, onUpdated }: AdminUserRowProps) {
         {t("auth.profile.resetPassword")}
       </Button>
 
+      {/* The backend refuses it too: an admin can't delete their own account. */}
+      {me?.id !== user.id && (
+        <Button
+          variant="danger"
+          className="mt-3 w-full py-2.5"
+          onClick={() => setConfirmingDelete(true)}
+          disabled={busy}
+        >
+          {t("admin.users.delete.confirm")}
+        </Button>
+      )}
+
+      {confirmingDelete && (
+        <DeleteUserModal
+          user={user}
+          onDeleted={onDeleted}
+          onClose={() => setConfirmingDelete(false)}
+        />
+      )}
       {resetLink && <ShareModal text={resetLink} onClose={() => setResetLink(null)} />}
     </SettingAccordion>
   )

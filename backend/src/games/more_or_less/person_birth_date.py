@@ -10,7 +10,7 @@ from uuid import UUID
 
 from games.more_or_less.content import CandidateProvider
 from games.more_or_less.round import EntitySnapshot
-from services.immich import ContentQueries
+from games.ports import ContentQueries
 
 
 class PersonBirthDateProvider(CandidateProvider):

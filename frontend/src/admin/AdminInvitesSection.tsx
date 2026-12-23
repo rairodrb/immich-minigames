@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next"
 
 import { createInvite, listInvites } from "../api/admin"
 import { apiErrorMessage } from "../api/errors"
+import { queryKeys } from "../api/queryClient"
 import type { InviteOut } from "../api/types/admin"
+import { buildLinkWithSecret } from "../auth/linkSecret"
 import { Button } from "../games/shared/Button"
 import { ShareModal } from "../games/shared/ShareModal"
 import { AdminInviteRow } from "./AdminInviteRow"
@@ -22,9 +24,11 @@ export function AdminInvitesSection() {
     loadingMore,
     containerRef,
     onScroll,
-    setItems: setInvites,
+    updateItems: updateInvites,
     reload,
-  } = useInfiniteAdminList<InviteOut>((offset, limit) => listInvites({ offset, limit }))
+  } = useInfiniteAdminList<InviteOut>(queryKeys.adminInvites, (offset, limit) =>
+    listInvites({ offset, limit }),
+  )
   const [generateError, setGenerateError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [newLink, setNewLink] = useState<string | null>(null)
@@ -34,7 +38,7 @@ export function AdminInvitesSection() {
     setGenerateError(null)
     try {
       const created = await createInvite()
-      setNewLink(`${window.location.origin}/signup?invite=${created.token}`)
+      setNewLink(buildLinkWithSecret("/signup", "invite", created.token))
       reload() // the fresh invite sorts first (newest-first order), so it lands on page 1
     } catch (err) {
       setGenerateError(apiErrorMessage(err) ?? t("auth.error.generic"))
@@ -44,7 +48,7 @@ export function AdminInvitesSection() {
   }
 
   function handleRevoked(id: string) {
-    setInvites((prev) => prev?.filter((i) => i.id !== id) ?? prev)
+    updateInvites((invites) => invites.filter((i) => i.id !== id))
   }
 
   return (

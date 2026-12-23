@@ -2,6 +2,7 @@ import type { CSSProperties } from "react"
 import { useEffect, useRef } from "react"
 
 import { PersonSearchInput } from "../shared/PersonSearchInput"
+import { useDismissable } from "../shared/useDismissable"
 
 // Stable reference (not a literal `new Set()` per render) - PersonSearchInput's debounced search
 // effect depends on this by reference, so a fresh Set every render would reset its debounce timer on
@@ -26,13 +27,7 @@ interface FaceGuessPopoverProps {
 export function FaceGuessPopover({ style, onGuess, onClose }: FaceGuessPopoverProps) {
   const containerRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    function handlePointerDown(e: PointerEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) onClose()
-    }
-    document.addEventListener("pointerdown", handlePointerDown)
-    return () => document.removeEventListener("pointerdown", handlePointerDown)
-  }, [onClose])
+  useDismissable(true, containerRef, onClose, { escape: false })
 
   // iOS Safari fix. This popover autofocuses its search input (PersonSearchInput), which opens the
   // software keyboard; because the popover is anchored near the tapped face - often low on the
@@ -60,6 +55,7 @@ export function FaceGuessPopover({ style, onGuess, onClose }: FaceGuessPopoverPr
   return (
     <div
       ref={containerRef}
+      role="presentation"
       onClick={(e) => e.stopPropagation()}
       style={style}
       className="z-40 rounded-2xl border border-line bg-surface p-2 shadow-card"

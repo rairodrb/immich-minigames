@@ -40,7 +40,14 @@ export function NotificationsCard() {
 
   if (!state.pushPublicKey) return null
 
-  const togglesDisabled = state.support !== "ready" || state.busy || !state.subscribed
+  // Also off while preferences are unknown (still loading or failed): saving one sends the whole
+  // set, and made-up defaults would overwrite the account's real choices.
+  const togglesDisabled =
+    state.support !== "ready" ||
+    state.busy ||
+    !state.subscribed ||
+    state.savingPreferences ||
+    state.preferences === null
 
   return (
     <SettingCard label={t("settings.notifications.title")}>
@@ -77,6 +84,24 @@ export function NotificationsCard() {
       {state.activationError && (
         <p className="mt-2 text-sm text-danger">{t("settings.notifications.activationError")}</p>
       )}
+      {state.deactivationError && (
+        <p className="mt-2 text-sm text-danger">{t("settings.notifications.deactivationError")}</p>
+      )}
+      {state.preferencesSaveError && (
+        <p className="mt-2 text-sm text-danger">{t("settings.notifications.saveError")}</p>
+      )}
+      {state.preferencesLoadError && (
+        <p className="mt-2 text-sm text-danger">
+          {t("settings.notifications.loadError")}{" "}
+          <button
+            type="button"
+            onClick={state.reloadPreferences}
+            className="font-semibold text-primary underline"
+          >
+            {t("common.error.retry")}
+          </button>
+        </p>
+      )}
 
       <Button
         variant="secondary"
@@ -86,7 +111,9 @@ export function NotificationsCard() {
       >
         {t("settings.notifications.sendTest")}
       </Button>
-      {state.testError && <p className="mt-2 text-sm text-danger">{t("settings.notifications.testError")}</p>}
+      {state.testError && (
+        <p className="mt-2 text-sm text-danger">{t("settings.notifications.testError")}</p>
+      )}
     </SettingCard>
   )
 }

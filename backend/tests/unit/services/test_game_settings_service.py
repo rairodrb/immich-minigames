@@ -1,7 +1,9 @@
 import pytest
 
-from games.geoguessr import GAME_TYPE as GEOGUESSR_TYPE
-from games.geoguessr import MODE_DISTANCE_BETWEEN_GUESS
+from games.guessr import GAME_TYPE as GUESSR_TYPE
+from games.guessr import MODE_GEOGUESSR
+from games.immichdle import GAME_TYPE as IMMICHDLE_TYPE
+from games.immichdle import MODE_ALBUM, MODE_PERSON
 from games.more_or_less import GAME_TYPE as MORE_OR_LESS_TYPE
 from games.more_or_less import MODE_ALBUM_ASSETS, MODE_PERSON_ASSETS
 from persistence.game_settings import GameSettingsModel
@@ -15,7 +17,7 @@ def _clean_geoguessr_settings(db_session):
     # touches Geoguessr's settings, unlike the rest of this app's tests which isolate via unique
     # ids.
     def _clear():
-        db_session.query(GameSettingsModel).filter(GameSettingsModel.game_type == GEOGUESSR_TYPE).delete()
+        db_session.query(GameSettingsModel).filter(GameSettingsModel.game_type == GUESSR_TYPE).delete()
         db_session.commit()
 
     _clear()
@@ -38,7 +40,7 @@ def _clean_more_or_less_settings(db_session):
 
 class TestGetSettings:
     def test_no_override_returns_defaults(self, game_settings_service):
-        settings = game_settings_service.get_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS)
+        settings = game_settings_service.get_settings(GUESSR_TYPE, MODE_GEOGUESSR)
 
         assert settings["decay_km"] == 1500.0
         assert settings["total_rounds"] == 5
@@ -47,96 +49,88 @@ class TestGetSettings:
         assert game_settings_service.get_settings(MORE_OR_LESS_TYPE, MODE_PERSON_ASSETS) == {}
 
     def test_unknown_game_type_returns_empty_dict(self, game_settings_service):
-        assert game_settings_service.get_settings("not-a-real-game", MODE_DISTANCE_BETWEEN_GUESS) == {}
+        assert game_settings_service.get_settings("not-a-real-game", MODE_GEOGUESSR) == {}
 
     def test_unknown_mode_for_a_known_game_type_returns_empty_dict(self, game_settings_service):
-        assert game_settings_service.get_settings(GEOGUESSR_TYPE, "not-a-real-mode") == {}
+        assert game_settings_service.get_settings(GUESSR_TYPE, "not-a-real-mode") == {}
 
 
 class TestUpdateSettings:
     def test_overrides_only_the_given_keys(self, game_settings_service):
-        updated = game_settings_service.update_settings(
-            GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"decay_km": 900.0}
-        )
+        updated = game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"decay_km": 900.0})
 
         assert updated["decay_km"] == 900.0
         assert updated["total_rounds"] == 5  # untouched key still falls back to its default
 
     def test_persists_across_a_fresh_read(self, game_settings_service):
-        game_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"total_rounds": 8})
+        game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"total_rounds": 8})
 
-        assert game_settings_service.get_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS)["total_rounds"] == 8
+        assert game_settings_service.get_settings(GUESSR_TYPE, MODE_GEOGUESSR)["total_rounds"] == 8
 
     def test_a_second_update_merges_with_the_first(self, game_settings_service):
-        game_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"decay_km": 900.0})
-        updated = game_settings_service.update_settings(
-            GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"total_rounds": 8}
-        )
+        game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"decay_km": 900.0})
+        updated = game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"total_rounds": 8})
 
         assert updated["decay_km"] == 900.0
         assert updated["total_rounds"] == 8
 
     def test_unknown_key_raises(self, game_settings_service):
         with pytest.raises(UnknownGameSettingError):
-            game_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"not_a_real_key": 1})
+            game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"not_a_real_key": 1})
 
     def test_value_below_min_raises(self, game_settings_service):
         with pytest.raises(InvalidGameSettingValueError):
-            game_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"total_rounds": 0})
+            game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"total_rounds": 0})
+
+    @pytest.mark.parametrize("mode", [MODE_PERSON, MODE_ALBUM])
+    def test_immichdle_wrong_guess_penalty_cannot_be_zero(self, game_settings_service, mode):
+        # A zero penalty means the game can never end by running out of points.
+        with pytest.raises(InvalidGameSettingValueError):
+            game_settings_service.update_settings(IMMICHDLE_TYPE, mode, {"wrong_guess_penalty": 0})
 
     def test_value_above_max_raises(self, game_settings_service):
         with pytest.raises(InvalidGameSettingValueError):
-            game_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"total_rounds": 51})
+            game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"total_rounds": 51})
 
     def test_nan_raises(self, game_settings_service):
         with pytest.raises(InvalidGameSettingValueError):
-            game_settings_service.update_settings(
-                GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"decay_km": float("nan")}
-            )
+            game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"decay_km": float("nan")})
 
     def test_positive_infinity_raises(self, game_settings_service):
         with pytest.raises(InvalidGameSettingValueError):
-            game_settings_service.update_settings(
-                GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"decay_km": float("inf")}
-            )
+            game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"decay_km": float("inf")})
 
     def test_negative_infinity_raises(self, game_settings_service):
         with pytest.raises(InvalidGameSettingValueError):
-            game_settings_service.update_settings(
-                GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"decay_km": float("-inf")}
-            )
+            game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"decay_km": float("-inf")})
 
     def test_nan_for_an_int_spec_raises_the_typed_error(self, game_settings_service):
         # Without the isfinite guard running first, int(float("nan")) raises a raw ValueError here
         # instead of the typed InvalidGameSettingValueError main.py knows how to map to a 400.
         with pytest.raises(InvalidGameSettingValueError):
-            game_settings_service.update_settings(
-                GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"total_rounds": float("nan")}
-            )
+            game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"total_rounds": float("nan")})
 
     def test_non_integer_value_for_an_int_spec_raises(self, game_settings_service):
         with pytest.raises(InvalidGameSettingValueError):
-            game_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"total_rounds": 5.5})
+            game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"total_rounds": 5.5})
 
     def test_float_spec_accepts_a_decimal_value(self, game_settings_service):
-        updated = game_settings_service.update_settings(
-            GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"decay_km": 900.5}
-        )
+        updated = game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"decay_km": 900.5})
 
         assert updated["decay_km"] == 900.5
 
 
 class TestResetSettings:
     def test_clears_a_previous_override(self, game_settings_service):
-        game_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, {"decay_km": 900.0})
+        game_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, {"decay_km": 900.0})
 
-        reset = game_settings_service.reset_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS)
+        reset = game_settings_service.reset_settings(GUESSR_TYPE, MODE_GEOGUESSR)
 
         assert reset["decay_km"] == 1500.0
-        assert game_settings_service.get_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS)["decay_km"] == 1500.0
+        assert game_settings_service.get_settings(GUESSR_TYPE, MODE_GEOGUESSR)["decay_km"] == 1500.0
 
     def test_is_a_no_op_when_there_was_no_override(self, game_settings_service):
-        assert game_settings_service.reset_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS)["decay_km"] == 1500.0
+        assert game_settings_service.reset_settings(GUESSR_TYPE, MODE_GEOGUESSR)["decay_km"] == 1500.0
 
 
 class TestSettingsAreIndependentPerMode:

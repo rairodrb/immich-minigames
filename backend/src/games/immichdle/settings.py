@@ -9,18 +9,18 @@ from games.settings_spec import NO_REPEAT_DAYS_SPEC, SettingSpec
 
 # min/max on the asset_count_weight entries below are the exponent's actual valid range (0=uniform,
 # 1=fully proportional to asset count), not the generous-multiplier safety rail this module's other
-# max_values use. Independent constants per mode (like Geoguessr/Dateguessr's own copies) rather
+# max_values use. Independent constants per mode (like Guessr's own copies) rather
 # than one shared default, even though both happen to default to 0.2 today.
 SETTING_SPECS: dict[str, list[SettingSpec]] = {
     MODE_PERSON: [
         SettingSpec("starting_score", STARTING_SCORE, "int", 1, 10000),
-        SettingSpec("wrong_guess_penalty", WRONG_GUESS_PENALTY, "int", 0, 1000),
+        SettingSpec("wrong_guess_penalty", WRONG_GUESS_PENALTY, "int", 1, 1000),
         SettingSpec("asset_count_weight", PERSON_ASSET_COUNT_WEIGHT_EXPONENT, "float", 0, 1),
         SettingSpec("require_birth_date", 0, "bool", 0, 1),
     ],
     MODE_ALBUM: [
         SettingSpec("starting_score", STARTING_SCORE, "int", 1, 10000),
-        SettingSpec("wrong_guess_penalty", WRONG_GUESS_PENALTY, "int", 0, 1000),
+        SettingSpec("wrong_guess_penalty", WRONG_GUESS_PENALTY, "int", 1, 1000),
         SettingSpec("asset_count_weight", ALBUM_ASSET_COUNT_WEIGHT_EXPONENT, "float", 0, 1),
     ],
 }

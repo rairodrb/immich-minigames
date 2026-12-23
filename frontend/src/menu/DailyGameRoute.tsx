@@ -4,6 +4,7 @@ import { Navigate, useParams } from "react-router-dom"
 import { findCatalogMode } from "../games/catalog"
 import { DailyFinishedContext } from "../games/shared/dailyFinishedContext"
 import { DailyFollowUpModal } from "./DailyFollowUpModal"
+import { LoadingScreen } from "../games/shared/LoadingScreen"
 
 // How long the finished screen (score + tip) is left alone before the follow-up modal covers it.
 const FOLLOW_UP_DELAY_MS = 1500
@@ -13,8 +14,8 @@ const FOLLOW_UP_DELAY_MS = 1500
 // component's own useRoundGame call is what actually changes behavior (see that hook).
 //
 // It also owns the "what now?" modal that opens once the player finishes today's daily: the game
-// itself only reports *that* it finished (games/shared/dailyFinishedContext.ts), because deciding
-// what to offer needs games/catalog.ts, which nothing in the game tree may import.
+// itself only reports *that* it finished (games/shared/dailyFinishedContext.ts), and this route,
+// which outlives the game component across the modal's jumps between dailies, decides what next.
 export function DailyGameRoute() {
   const { gameType, mode } = useParams<{ gameType: string; mode: string }>()
   const catalogMode = gameType && mode ? findCatalogMode(gameType, mode) : undefined
@@ -42,15 +43,13 @@ export function DailyGameRoute() {
   const Component = catalogMode.component
   return (
     <DailyFinishedContext.Provider value={handleFinished}>
-      {/* catalog.ts's component is lazy-loaded (B-1) - this Suspense covers its chunk download. */}
-      <Suspense fallback={<div className="min-h-dvh bg-app-bg" />}>
+      {/* catalog.ts's component is lazy-loaded - this Suspense covers its chunk download. */}
+      <Suspense fallback={<LoadingScreen />}>
         <Component
           // Two modes of the same game share one component (MoreOrLess's two, Immichdle's two), so
           // jumping between dailies from the follow-up modal would otherwise keep the previous
           // mode's instance - and with it the finished game it was showing.
           key={`${gameType}/${mode}`}
-          coverUrl={catalogMode.coverUrl}
-          hasRoundsView={!!catalogMode.roundsComponent}
           daily
         />
       </Suspense>

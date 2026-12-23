@@ -1,11 +1,10 @@
 // Reusable across features (not just Albumdle's guess input) - mirrors backend/src/api/dto/
-// albums.py - see backend/src/api/api.py's /albums/search.
+// albums.py - see backend/src/api/media_api.py's /albums/search.
 
-export interface AlbumSearchResultOut {
-  id: string
-  name: string
-}
+import type { components } from "./schema"
 
-export interface AlbumSearchOut {
-  results: AlbumSearchResultOut[]
-}
+type Schemas = components["schemas"]
+
+export type AlbumSearchResultOut = Schemas["AlbumSearchResultOut"]
+
+export type AlbumSearchOut = Schemas["AlbumSearchOut"]

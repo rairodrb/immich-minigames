@@ -1,16 +1,17 @@
 // Mirrors backend/src/api/dto/notifications.py.
 
-export interface NotificationPreferences {
-  daily_reminders: boolean
-  birthdays: boolean
-  album_anniversary: boolean
-  language: string
-}
+import type { components } from "./schema"
 
-export interface SubscribeIn {
-  endpoint: string
-  keys: {
-    p256dh: string
-    auth: string
-  }
-}
+type Schemas = components["schemas"]
+
+export type NotificationPreferences = Schemas["NotificationPreferencesOut"]
+
+export type AppNotification =
+  | Schemas["DailyAvailableNotificationOut"]
+  | Schemas["DailyReminderNotificationOut"]
+  | Schemas["BirthdaysNotificationOut"]
+  | Schemas["AlbumAnniversaryNotificationOut"]
+
+export type UnreadNotifications = Schemas["UnreadNotificationsOut"]
+
+export type SubscribeIn = Schemas["SubscribeIn"]

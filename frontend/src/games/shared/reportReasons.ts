@@ -9,7 +9,11 @@ export const REASONS_FOR_KIND: Record<ReportEntity, ReportReason[]> = {
     ReportReason.PersonNameSpelling,
   ],
   [ReportEntity.Album]: [ReportReason.AlbumCoverMismatch, ReportReason.AlbumNameSpelling],
-  [ReportEntity.Asset]: [ReportReason.AssetLocation, ReportReason.AssetDate, ReportReason.AssetFaceMismatch],
+  [ReportEntity.Asset]: [
+    ReportReason.AssetLocation,
+    ReportReason.AssetDate,
+    ReportReason.AssetFaceMismatch,
+  ],
 }
 
 export function reasonLabelKey(reason: ReportReason): string {

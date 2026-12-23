@@ -5,43 +5,54 @@ just drawn one level narrower here since these all belong to the same game. See
 games/trivium/questions/base.py's QuestionType for the contract every type still implements on its
 own - nothing here decides *whether* a type can generate, only helps once it's decided to.
 
-Noise magnitude is deliberately graduated by how specific the question is (confirmed by the
-owner): birthday_year (year only) varies the widest, since that's the only field it has to work
-with; birthday_day_month (day+month, no year) needs both of those fields to actually move, not
-just the day; birthday_full_date (day+month+year) is the most specific, so its year noise stays
-within +/-1 of the real one - but that bound is deliberately spread across the 3 distractors via
-an explicit weighted pattern (_pick_year_offsets below) rather than left to fall out of the
-day/month noise search, specifically so the year alone is never a reliable tell: sometimes every
-distractor keeps the real year, sometimes one or two of them differ by a year, and sometimes all
-three do - that last pattern makes the *real* answer's year the one that stands out, which the old
-search-driven approach could never produce (confirmed by the owner as the actual gap being
-closed)."""
+Noise magnitude is deliberately graduated by how specific the question is: birthday_year (year only)
+varies the widest, since that's the only field it has to work with; birthday_day_month (day+month,
+no year) needs both of those fields to actually move, not just the day; birthday_full_date
+(day+month+year) is the most specific, so its year noise stays within +/-1 of the real one - but
+that bound is deliberately spread across the 3 distractors via an explicit weighted pattern
+(_pick_year_offsets below) rather than left to fall out of the day/month noise search, specifically
+so the year alone is never a reliable tell: sometimes every distractor keeps the real year,
+sometimes one or two of them differ by a year, and sometimes all three do - that last pattern makes
+the *real* answer's year the one that stands out, which a plain noise search over day/month/year
+would never produce."""
 
 import random
 from collections.abc import Callable, Hashable
 from datetime import date, timedelta
 
-# "All" named+birthdated/photographed people, for a library's real min/max year (birth year or
-# first-photo year) - a family-sized library (this app's whole reason to exist, see CLAUDE.md)
-# never comes close to this, so one unbounded-in-practice query is simpler than a dedicated
-# MIN/MAX query for data get_persons already returns.
+# "All" eligible people (or assets) in the library, where a caller genuinely needs every one of them
+# rather than a random pick - photos_together's subject scan, PooledContentQueries' per-build pools.
+# A family-sized library (this app's whole reason to exist, see CLAUDE.md) never comes close to
+# this. A library-wide min/max year is *not* one of those cases: it has its own MIN/MAX queries
+# (get_birth_year_range/get_first_asset_year_range).
 LIBRARY_SAMPLE_LIMIT = 10_000
 
 
-def pick_distractor_years(correct_year: int, min_year: int, max_year: int) -> list[int]:
-    """3 distinct years, none equal to `correct_year`, clamped to [min_year, max_year] - the
-    library's own plausible range, never a year it couldn't actually contain."""
-    taken = {correct_year}
+def pick_distractor_years(correct_year: int, min_year: int, max_year: int) -> list[int] | None:
+    """3 distinct years, none equal to `correct_year`, inside [min_year, max_year] - the library's
+    own plausible range, never a year it couldn't actually contain - preferring years close to the
+    correct one (the search window starts at +/-2 and only widens when it runs dry).
+
+    The range is first widened to include `correct_year` itself: the subject and the range come
+    from two separate queries, so nothing guarantees the answer sits inside the range (an outlier
+    birth year from a reported person, say), and a search confined to a range the answer is far
+    outside of could never find 3 distinct years near it. None if the (widened) range simply holds
+    fewer than 3 other years - the caller's question type then sits this round out."""
+    min_year = min(min_year, correct_year)
+    max_year = max(max_year, correct_year)
+    candidates = [year for year in range(min_year, max_year + 1) if year != correct_year]
+    if len(candidates) < 3:
+        return None
+
     distractors: list[int] = []
     window = 2
-    span = max_year - min_year
     while len(distractors) < 3:
-        offsets = [o for o in range(-window, window + 1) if o != 0]
-        year = max(min_year, min(max_year, correct_year + random.choice(offsets)))
-        if year not in taken:
-            taken.add(year)
-            distractors.append(year)
-        elif window < span:
+        pool = [y for y in candidates if abs(y - correct_year) <= window and y not in distractors]
+        if pool:
+            distractors.append(random.choice(pool))
+        else:
+            # Always terminates: `candidates` holds >= 3 years, so once the window covers the
+            # whole range every one of them is in reach.
             window += 1
     return distractors
 
@@ -109,11 +120,10 @@ def pick_day_month_distractors(correct: date) -> list[date]:
 
 def _pick_year_offsets() -> list[int]:
     """One year offset (-1, 0, or +1, relative to the real year) per distractor - 4 equally-weighted
-    patterns, confirmed by the owner: every distractor keeps the real year (no signal at all);
-    exactly one differs; one keeps it while the other two split +1/-1; or all three differ. That
-    last pattern is the one the old year-clamped search could never produce - with every
-    distractor off-year, the *real* answer's year becomes the single one that stands out, instead
-    of the year always being a free tell against whichever distractor happened to drift."""
+    patterns: every distractor keeps the real year (no signal at all); exactly one differs; one keeps
+    it while the other two split +1/-1; or all three differ. That last pattern matters most - with
+    every distractor off-year, the *real* answer's year becomes the single one that stands out, so
+    the year is never a reliable tell against whichever distractor happened to drift."""
     pattern = random.choice(("none_off", "one_off", "two_off", "all_off"))
     if pattern == "none_off":
         offsets = [0, 0, 0]

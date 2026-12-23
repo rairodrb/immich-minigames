@@ -12,18 +12,21 @@ import { apiErrorMessage } from "../api/errors"
 import type { DailySettingsOut, GameSettingsOut } from "../api/types/admin"
 import { Button } from "../games/shared/Button"
 import { Switch } from "../games/shared/Switch"
+import i18n from "../i18n"
 import { SettingAccordion } from "./SettingAccordion"
 import { SettingInfo } from "./SettingInfo"
 
 // Both setting labels and their help text live in two i18n namespaces each - admin.games.<ns>.*
 // for the knobs a normal game already has (shared verbatim by the daily form below, since it's
 // the exact same knob), and admin.daily.<ns>.* for the two daily-only ones (no_repeat_days/
-// chain_length). A key that isn't in the first namespace comes back unchanged (i18next's fallback
-// when nothing matches), so checking for that is enough to know to look in the second one instead.
-function settingKey(t: (key: string) => string, key: string, namespace: "settings" | "settingsHelp"): string {
+// chain_length).
+function settingKey(
+  t: (key: string) => string,
+  key: string,
+  namespace: "settings" | "settingsHelp",
+): string {
   const gamesKey = `admin.games.${namespace}.${key}`
-  const value = t(gamesKey)
-  return value === gamesKey ? t(`admin.daily.${namespace}.${key}`) : value
+  return t(i18n.exists(gamesKey) ? gamesKey : `admin.daily.${namespace}.${key}`)
 }
 
 function settingLabel(t: (key: string) => string, key: string): string {
@@ -64,9 +67,16 @@ function StreakScoringToggle({
 }) {
   const { t } = useTranslation()
   return (
-    <label htmlFor={id} className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-body">
+    <label
+      htmlFor={id}
+      className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-body"
+    >
       <Switch id={id} checked={checked} onChange={onChange} />
-      {t(checked ? "admin.games.settings.streak_scoring_on" : "admin.games.settings.streak_scoring_off")}
+      {t(
+        checked
+          ? "admin.games.settings.streak_scoring_on"
+          : "admin.games.settings.streak_scoring_off",
+      )}
       <SettingInfo helpText={helpText} />
     </label>
   )
@@ -159,7 +169,7 @@ function SettingsForm({
         )}
         <div className="flex gap-3">
           <Button type="submit" variant="primary" className="flex-1 py-2.5" disabled={busy}>
-            {t("auth.profile.save")}
+            {t("common.save")}
           </Button>
           <Button
             type="button"
@@ -174,18 +184,70 @@ function SettingsForm({
       </form>
       {error && <p className="mt-4 text-sm font-semibold text-rose-600">{error}</p>}
       {saved && !error && (
-        <p className="mt-4 text-sm font-semibold text-emerald-600">{t("auth.profile.saved")}</p>
+        <p className="mt-4 text-sm font-semibold text-emerald-600">{t("common.saved")}</p>
       )}
     </>
   )
 }
 
-// One numeric field per admin-configurable setting (services/game_settings.py's
-// GAME_SETTING_SPECS), plus Save/reset-to-defaults. Nested under a per-game accordion, one row
-// per mode. MoreOrLess's modes have no configurable
-// settings today, so their rows just show a "nothing to configure" message instead of a form -
-// the daily block below still renders regardless, since a daily config always has at least one
-// setting (no_repeat_days or chain_length, see services/daily_settings.py).
+type SettingsOut = { settings: { key: string; value: number }[] }
+
+function valuesOf(out: SettingsOut): Record<string, number> {
+  return Object.fromEntries(out.settings.map((s) => [s.key, s.value]))
+}
+
+// Values + save/reset request state for one SettingsForm. The game form and the daily form below
+// differ only in which endpoints they call.
+function useSettingsForm<TOut extends SettingsOut>(
+  initial: TOut,
+  save: (values: Record<string, number>) => Promise<TOut>,
+  reset: () => Promise<TOut>,
+  onUpdated: (updated: TOut) => void,
+) {
+  const { t } = useTranslation()
+  const [values, setValues] = useState(() => valuesOf(initial))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+
+  async function run(request: () => Promise<TOut>, markSaved: boolean) {
+    setBusy(true)
+    setError(null)
+    setSaved(false)
+    try {
+      const updated = await request()
+      onUpdated(updated)
+      setValues(valuesOf(updated))
+      setSaved(markSaved)
+    } catch (err) {
+      setError(apiErrorMessage(err) ?? t("auth.error.generic"))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return {
+    values,
+    busy,
+    error,
+    saved,
+    onChange: (key: string, value: number) => {
+      setValues((prev) => ({ ...prev, [key]: value }))
+      setSaved(false)
+    },
+    onSave: (e: FormEvent) => {
+      e.preventDefault()
+      void run(() => save(values), true)
+    },
+    onReset: () => void run(reset, false),
+  }
+}
+
+// One numeric field per admin-configurable setting (each game's SETTING_SPECS), plus
+// Save/reset-to-defaults. Nested under a per-game accordion, one row per mode. MoreOrLess's modes
+// have no configurable settings today, so their rows just show a "nothing to configure" message
+// instead of a form - the daily block below still renders regardless, since a daily config always
+// has at least one setting (no_repeat_days or chain_length).
 export function AdminGameRow({
   gameType,
   mode,
@@ -196,100 +258,39 @@ export function AdminGameRow({
   onDailyUpdated,
 }: AdminGameRowProps) {
   const { t } = useTranslation()
-  const [values, setValues] = useState<Record<string, number>>(
-    Object.fromEntries(settings.settings.map((s) => [s.key, s.value])),
+  const gameForm = useSettingsForm(
+    settings,
+    (values) => updateGameSettings(gameType, mode, values),
+    () => resetGameSettings(gameType, mode),
+    onUpdated,
   )
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
 
   const [dailyEnabled, setDailyEnabled] = useState(dailySettings.enabled)
-  const [dailyValues, setDailyValues] = useState<Record<string, number>>(
-    Object.fromEntries(dailySettings.settings.map((s) => [s.key, s.value])),
-  )
   const [dailyToggleBusy, setDailyToggleBusy] = useState(false)
-  const [dailyFormBusy, setDailyFormBusy] = useState(false)
-  const [dailyError, setDailyError] = useState<string | null>(null)
-  const [dailySaved, setDailySaved] = useState(false)
-
-  async function handleSave(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError(null)
-    setSaved(false)
-    try {
-      const updated = await updateGameSettings(gameType, mode, values)
-      onUpdated(updated)
-      setValues(Object.fromEntries(updated.settings.map((s) => [s.key, s.value])))
-      setSaved(true)
-    } catch (err) {
-      setError(apiErrorMessage(err) ?? t("auth.error.generic"))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleReset() {
-    setBusy(true)
-    setError(null)
-    setSaved(false)
-    try {
-      const reset = await resetGameSettings(gameType, mode)
-      onUpdated(reset)
-      setValues(Object.fromEntries(reset.settings.map((s) => [s.key, s.value])))
-    } catch (err) {
-      setError(apiErrorMessage(err) ?? t("auth.error.generic"))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const [dailyToggleError, setDailyToggleError] = useState<string | null>(null)
+  const dailyForm = useSettingsForm(
+    dailySettings,
+    (values) => updateDailySettings(gameType, mode, { values }),
+    () => resetDailySettings(gameType, mode),
+    (updated) => {
+      onDailyUpdated(updated)
+      setDailyEnabled(updated.enabled)
+    },
+  )
 
   async function handleDailyToggle(checked: boolean) {
     setDailyEnabled(checked) // optimistic - reverted below on failure
     setDailyToggleBusy(true)
-    setDailyError(null)
+    setDailyToggleError(null)
     try {
       const updated = await updateDailySettings(gameType, mode, { enabled: checked })
       onDailyUpdated(updated)
       setDailyEnabled(updated.enabled)
     } catch (err) {
       setDailyEnabled(!checked)
-      setDailyError(apiErrorMessage(err) ?? t("auth.error.generic"))
+      setDailyToggleError(apiErrorMessage(err) ?? t("auth.error.generic"))
     } finally {
       setDailyToggleBusy(false)
-    }
-  }
-
-  async function handleDailySave(e: FormEvent) {
-    e.preventDefault()
-    setDailyFormBusy(true)
-    setDailyError(null)
-    setDailySaved(false)
-    try {
-      const updated = await updateDailySettings(gameType, mode, { values: dailyValues })
-      onDailyUpdated(updated)
-      setDailyValues(Object.fromEntries(updated.settings.map((s) => [s.key, s.value])))
-      setDailySaved(true)
-    } catch (err) {
-      setDailyError(apiErrorMessage(err) ?? t("auth.error.generic"))
-    } finally {
-      setDailyFormBusy(false)
-    }
-  }
-
-  async function handleDailyReset() {
-    setDailyFormBusy(true)
-    setDailyError(null)
-    setDailySaved(false)
-    try {
-      const reset = await resetDailySettings(gameType, mode)
-      onDailyUpdated(reset)
-      setDailyEnabled(reset.enabled)
-      setDailyValues(Object.fromEntries(reset.settings.map((s) => [s.key, s.value])))
-    } catch (err) {
-      setDailyError(apiErrorMessage(err) ?? t("auth.error.generic"))
-    } finally {
-      setDailyFormBusy(false)
     }
   }
 
@@ -298,20 +299,7 @@ export function AdminGameRow({
       {settings.settings.length === 0 ? (
         <p className="text-sm text-faint">{t("admin.games.noSettings")}</p>
       ) : (
-        <SettingsForm
-          idPrefix={`${gameType}-${mode}`}
-          fields={settings.settings}
-          values={values}
-          onChange={(key, value) => {
-            setValues((prev) => ({ ...prev, [key]: value }))
-            setSaved(false)
-          }}
-          onSave={handleSave}
-          onReset={handleReset}
-          busy={busy}
-          error={error}
-          saved={saved}
-        />
+        <SettingsForm idPrefix={`${gameType}-${mode}`} fields={settings.settings} {...gameForm} />
       )}
 
       <hr className="my-4 border-line-soft" />
@@ -326,20 +314,14 @@ export function AdminGameRow({
           />
           {t("admin.daily.enabledLabel")}
         </label>
+        {dailyToggleError && (
+          <p className="text-sm font-semibold text-rose-600">{dailyToggleError}</p>
+        )}
 
         <SettingsForm
           idPrefix={`${gameType}-${mode}-daily`}
           fields={dailySettings.settings}
-          values={dailyValues}
-          onChange={(key, value) => {
-            setDailyValues((prev) => ({ ...prev, [key]: value }))
-            setDailySaved(false)
-          }}
-          onSave={handleDailySave}
-          onReset={handleDailyReset}
-          busy={dailyFormBusy}
-          error={dailyError}
-          saved={dailySaved}
+          {...dailyForm}
         />
       </div>
     </SettingAccordion>

@@ -54,9 +54,7 @@ class TestGetCurrentGame:
         assert response.json()["game"]["id"] == game["id"]
 
     def test_unsupported_mode_returns_400(self, logged_client):
-        response = logged_client.get(
-            "/api/v1/games/current", params={"game_type": "geoguessr", "mode": "not-a-real-mode"}
-        )
+        response = logged_client.get("/api/v1/games/current", params={"game_type": "guessr", "mode": "not-a-real-mode"})
 
         assert response.status_code == 400
 

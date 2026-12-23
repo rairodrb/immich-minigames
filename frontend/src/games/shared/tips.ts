@@ -47,7 +47,8 @@ export function pickTip(ctx: TipContext, random: () => number = Math.random): st
   const candidates = TIPS.filter((tip) => tip.applies(ctx))
   if (candidates.length === 0) return null
   const index = Math.min(Math.floor(random() * candidates.length), candidates.length - 1)
-  return `common.tips.${candidates[index].key}`
+  const tip = candidates[index]
+  return tip ? `common.tips.${tip.key}` : null
 }
 
 /**

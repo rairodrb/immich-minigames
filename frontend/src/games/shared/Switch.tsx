@@ -14,7 +14,8 @@ export function Switch({
   onChange: (checked: boolean) => void
 }) {
   return (
-    <span className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-line-soft transition-colors has-[:checked]:bg-primary has-[:disabled]:opacity-60">
+    // The real checkbox is invisible on top of the pill, so the pill shows its keyboard focus.
+    <span className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-line-soft transition-colors has-[:checked]:bg-primary has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary">
       <input
         id={id}
         type="checkbox"

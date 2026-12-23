@@ -11,11 +11,14 @@ import ipaddress
 import socket
 from urllib.parse import urlparse
 
+from app_errors import InvalidInputError
 from config import Settings
 
 
-class PushEndpointRejectedError(Exception):
-    """Raised by validate_push_endpoint - mapped to 400 by api/error_handlers.py."""
+class PushEndpointRejectedError(InvalidInputError):
+    """Raised by validate_push_endpoint."""
+
+    code = "push_endpoint_rejected"
 
 
 def validate_push_endpoint(endpoint: str, settings: Settings) -> None:
@@ -38,9 +41,7 @@ def validate_push_endpoint(endpoint: str, settings: Settings) -> None:
     for *_rest, sockaddr in resolved:
         ip = ipaddress.ip_address(sockaddr[0])
         if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-            raise PushEndpointRejectedError(
-                f"Push endpoint host {host!r} resolves to a non-public address"
-            )
+            raise PushEndpointRejectedError(f"Push endpoint host {host!r} resolves to a non-public address")
 
 
 def _host_matches(host: str, pattern: str) -> bool:

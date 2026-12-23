@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { GameType, Mode } from "../api/types/common"
+import { SUPPORTED_LANGUAGES as locales } from "../i18n/languages"
+import type { Language } from "../i18n/languages"
 import { ALBUM_CLUE_COLUMNS } from "./Immichdle/albumGuessTableColumns"
 import { CLUE_COLUMNS } from "./Immichdle/guessTableColumns"
 import { MODE_CONFIG } from "./MoreOrLess/modeConfig"
@@ -9,22 +11,30 @@ import { GAME_CATALOG, findCatalogMode } from "./catalog"
 // shape - what it cannot check is that the i18n keys they point at actually exist, or that no two
 // entries collide. That is all this file does.
 
-const locales = ["en", "es", "fr", "de"] as const
-
-async function keysOf(locale: (typeof locales)[number]): Promise<Set<string>> {
+async function stringsOf(locale: Language): Promise<Map<string, unknown>> {
   const bundle = (await import(`../i18n/locales/${locale}.json`)) as {
     default: Record<string, unknown>
   }
-  const flat = new Set<string>()
+  const flat = new Map<string, unknown>()
   const walk = (node: Record<string, unknown>, prefix: string) => {
     for (const [key, value] of Object.entries(node)) {
       const path = prefix ? `${prefix}.${key}` : key
       if (value !== null && typeof value === "object") walk(value as Record<string, unknown>, path)
-      else flat.add(path)
+      else flat.set(path, value)
     }
   }
   walk(bundle.default, "")
   return flat
+}
+
+async function keysOf(locale: (typeof locales)[number]): Promise<Set<string>> {
+  return new Set((await stringsOf(locale)).keys())
+}
+
+// The variable names a translation interpolates ("{{name}}", "{{count, number}}" -> "name", "count").
+function placeholdersOf(value: unknown): string[] {
+  if (typeof value !== "string") return []
+  return [...new Set([...value.matchAll(/\{\{\s*([^},\s]+)/g)].map((m) => m[1]!))].sort()
 }
 
 // i18next resolves a plural key ("x_one"/"x_other") from its base name, so a base that is missing
@@ -83,6 +93,24 @@ describe("i18n keys", () => {
       ).toEqual([])
     }
   })
+
+  it("interpolate the same variables in all four languages", async () => {
+    // A translation that drops or misspells a {{variable}} still renders, just without the value -
+    // nothing else catches it short of reading every screen in every language.
+    const en = await stringsOf("en")
+    for (const locale of locales.filter((l) => l !== "en")) {
+      const other = await stringsOf(locale)
+      const mismatched = [...en].filter(
+        ([key, value]) =>
+          other.has(key) &&
+          placeholdersOf(value).join(",") !== placeholdersOf(other.get(key)).join(","),
+      )
+      expect(
+        mismatched.map(([key]) => key),
+        `placeholders differ in ${locale}`,
+      ).toEqual([])
+    }
+  })
 })
 
 describe("the catalog", () => {
@@ -117,7 +145,7 @@ describe("the catalog", () => {
 
   it("finds a registered mode and nothing else", () => {
     expect(findCatalogMode(GameType.MoreOrLess, Mode.PersonAssets)?.mode).toBe(Mode.PersonAssets)
-    expect(findCatalogMode(GameType.MoreOrLess, Mode.DaysToDate)).toBeUndefined()
+    expect(findCatalogMode(GameType.MoreOrLess, Mode.Dateguessr)).toBeUndefined()
     expect(findCatalogMode("nope", Mode.PersonAssets)).toBeUndefined()
   })
 })
@@ -132,7 +160,9 @@ describe("MoreOrLess mode config", () => {
 
   it("agrees with the catalog on each mode's title key", () => {
     for (const mode of GAME_CATALOG.find((g) => g.gameType === GameType.MoreOrLess)!.modes) {
-      expect(MODE_CONFIG[mode.mode].modeTitleKey).toBe(mode.modeTitleKey)
+      expect(MODE_CONFIG[mode.mode as keyof typeof MODE_CONFIG].modeTitleKey).toBe(
+        mode.modeTitleKey,
+      )
     }
   })
 

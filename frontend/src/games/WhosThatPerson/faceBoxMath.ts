@@ -18,8 +18,8 @@ interface FaceGeometry {
 // Admin-configurable (games/whos_that_person/settings.py's face_box_growth) - a multiplicative
 // factor on the box's own width/height (1.0 = the raw detection box, 1.5 = 1.5x it), hiding a bit
 // more of the surrounding context (hair, clothes, posture) than a tight crop would, making guessing
-// a bit harder. Fallback for a game loaded before this setting existed (GameOut.face_box_growth
-// null) - same value as the backend's own default (games/whos_that_person/game.py's
+// a bit harder. Fallback for a game loaded before this setting existed (no face_box_growth in
+// GameOut.config) - same value as the backend's own default (games/whos_that_person/game.py's
 // FACE_BOX_GROWTH), so an old game renders exactly as it used to.
 export const DEFAULT_FACE_BOX_GROWTH = 1.3
 
@@ -42,9 +42,8 @@ export function expandedBox(face: FaceGeometry, growthFactor: number) {
 // Percentage box (expanded, see above) relative to the face's own detection resolution - the layer
 // this is placed in (AssetPhoto's `overlay`) is sized/positioned to exactly match the photo's
 // rendered content box, so plain percentages line up with no further offset/letterbox math needed,
-// at any zoom/pan state. No pixel floor here (there used to be one, MIN_BOX_PX - removed together
-// with this setting: it broke symmetry for small boxes and made a growthFactor of 1.0 not actually
-// mean "the raw detection box" for them) - a box too small to tap comfortably is handled by
+// at any zoom/pan state. No pixel floor here: one would break symmetry for small boxes and make a
+// growthFactor of 1.0 not actually mean "the raw detection box" for them - a box too small to tap comfortably is handled by
 // AssetPhoto's own zoom/pan instead.
 export function boxStyle(face: FaceGeometry, growthFactor: number): CSSProperties {
   const box = expandedBox(face, growthFactor)

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 interface ModeCardProps {
@@ -10,6 +11,8 @@ interface ModeCardProps {
   // status-driven "Continuar"/score/"no jugado" text) - undefined keeps the normal bestScore
   // behavior, so this stays a no-op for every non-daily caller.
   subtitle?: string
+  // Shown before the subtitle, on its line (menu/DailySection.tsx's streak).
+  badge?: ReactNode
   onClick: () => void
 }
 
@@ -22,7 +25,7 @@ interface ModeCardProps {
 // hover treatment on its album grid. Mobile switches to a full-width row (small square cover on the
 // left, title to its right) instead of the stacked desktop card - same breakpoint-driven single
 // component tree convention used by MoreOrLessGame.
-export function ModeCard({ title, coverUrl, bestScore, subtitle, onClick }: ModeCardProps) {
+export function ModeCard({ title, coverUrl, bestScore, subtitle, badge, onClick }: ModeCardProps) {
   const { t } = useTranslation()
 
   return (
@@ -44,11 +47,14 @@ export function ModeCard({ title, coverUrl, bestScore, subtitle, onClick }: Mode
         <div className="truncate font-bold text-ink transition-colors group-hover:text-primary md:text-lg">
           {title}
         </div>
-        <div className="truncate text-sm text-muted">
-          {subtitle ??
-            (bestScore === undefined
-              ? t("mainMenu.notPlayed")
-              : t("mainMenu.bestScore", { score: bestScore }))}
+        <div className="flex items-center gap-2">
+          {badge}
+          <span className="truncate text-sm text-muted">
+            {subtitle ??
+              (bestScore === undefined
+                ? t("mainMenu.notPlayed")
+                : t("mainMenu.bestScore", { score: bestScore }))}
+          </span>
         </div>
       </div>
     </button>

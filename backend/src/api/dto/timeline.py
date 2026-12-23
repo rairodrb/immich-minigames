@@ -4,14 +4,18 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, ValidationInfo, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
+from api.dto.round_dto import RoundDto
+from games.base import BaseRound
 from games.timeline import GAME_TYPE as TIMELINE_TYPE
 from games.timeline import TimelineRound
 
 
 class TimelineCardOut(BaseModel):
-    asset_id: UUID
+    # An asset or a person, depending on the mode - `name` is only set for a person.
+    id: UUID
+    name: str | None
     date: date
 
 
@@ -20,7 +24,9 @@ class TimelineRoundOut(BaseModel):
     id: UUID
     round_index: int
     board: list[TimelineCardOut]
-    card_asset_id: UUID
+    # The card to place - same as TimelineCardOut, minus its date.
+    card_id: UUID
+    card_name: str | None
     guess_slot: int | None
     # Redacted (null) until this round has been answered - it IS the answer, and an in-progress
     # game reopened by URL must not leak it early.
@@ -35,8 +41,9 @@ class TimelineRoundOut(BaseModel):
         return cls(
             id=round_.id,
             round_index=round_.round_index,
-            board=[TimelineCardOut(asset_id=card.id, date=card.date) for card in round_.board],
-            card_asset_id=round_.card.id,
+            board=[TimelineCardOut(id=card.id, name=card.name, date=card.date) for card in round_.board],
+            card_id=round_.card.id,
+            card_name=round_.card.name,
             guess_slot=round_.guess,
             card_date=round_.card.date if answered else None,
             correct_slot=round_.correct_slot if answered else None,
@@ -46,6 +53,8 @@ class TimelineRoundOut(BaseModel):
 
 
 class TimelinePlayRoundIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     slot: int = Field(ge=0)
 
     @model_validator(mode="after")
@@ -61,3 +70,8 @@ class TimelinePlayRoundIn(BaseModel):
 
     def to_domain(self) -> int:
         return self.slot
+
+
+ROUND_DTOS: dict[type[BaseRound], RoundDto] = {
+    TimelineRound: RoundDto(TimelinePlayRoundIn, TimelineRoundOut, has_binary_correctness=True),
+}

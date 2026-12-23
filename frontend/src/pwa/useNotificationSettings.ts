@@ -10,6 +10,7 @@ import {
 } from "../api/notifications"
 import type { NotificationPreferences } from "../api/types/notifications"
 import i18n from "../i18n"
+import { asLanguage } from "../i18n/languages"
 import { getPushSupport, requestNotificationPermission, subscribePush } from "./push"
 import type { PushSupport } from "./push"
 import { unsubscribeDeviceEverywhere } from "./unsubscribeDevice"
@@ -31,12 +32,28 @@ export interface NotificationSettingsState {
   preferences: NotificationPreferences | null
   subscribed: boolean
   busy: boolean
+  // A preference save is in flight - every preference toggle stays disabled until it settles, so
+  // two quick toggles can never race (a failed first save rolling back over the second).
+  savingPreferences: boolean
   activationError: boolean
+  deactivationError: boolean
   testError: boolean
+  // The GET of the saved preferences failed; reloadPreferences tries again.
+  preferencesLoadError: boolean
+  preferencesSaveError: boolean
   activate: () => Promise<void>
   deactivate: () => Promise<void>
   setToggle: (key: ToggleKey, value: boolean) => Promise<void>
   sendTest: () => Promise<void>
+  reloadPreferences: () => void
+}
+
+// Whether this browser currently holds a push subscription - the source of truth for `subscribed`,
+// read again after a deactivate that may have only partly worked.
+async function hasBrowserSubscription(): Promise<boolean> {
+  const registration = await navigator.serviceWorker.getRegistration()
+  const subscription = await registration?.pushManager.getSubscription()
+  return subscription != null
 }
 
 export function useNotificationSettings(): NotificationSettingsState {
@@ -45,8 +62,14 @@ export function useNotificationSettings(): NotificationSettingsState {
   const [preferences, setPreferences] = useState<NotificationPreferences | null>(null)
   const [subscribed, setSubscribed] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [savingPreferences, setSavingPreferences] = useState(false)
   const [activationError, setActivationError] = useState(false)
+  const [deactivationError, setDeactivationError] = useState(false)
   const [testError, setTestError] = useState(false)
+  const [preferencesLoadError, setPreferencesLoadError] = useState(false)
+  const [preferencesSaveError, setPreferencesSaveError] = useState(false)
+  // Bumped by reloadPreferences, re-running the preferences fetch below.
+  const [preferencesAttempt, setPreferencesAttempt] = useState(0)
 
   useEffect(() => {
     getConfig()
@@ -56,19 +79,23 @@ export function useNotificationSettings(): NotificationSettingsState {
 
   useEffect(() => {
     if (!pushPublicKey) return
+    setPreferencesLoadError(false)
     getNotificationPreferences()
       .then(setPreferences)
-      .catch(() => setPreferences(null))
-  }, [pushPublicKey])
+      .catch(() => {
+        setPreferences(null)
+        setPreferencesLoadError(true)
+      })
+  }, [pushPublicKey, preferencesAttempt])
 
   useEffect(() => {
     if (support !== "ready" || !("serviceWorker" in navigator)) return
-    navigator.serviceWorker
-      .getRegistration()
-      .then((registration) => registration?.pushManager.getSubscription())
-      .then((subscription) => setSubscribed(subscription != null))
+    hasBrowserSubscription()
+      .then(setSubscribed)
       .catch(() => setSubscribed(false))
   }, [support])
+
+  const reloadPreferences = useCallback(() => setPreferencesAttempt((n) => n + 1), [])
 
   const activate = useCallback(async () => {
     if (!pushPublicKey) return
@@ -84,7 +111,10 @@ export function useNotificationSettings(): NotificationSettingsState {
       if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
         throw new Error("Subscription is missing endpoint/keys")
       }
-      await subscribeToPush({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } })
+      await subscribeToPush({
+        endpoint: json.endpoint,
+        keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+      })
 
       // Stamps the account's current language so a future push can be composed in it (the
       // service worker has no access to localStorage/i18next - see api/dto/notifications.py's
@@ -94,7 +124,7 @@ export function useNotificationSettings(): NotificationSettingsState {
       // language selector (settings/SettingsPage.tsx) calls the same endpoint on every language
       // change, so this is really only load-bearing for an account that activates push before
       // ever touching a toggle there.
-      const saved = await setNotificationLanguage(i18n.language)
+      const saved = await setNotificationLanguage(asLanguage(i18n.language))
       setPreferences(saved)
       setSubscribed(true)
     } catch {
@@ -106,9 +136,13 @@ export function useNotificationSettings(): NotificationSettingsState {
 
   const deactivate = useCallback(async () => {
     setBusy(true)
+    setDeactivationError(false)
     try {
-      await unsubscribeDeviceEverywhere()
-      setSubscribed(false)
+      const ok = await unsubscribeDeviceEverywhere()
+      if (!ok) setDeactivationError(true)
+      // Re-read rather than assume: a failure may have happened before or after the browser side
+      // was unsubscribed, and the switch has to show which one it was.
+      setSubscribed(await hasBrowserSubscription().catch(() => !ok))
     } finally {
       setBusy(false)
     }
@@ -116,17 +150,23 @@ export function useNotificationSettings(): NotificationSettingsState {
 
   const setToggle = useCallback(
     async (key: ToggleKey, value: boolean) => {
+      if (savingPreferences) return
       const base = preferences ?? DEFAULT_PREFERENCES
-      const next = { ...base, [key]: value, language: i18n.language }
+      const next = { ...base, [key]: value, language: asLanguage(i18n.language) }
       setPreferences(next)
+      setSavingPreferences(true)
+      setPreferencesSaveError(false)
       try {
         const saved = await updateNotificationPreferences(next)
         setPreferences(saved)
       } catch {
         setPreferences(base)
+        setPreferencesSaveError(true)
+      } finally {
+        setSavingPreferences(false)
       }
     },
-    [preferences],
+    [preferences, savingPreferences],
   )
 
   const sendTest = useCallback(async () => {
@@ -147,11 +187,16 @@ export function useNotificationSettings(): NotificationSettingsState {
     preferences,
     subscribed,
     busy,
+    savingPreferences,
     activationError,
+    deactivationError,
     testError,
+    preferencesLoadError,
+    preferencesSaveError,
     activate,
     deactivate,
     setToggle,
     sendTest,
+    reloadPreferences,
   }
 }

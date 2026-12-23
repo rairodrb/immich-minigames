@@ -1,7 +1,7 @@
 """Contract-only module (no logic) - the shape of one admin-editable game setting.
 Lives in games/ (not services/) so each <game>/settings.py can declare its own SETTING_SPECS
 without games/ depending on services/; the import direction is always
-`games.settings_registry` -> `games.<game>.settings` -> `games.settings_spec`, never the other
+`games.registry` -> `games.<game>.settings` -> `games.settings_spec`, never the other
 way."""
 
 from dataclasses import dataclass

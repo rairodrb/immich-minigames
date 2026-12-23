@@ -1,6 +1,6 @@
 # Timeline
 
-**Status:** ✓ Fully playable (arcade mode)
+**Status:** ✓ Fully playable (Pictures and Persons modes)
 
 ## Inspiration
 
@@ -40,7 +40,8 @@ insert it into, relative to the photos already on the board.
 
 | Mode | What it does | Priority |
 |---|---|---|
-| `arcade` | Infinite run until a wrong guess (described above) | Implemented |
+| `pictures` | The cards are photos, ordered by the day they were taken (described above) | Implemented |
+| `persons` | The cards are named people, ordered by birth date - only those with one set in Immich | Implemented |
 | `Level` | N photos given all at once, must all be ordered correctly | Future (see roadmap #21) |
 
 See [docs/TODO/ROADMAP.md](../TODO/ROADMAP.md) for when future modes are planned.
@@ -51,4 +52,6 @@ The daily challenge's card sequence is pre-generated once for the day, up to an 
 `chain_length` (default 100)—reaching the end of the sequence ends the game as "perfect" instead of
 a loss, same as the `max_cards` cap above. Unlike MoreOrLess (whose chain has no cross-day exclusion
 at all), Timeline's cards are concrete assets, so it also keeps the normal `no_repeat_days` window
-every other daily mode has—the first mode that needs both settings at once.
+every other daily mode has. Persons is the exception: few people have a birth date set, so its daily
+uses all of them if needed (the sequence is as long as there are people, at most `chain_length`) and
+the same people come back the next day, in a different order.

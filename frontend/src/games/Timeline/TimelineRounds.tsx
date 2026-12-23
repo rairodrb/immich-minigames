@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import type { TimelineCardOut, TimelineRoundOut } from "../../api/types/timeline"
 import type { RoundsComponentProps } from "../catalog"
+import { useCatalogEntry } from "../catalog"
 import { BackButton } from "../shared/BackButton"
 import { EntryOptionsMenu } from "../shared/EntryOptionsMenu"
 import { GameModeSubtitle } from "../shared/GameModeSubtitle"
@@ -10,7 +11,7 @@ import { ImmichLink } from "../shared/ImmichLink"
 import { ReportMenuItem } from "../shared/ReportMenuItem"
 import type { TrackCard } from "./TimelineTrack"
 import { TimelineTrack } from "./TimelineTrack"
-import { adjustedMarkerSlot, insertCard, isTimelineRound } from "./timelineBoard"
+import { adjustedMarkerSlot, cardKind, insertCard, isTimelineRound } from "./timelineBoard"
 
 interface Board {
   cards: TrackCard[]
@@ -24,22 +25,20 @@ interface Board {
 // established.
 function buildBoard(rounds: TimelineRoundOut[], t: TFunction): Board | null {
   const answered = rounds.filter((r) => r.correct !== null)
-  if (answered.length === 0) return null
+  const first = answered[0]
+  const last = answered.at(-1)
+  if (!first || !last) return null
 
   // The badge on every card is "the round whose card this was" - round 1's own board[0] (the seed
   // card) never came from anyone's guess, so it gets the special "start" badge instead of "#1".
-  const initial = answered[0].board[0]
+  const initial = first.board[0]
   const orderBadge = new Map<string, string>()
-  orderBadge.set(initial.asset_id, t("timeline.rounds.startBadge"))
+  if (initial) orderBadge.set(initial.id, t("timeline.rounds.startBadge"))
   for (const round of answered) {
     if (round.correct)
-      orderBadge.set(
-        round.card_asset_id,
-        t("timeline.rounds.orderBadge", { count: round.round_index }),
-      )
+      orderBadge.set(round.card_id, t("timeline.rounds.orderBadge", { count: round.round_index }))
   }
 
-  const last = answered[answered.length - 1]
   const isLoss = last.correct === false
 
   // A perfect run (exhausted chain / max_cards) ends on a CORRECT last round, whose
@@ -49,14 +48,16 @@ function buildBoard(rounds: TimelineRoundOut[], t: TFunction): Board | null {
   const placedBoard: TimelineCardOut[] = isLoss
     ? last.board
     : insertCard(last.board, last.correct_slot as number, {
-        asset_id: last.card_asset_id,
+        id: last.card_id,
+        name: last.card_name,
         date: last.card_date as string,
       })
 
   const baseCards: TrackCard[] = placedBoard.map((card) => ({
-    assetId: card.asset_id,
+    id: card.id,
+    name: card.name,
     date: card.date,
-    badge: orderBadge.get(card.asset_id),
+    badge: orderBadge.get(card.id),
   }))
 
   if (!isLoss) return { cards: baseCards, markerSlot: null, isLoss: false }
@@ -69,7 +70,8 @@ function buildBoard(rounds: TimelineRoundOut[], t: TFunction): Board | null {
   const cards: TrackCard[] = [
     ...baseCards.slice(0, guessSlot),
     {
-      assetId: last.card_asset_id,
+      id: last.card_id,
+      name: last.card_name,
       date: last.card_date as string,
       variant: "wrong",
       badge: t("timeline.rounds.orderBadge", { count: last.round_index }),
@@ -81,12 +83,13 @@ function buildBoard(rounds: TimelineRoundOut[], t: TFunction): Board | null {
 
 function noop() {}
 
-// The final timeline as a whole, not a stepper (explicitly requested by the owner) -
+// The final timeline as a whole, not a stepper (the run only makes sense seen all at once) -
 // reuses TimelineTrack.tsx read-only, same fixed step as live play. "Fullscreen" layout
 // (games/catalog.ts) since this owns the whole viewport itself, same as Geoguessr/Dateguessr/
 // Who'sThatPerson's own rounds views.
 export function TimelineRounds({ game, onBack }: RoundsComponentProps) {
   const { t } = useTranslation()
+  const entry = useCatalogEntry()
   const rounds = game.rounds.filter(isTimelineRound)
   const board = buildBoard(rounds, t)
 
@@ -96,8 +99,8 @@ export function TimelineRounds({ game, onBack }: RoundsComponentProps) {
     ...card,
     actions: (
       <EntryOptionsMenu triggerClassName="text-white/90 hover:text-white">
-        <ImmichLink kind="asset" id={card.assetId} />
-        <ReportMenuItem kind="asset" id={card.assetId} />
+        <ImmichLink kind={cardKind(card)} id={card.id} />
+        <ReportMenuItem kind={cardKind(card)} id={card.id} />
       </EntryOptionsMenu>
     ),
   }))
@@ -107,11 +110,16 @@ export function TimelineRounds({ game, onBack }: RoundsComponentProps) {
       <BackButton label={t("common.back")} onClick={() => onBack?.()} />
 
       {/* Same header shape as RoundsShell.tsx's "list" family (h1 "Rounds" -> game·mode -> final
-          score) - the "fullscreen" family never shows one today, but the owner asked for Timeline's
-          own board view to read consistently with the other games' end screens regardless. */}
+          score) - the "fullscreen" family never shows one otherwise, but Timeline's own board view
+          should read consistently with the other games' end screens. */}
       <div className="mt-14 text-center md:mt-0">
         <h1 className="text-3xl font-bold text-ink">{t("common.rounds.title")}</h1>
-        <GameModeSubtitle gameTitle={t("timeline.title")} modeTitle={t("timeline.modes.arcade")} />
+        {entry && (
+          <GameModeSubtitle
+            gameTitle={t(entry.game.gameTitleKey)}
+            modeTitle={t(entry.mode.modeTitleKey)}
+          />
+        )}
         <p className="mt-2 text-lg text-muted">
           {t("common.finished.finalScore", { score: game.score })}
         </p>

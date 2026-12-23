@@ -7,8 +7,8 @@ import io
 import json
 import logging
 
-from api.request_context import context_fields, forwarded_for_var, ip_var, request_id_var, user_var
-from logging_setup import ConsoleFormatter, JsonFormatter
+from observability.logging_setup import ConsoleFormatter, JsonFormatter
+from request_context import context_fields, forwarded_for_var, ip_var, request_id_var, user_var
 
 
 def test_context_fields_empty_when_nothing_bound():

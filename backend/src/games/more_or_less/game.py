@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from uuid import UUID, uuid4
 
 from games.base import BaseGame
+from games.errors import NotEnoughContentError
 from games.more_or_less.content import CandidateProvider, pick_non_tied_candidate
 from games.more_or_less.round import MoreOrLessRound
 
@@ -63,11 +64,11 @@ class MoreOrLessGame(BaseGame):
     ) -> "MoreOrLessGame":
         references = provider.sample(limit=1, exclude_ids=frozenset())
         if not references:
-            raise ValueError("not enough entities in Immich to start a MoreOrLess game")
+            raise NotEnoughContentError("not enough entities in Immich to start a MoreOrLess game")
         [reference] = references
         candidate = pick_non_tied_candidate(provider, reference.value, exclude_ids=frozenset({reference.id}))
         if candidate is None:
-            raise ValueError("not enough entities in Immich to start a MoreOrLess game")
+            raise NotEnoughContentError("not enough entities in Immich to start a MoreOrLess game")
 
         first_round = MoreOrLessRound(
             id=uuid4(),
@@ -109,7 +110,7 @@ class MoreOrLessGame(BaseGame):
             # MORE_OR_LESS.md and _RECENT_EXCLUDE_WINDOW).
             candidate = pick_non_tied_candidate(self._provider, previous.candidate.value, exclude_ids=frozenset())
         if candidate is None:
-            raise ValueError("no candidates left - has_next_round() should have returned False")
+            raise NotEnoughContentError("no candidates left - has_next_round() should have returned False")
 
         return MoreOrLessRound(
             id=uuid4(),

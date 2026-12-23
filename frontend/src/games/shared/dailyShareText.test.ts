@@ -1,9 +1,12 @@
 import type { TFunction } from "i18next"
 import { describe, expect, it } from "vitest"
-import { GameType } from "../../api/types/common"
+import { GameType, Mode } from "../../api/types/common"
 import type { GameOut, RoundOut } from "../../api/types/common"
-import type { DateguessrRoundOut } from "../../api/types/dateguessr"
-import type { GeoguessrRoundOut } from "../../api/types/geoguessr"
+import type {
+  DateguessrRoundOut,
+  FullguessrRoundOut,
+  GeoguessrRoundOut,
+} from "../../api/types/guessr"
 import type { ImmichdleRoundOut } from "../../api/types/immichdle"
 import type { HiddenFaceOut, WhosThatPersonRoundOut } from "../../api/types/whosThatPerson"
 import {
@@ -33,6 +36,7 @@ function game(type: string, rounds: RoundOut[] = [], overrides: Partial<GameOut>
     mode: "whatever",
     score: 1234,
     finished: true,
+    config: {},
     rounds,
     daily_challenge_date: "2026-08-13",
     ...overrides,
@@ -41,7 +45,8 @@ function game(type: string, rounds: RoundOut[] = [], overrides: Partial<GameOut>
 
 function geoRound(scoreDelta: number | null, distanceKm: number | null): GeoguessrRoundOut {
   return {
-    game_type: GameType.Geoguessr,
+    game_type: GameType.Guessr,
+    mode: Mode.Geoguessr,
     id: "r",
     round_index: 0,
     asset_ids: ["a"],
@@ -56,7 +61,8 @@ function geoRound(scoreDelta: number | null, distanceKm: number | null): Geogues
 
 function dateRound(scoreDelta: number | null, daysOff: number | null): DateguessrRoundOut {
   return {
-    game_type: GameType.Dateguessr,
+    game_type: GameType.Guessr,
+    mode: Mode.Dateguessr,
     id: "r",
     round_index: 0,
     asset_ids: ["a"],
@@ -115,13 +121,12 @@ function whosThatPersonRound(faces: HiddenFaceOut[]): WhosThatPersonRoundOut {
 // One representative finished game per implemented game type, for the parametrized tests below.
 const gamesByType: Record<GameType, GameOut> = {
   [GameType.MoreOrLess]: game(GameType.MoreOrLess),
-  [GameType.Geoguessr]: game(GameType.Geoguessr, [geoRound(4000, 12.34), geoRound(1000, 900)]),
-  [GameType.Dateguessr]: game(GameType.Dateguessr, [dateRound(4000, 3), dateRound(1000, 400)]),
+  [GameType.Guessr]: game(GameType.Guessr, [geoRound(4000, 12.34), geoRound(1000, 900)]),
   [GameType.Immichdle]: game(GameType.Immichdle, [immichdleRound(false), immichdleRound(true)]),
   [GameType.WhosThatPerson]: game(
     GameType.WhosThatPerson,
     [whosThatPersonRound([face(true), face(false)])],
-    { total_people: 2 },
+    { config: { total_people: 2 } },
   ),
   [GameType.Timeline]: game(GameType.Timeline, [], { score: 7 }),
   [GameType.Trivium]: game(GameType.Trivium, [], { score: 250 }),
@@ -151,7 +156,7 @@ describe("buildDailyShareBody", () => {
     const { t, allOptsFor } = makeT()
     buildDailyShareBody(
       t,
-      game(GameType.Geoguessr, [
+      game(GameType.Guessr, [
         geoRound(5000, 0), // 100%
         geoRound(4000, 0), // exactly 80%
         geoRound(3999, 0), // a hair under
@@ -166,27 +171,28 @@ describe("buildDailyShareBody", () => {
 
   it("counts a null score_delta as zero points, never as NaN", () => {
     const { t, allOptsFor } = makeT()
-    buildDailyShareBody(t, game(GameType.Geoguessr, [geoRound(null, 5)]))
+    buildDailyShareBody(t, game(GameType.Guessr, [geoRound(null, 5)]))
     const line = allOptsFor("daily.share.roundLine")[0]!
     expect(line.points).toBe(0)
     expect(line.color).toBe("🟥")
   })
 
   it("shows a question mark for an unknown distance instead of null or undefined", () => {
-    const { t, optsFor } = makeT()
-    buildDailyShareBody(t, game(GameType.Geoguessr, [geoRound(1000, null)]))
-    expect(optsFor("daily.share.km")).toEqual({ value: "?" })
+    const { t, calls } = makeT()
+    buildDailyShareBody(t, game(GameType.Guessr, [geoRound(1000, null)]))
+    expect(calls.map((c) => c.key)).toContain("daily.share.kmUnknown")
+    expect(calls.map((c) => c.key)).not.toContain("daily.share.km")
   })
 
-  it("shows one decimal for a known distance", () => {
+  it("hands a known distance over as a number, for the translation to round and localize", () => {
     const { t, optsFor } = makeT()
-    buildDailyShareBody(t, game(GameType.Geoguessr, [geoRound(1000, 12.36)]))
-    expect(optsFor("daily.share.km")).toEqual({ value: "12.4" })
+    buildDailyShareBody(t, game(GameType.Guessr, [geoRound(1000, 12.36)]))
+    expect(optsFor("daily.share.km")).toEqual({ value: 12.36 })
   })
 
   it("shows a question mark for unknown days off", () => {
     const { t, allOptsFor } = makeT()
-    buildDailyShareBody(t, game(GameType.Dateguessr, [dateRound(1000, null), dateRound(1000, 3)]))
+    buildDailyShareBody(t, game(GameType.Guessr, [dateRound(1000, null), dateRound(1000, 3)]))
     expect(allOptsFor("daily.share.days")).toEqual([{ count: "?" }, { count: 3 }])
   })
 
@@ -213,7 +219,7 @@ describe("buildDailyShareBody", () => {
     buildDailyShareBody(
       t,
       game(GameType.WhosThatPerson, [whosThatPersonRound([face(true), face(false)])], {
-        total_people: 9,
+        config: { total_people: 9 },
       }),
     )
     expect(optsFor("daily.share.whosThatPerson")).toEqual({ correct: 1, total: 9 })
@@ -226,7 +232,7 @@ describe("buildDailyShareBody", () => {
       game(
         GameType.WhosThatPerson,
         [whosThatPersonRound([face(true), face(false)]), whosThatPersonRound([face(true)])],
-        { total_people: null },
+        { config: {} },
       ),
     )
     expect(optsFor("daily.share.whosThatPerson")).toEqual({ correct: 2, total: 3 })
@@ -245,6 +251,14 @@ describe("buildDailyShareBody", () => {
     buildDailyShareBody(t, game(GameType.Trivium, [{} as RoundOut, {} as RoundOut], { score: 130 }))
     expect(optsFor("daily.share.trivium")).toEqual({ count: 2 })
   })
+
+  it("shows correct answers over the total for a fixed-length Trivium", () => {
+    const { t, calls, optsFor } = makeT()
+    const rounds = [{ correct: true }, { correct: false }] as RoundOut[]
+    buildDailyShareBody(t, game(GameType.Trivium, rounds, { config: { max_rounds: 2 } }))
+    expect(optsFor("daily.share.triviumFixed")).toEqual({ correct: 1, total: 2 })
+    expect(calls.map((c) => c.key)).not.toContain("daily.share.trivium")
+  })
 })
 
 describe("buildDailyShareOneLiner", () => {
@@ -260,11 +274,25 @@ describe("buildDailyShareOneLiner", () => {
     expect(buildDailyShareOneLiner(t, game("some-unknown-game"))).toBe("1234pts")
   })
 
+  it("tells how far off both answers were in Fullguessr", () => {
+    const { t, optsFor } = makeT()
+    const round: FullguessrRoundOut = {
+      ...geoRound(3000, 12.5),
+      mode: Mode.Fullguessr,
+      guess_date: "2020-01-01",
+      actual_date: "2020-01-08",
+      days_off: 7,
+    }
+    buildDailyShareBody(t, game(GameType.Guessr, [round]))
+    expect(optsFor("daily.share.km")).toEqual({ value: 12.5 })
+    expect(optsFor("daily.share.days")).toEqual({ count: 7 })
+  })
+
   it("condenses Geoguessr and Dateguessr to one square per round plus the score", () => {
     const { t } = makeT()
     const line = buildDailyShareOneLiner(
       t,
-      game(GameType.Geoguessr, [geoRound(5000, 1), geoRound(0, 1)], { score: 5000 }),
+      game(GameType.Guessr, [geoRound(5000, 1), geoRound(0, 1)], { score: 5000 }),
     )
     expect(line).toBe("🟩🟥 5000pts")
   })
@@ -288,7 +316,11 @@ describe("buildDailyShareMessage", () => {
   it("passes the game and mode titles and the challenge date to the header", () => {
     const { t, optsFor } = makeT()
     buildDailyShareMessage(t, gamesByType[GameType.MoreOrLess], "Geo", "Arcade", "link")
-    expect(optsFor("daily.share.header")).toEqual({ game: "Geo - Arcade", date: "2026-08-13" })
+    expect(optsFor("daily.share.date")).toEqual({ date: new Date("2026-08-13") })
+    expect(optsFor("daily.share.header")).toEqual({
+      game: "Geo - Arcade",
+      date: 'daily.share.date:{"date":"2026-08-13T00:00:00.000Z"}',
+    })
   })
 
   it("uses an empty date rather than the word null for a non-daily game", () => {
@@ -320,7 +352,7 @@ describe("buildDailyShareAllMessage", () => {
     const message = buildDailyShareAllMessage(
       t,
       [
-        { gameTitle: "Geo", modeTitle: "Arcade", game: gamesByType[GameType.Geoguessr] },
+        { gameTitle: "Geo", modeTitle: "Arcade", game: gamesByType[GameType.Guessr] },
         { gameTitle: "Timeline", modeTitle: "Arcade", game: gamesByType[GameType.Timeline] },
       ],
       "https://example.test/daily",
@@ -344,6 +376,6 @@ describe("buildDailyShareAllMessage", () => {
       ],
       "link",
     )
-    expect(optsFor("daily.share.allHeader")).toEqual({ date: "2026-01-02" })
+    expect(optsFor("daily.share.date")).toEqual({ date: new Date("2026-01-02") })
   })
 })

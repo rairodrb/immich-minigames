@@ -28,6 +28,7 @@ idempotent to re-run any time DB_APP_PASSWORD changes. See docs/ARCHITECTURE/BAC
 import os
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 import psycopg
 from psycopg import sql
@@ -69,6 +70,9 @@ def _load_env() -> dict[str, str]:
 
 
 def _url(env: dict[str, str], *, user: str, password: str, database: str) -> str:
+    # Percent-encoded, which libpq URIs decode back - raw, a password containing "@", "/", ":" or
+    # "%" would be misparsed (part of it read as the host, or "%41" silently decoded to "A").
+    user, password, database = (quote(part, safe="") for part in (user, password, database))
     return f"postgresql://{user}:{password}@{env['DB_HOST']}:{env['DB_PORT']}/{database}"
 
 
@@ -207,7 +211,10 @@ def _run_migrations(app_url: str) -> None:
     cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
     # alembic/env.py prefers this over Settings, which db-init cannot construct: it is deliberately
     # given no JWT_SECRET or IMMICH_API_KEY, both of which Settings requires.
-    cfg.set_main_option("sqlalchemy.url", app_url.replace("postgresql://", "postgresql+psycopg://"))
+    # set_main_option goes through ConfigParser interpolation, where a bare "%" (any percent-
+    # encoded character in the URL) is a syntax error - "%%" is its escaped form.
+    sqlalchemy_url = app_url.replace("postgresql://", "postgresql+psycopg://").replace("%", "%%")
+    cfg.set_main_option("sqlalchemy.url", sqlalchemy_url)
     command.upgrade(cfg, "head")
 
 

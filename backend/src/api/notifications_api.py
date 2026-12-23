@@ -1,4 +1,5 @@
-"""Web Push endpoints: per-account preferences, device subscriptions, and a manual test send.
+"""Notification endpoints: the account's history, and Web Push (preferences, device subscriptions and
+a manual test send).
 Mounted under /notifications by api/api.py. See services/notifications/."""
 
 from typing import Annotated
@@ -8,11 +9,14 @@ from fastapi import APIRouter, Depends, Request
 from api.auth_api import get_current_user
 from api.deps import get_notifications_service
 from api.dto.notifications import (
+    NotificationOut,
     NotificationPreferencesIn,
     NotificationPreferencesOut,
     SetLanguageIn,
     SubscribeIn,
+    UnreadNotificationsOut,
     UnsubscribeIn,
+    notification_out,
 )
 from api.rate_limit import PUSH_SUBSCRIBE_LIMIT, PUSH_TEST_LIMIT, limiter
 from persistence.users import UserModel
@@ -28,6 +32,30 @@ def _to_preferences_out(prefs: NotificationPreferences) -> NotificationPreferenc
         album_anniversary=prefs.album_anniversary,
         language=prefs.language,
     )
+
+
+@router.get("", response_model=list[NotificationOut])
+def list_notifications(
+    user: Annotated[UserModel, Depends(get_current_user)],
+    notifications_service: Annotated[NotificationService, Depends(get_notifications_service)],
+) -> list[NotificationOut]:
+    return [notification_out(row) for row in notifications_service.list_history(user.id)]
+
+
+@router.get("/unread", response_model=UnreadNotificationsOut)
+def get_unread(
+    user: Annotated[UserModel, Depends(get_current_user)],
+    notifications_service: Annotated[NotificationService, Depends(get_notifications_service)],
+) -> UnreadNotificationsOut:
+    return UnreadNotificationsOut(count=notifications_service.unread_count(user.id))
+
+
+@router.post("/read", status_code=204, response_model=None)
+def mark_read(
+    user: Annotated[UserModel, Depends(get_current_user)],
+    notifications_service: Annotated[NotificationService, Depends(get_notifications_service)],
+) -> None:
+    notifications_service.mark_all_read(user.id)
 
 
 @router.get("/preferences", response_model=NotificationPreferencesOut)

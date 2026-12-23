@@ -13,9 +13,10 @@ Split out from games.py so other own-database modules (e.g. users.py) can declar
 the same `Base` without a second engine.
 """
 
+from datetime import datetime
 from functools import lru_cache
 
-from sqlalchemy import MetaData, create_engine
+from sqlalchemy import DateTime, MetaData, create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
@@ -26,6 +27,15 @@ SCHEMA = "minigames"
 
 class Base(DeclarativeBase):
     metadata = MetaData(schema=SCHEMA)
+    # Every datetime column is timestamptz - an absolute instant, compared correctly against the
+    # aware boundaries src/clock.py computes, and read back aware whatever the session's zone.
+    # A plain `timestamp` would be interpreted in whichever zone happened to write or read it.
+    type_annotation_map = {datetime: DateTime(timezone=True)}
+
+
+# Fail fast with a clear error when Postgres is unreachable, instead of libpq's default of waiting
+# indefinitely. Shared by both engines (this one and persistence/immich_db.py's).
+DB_CONNECT_TIMEOUT_SECONDS = 10
 
 
 @lru_cache(maxsize=1)
@@ -33,9 +43,20 @@ def get_app_engine() -> Engine:
     """Engine for this app's own database. The backend runs two pools, one per database - this one
     and immich_db.py's read-only one; they share credentials (a single login role) but nothing
     else. pool_pre_ping=True since Postgres restarts/idle-closed connections shouldn't surface as
-    a request-time error. pool_size/max_overflow raised from SQLAlchemy's defaults (5/10) - a
-    "Ver rondas" screen with many thumbnails can otherwise exhaust the default pool on its own"""
-    return create_engine(get_settings().app_db_url, pool_pre_ping=True, pool_size=10, max_overflow=20)
+    a request-time error. SQLAlchemy's default pool size (5 + 10 overflow) is enough because a
+    request only holds a connection while it's actually querying: api/auth_middleware.py ends the
+    session lookup's transaction right away, so a burst of thumbnail requests (each waiting on
+    Immich over HTTP) doesn't pin one connection apiece.
+
+    The session TimeZone is pinned to UTC. Every column is timestamptz (see Base below), so this
+    doesn't change what's stored - it only makes values come back with a +00:00 offset whatever
+    the server's own TimeZone, which keeps logs and debugging output consistent. "Today" is never
+    decided by the database: see src/clock.py."""
+    return create_engine(
+        get_settings().app_db_url,
+        pool_pre_ping=True,
+        connect_args={"options": "-c timezone=UTC", "connect_timeout": DB_CONNECT_TIMEOUT_SECONDS},
+    )
 
 
 def get_session_factory(engine: Engine | None = None) -> sessionmaker:
@@ -50,7 +71,10 @@ def init_db(engine: Engine | None = None) -> None:
 
 
 def reset_db(engine: Engine | None = None) -> None:
-    """Drops and recreates this app's tables. Dev/test convenience only."""
+    """Drops and recreates this app's tables. Test-only: refuses any database whose name doesn't
+    end in `_test`, so a run whose config points at a real installation can't wipe it."""
     engine = engine or get_app_engine()
+    if not (engine.url.database or "").endswith("_test"):
+        raise RuntimeError(f"refusing to reset database '{engine.url.database}': its name doesn't end in '_test'")
     Base.metadata.drop_all(engine)
     init_db(engine)

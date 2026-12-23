@@ -1,7 +1,6 @@
 """Pure unit tests (no DB) for LiveContent - specifically the "how many faces to hide" sampling
-that used to live in services/immich/faces.py::get_random_asset_with_named_faces and was moved
-here (docs/TODO's minor-refactors item), since it's a Who'sThatPerson design decision, not a
-generic Immich query concern."""
+that lives here rather than in services/immich/faces.py::get_random_asset_with_named_faces,
+since it's a Who'sThatPerson design decision, not a generic Immich query concern."""
 
 from uuid import uuid4
 

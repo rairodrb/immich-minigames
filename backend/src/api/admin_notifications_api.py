@@ -1,7 +1,9 @@
 """Admin-only test hook for the notification scheduler (services/notifications/runner.py) - forces
 one tick immediately, optionally simulating any time of day, so the four scheduled notifications
-can be verified without waiting for their real slot or touching the system clock. Mounted under
-/admin/notifications by api/api.py."""
+can be verified without waiting for their real slot or touching the system clock. A test run: it
+only sends to the calling admin's own devices (following their own notification preferences) and
+records no deliveries, so it never sends anyone else a test push nor consumes the real
+notification of that day. Mounted under /admin/notifications by api/api.py."""
 
 from datetime import datetime
 from typing import Annotated
@@ -19,12 +21,12 @@ router = APIRouter(prefix="/admin/notifications", tags=["admin"])
 
 @router.post("/run-tick", status_code=204, response_model=None)
 def run_tick(
-    _admin: Annotated[UserModel, Depends(get_current_admin_user)],
+    admin: Annotated[UserModel, Depends(get_current_admin_user)],
     runner: Annotated[NotificationRunner, Depends(get_notification_runner)],
     settings: Annotated[Settings, Depends(get_settings)],
     now: Annotated[
         datetime | None,
-        Query(description="Local server datetime to simulate, no timezone (e.g. 2026-08-20T21:05:00)"),
+        Query(description="Local datetime (in APP_TIMEZONE) to simulate, no offset (e.g. 2026-08-20T21:05:00)"),
     ] = None,
 ) -> None:
     if not settings.push_enabled:
@@ -33,4 +35,4 @@ def run_tick(
     # TZ) - stripping any offset a caller included keeps that assumption true regardless of what
     # they passed, rather than a TypeError from comparing naive and aware datetimes deep inside
     # run_tick.
-    runner.run_tick_now(now.replace(tzinfo=None) if now else None)
+    runner.run_tick_now(now.replace(tzinfo=None) if now else None, only_user_id=admin.id)

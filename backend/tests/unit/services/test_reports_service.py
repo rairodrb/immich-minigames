@@ -4,9 +4,9 @@ from dataclasses import dataclass, field
 import pytest
 
 from persistence.users import UserModel
+from services.excluding_content_queries import Exclusions
 from services.reports_service import (
     InvalidReportReasonError,
-    ReportExclusions,
     ReportNotFoundError,
     ReportsService,
 )
@@ -62,9 +62,7 @@ class _FakeContentQueries:
             )
         )
         return [
-            f
-            for f in self.face_pool
-            if f.asset_id not in exclude_asset_ids and f.person_id not in exclude_person_ids
+            f for f in self.face_pool if f.asset_id not in exclude_asset_ids and f.person_id not in exclude_person_ids
         ]
 
     def has_named_faces_asset(self, *, exclude_asset_ids=frozenset(), exclude_person_ids=frozenset()):
@@ -78,10 +76,10 @@ class _FakeContentQueries:
             f.asset_id not in exclude_asset_ids and f.person_id not in exclude_person_ids for f in self.face_pool
         )
 
-    def search_persons(self, query):
-        # Stands in for anything the wrapper doesn't override (thumbnails, search_*, per-id clue
-        # queries) - proves __getattr__ forwards unfiltered.
-        return f"searched:{query}"
+    def get_distinct_locations(self, field):
+        # Stands in for the queries the wrapper forwards without filtering (per-id clue lookups,
+        # library-wide facts).
+        return [f"distinct:{field}"]
 
 
 def _make_user(session) -> uuid.UUID:
@@ -261,7 +259,7 @@ class TestOpenIdsFor:
 
         exclusions = service.open_ids_for([f"nonexistent-{uuid.uuid4().hex}"])
 
-        assert exclusions == ReportExclusions()
+        assert exclusions == Exclusions()
 
     def test_empty_reasons_returns_empty_without_matching_anything(self, db_session):
         service = ReportsService(db_session)
@@ -271,7 +269,7 @@ class TestOpenIdsFor:
 
         exclusions = service.open_ids_for([])
 
-        assert exclusions == ReportExclusions()
+        assert exclusions == Exclusions()
 
     def test_solved_report_is_excluded_from_results(self, db_session):
         service = ReportsService(db_session)
@@ -297,7 +295,7 @@ class TestFilterFor:
 
     def test_returns_unwrapped_when_no_open_reports_apply(self, db_session):
         service = ReportsService(db_session)
-        # geoguessr/distanceBetweenGuess is a real registered mode (excluded by asset_location) -
+        # guessr/geoguessr is a real registered mode (excluded by asset_location) -
         # the DB is shared and never reset between tests (see conftest.py), so other tests in this
         # same file leave open asset_location reports behind. Resolve them first, so this test's
         # "nothing is currently open" premise holds regardless of run order.
@@ -306,7 +304,7 @@ class TestFilterFor:
                 service.set_solved(report.id, True)
         fake = _FakeContentQueries()
 
-        result = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        result = service.filter_for(fake, "guessr", "geoguessr")
 
         assert result is fake
 
@@ -316,7 +314,7 @@ class TestFilterFor:
         service.create(user_id, "asset", uuid.uuid4(), ["asset_location"], None)
         fake = _FakeContentQueries()
 
-        result = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        result = service.filter_for(fake, "guessr", "geoguessr")
 
         assert result is not fake
 
@@ -327,7 +325,7 @@ class TestFilterFor:
         service.create(user_id, "asset", reported_id, ["asset_location"], None)
         fake = _FakeContentQueries(asset_pool=[_Entity(reported_id), _Entity(other_id)])
 
-        wrapped = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        wrapped = service.filter_for(fake, "guessr", "geoguessr")
         result = wrapped.get_assets(limit=10)
 
         assert {a.id for a in result} == {other_id}
@@ -339,7 +337,7 @@ class TestFilterFor:
         service.create(user_id, "asset", reported_id, ["asset_location"], None)
         fake = _FakeContentQueries(asset_pool=[_Entity(reported_id)])
 
-        wrapped = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        wrapped = service.filter_for(fake, "guessr", "geoguessr")
         result = wrapped.get_assets(ids=frozenset({reported_id}))
 
         assert {a.id for a in result} == {reported_id}
@@ -351,7 +349,7 @@ class TestFilterFor:
         service.create(user_id, "asset", reported_id, ["asset_location"], None)
         fake = _FakeContentQueries(asset_pool=[_Entity(reported_id)])
 
-        wrapped = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        wrapped = service.filter_for(fake, "guessr", "geoguessr")
         result = wrapped.get_assets(limit=10)
 
         assert {a.id for a in result} == {reported_id}
@@ -364,7 +362,7 @@ class TestFilterFor:
         service.create(user_id, "asset", reported_id, ["asset_location"], None)
         fake = _FakeContentQueries(asset_pool=[_Entity(reported_id), _Entity(other_id)])
 
-        wrapped = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        wrapped = service.filter_for(fake, "guessr", "geoguessr")
         wrapped.get_assets(limit=10)
 
         assert [call for call, _ in fake.calls].count("get_assets") == 1
@@ -375,9 +373,7 @@ class TestFilterFor:
         reported_person_id, other_person_id = uuid.uuid4(), uuid.uuid4()
         service.create(user_id, "person", reported_person_id, ["person_name_face_mismatch"], None)
         asset_a, asset_b = uuid.uuid4(), uuid.uuid4()
-        fake = _FakeContentQueries(
-            face_pool=[_Face(asset_a, reported_person_id), _Face(asset_b, other_person_id)]
-        )
+        fake = _FakeContentQueries(face_pool=[_Face(asset_a, reported_person_id), _Face(asset_b, other_person_id)])
 
         wrapped = service.filter_for(fake, "whos-that-person", "namedFaces")
         result = wrapped.get_random_asset_with_named_faces()
@@ -414,15 +410,15 @@ class TestFilterFor:
         assert result is True
         assert [call for call, _ in fake.calls].count("has_named_faces_asset") == 2
 
-    def test_unfiltered_methods_pass_through_via_getattr(self, db_session):
+    def test_non_sampling_queries_are_forwarded_unfiltered(self, db_session):
         service = ReportsService(db_session)
         user_id = _make_user(db_session)
         service.create(user_id, "asset", uuid.uuid4(), ["asset_location"], None)
         fake = _FakeContentQueries()
 
-        wrapped = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        wrapped = service.filter_for(fake, "guessr", "geoguessr")
 
-        assert wrapped.search_persons("bob") == "searched:bob"
+        assert wrapped.get_distinct_locations("country") == ["distinct:country"]
 
 
 class TestAuditEvents:

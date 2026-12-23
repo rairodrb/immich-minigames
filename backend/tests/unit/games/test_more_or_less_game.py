@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import pytest
 
+from games.errors import NotEnoughContentError
 from games.more_or_less import (
     _RECENT_EXCLUDE_WINDOW,
     MODE_ALBUM_ASSETS,
@@ -109,7 +110,7 @@ class TestMoreOrLessGame:
         # instead of ever reaching this friendly message.
         monkeypatch.setattr(immich_service, "get_persons", lambda **kwargs: [])
 
-        with pytest.raises(ValueError, match="not enough entities"):
+        with pytest.raises(NotEnoughContentError, match="not enough entities"):
             _start_game(immich_service)
 
 

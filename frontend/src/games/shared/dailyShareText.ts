@@ -1,40 +1,59 @@
 import type { TFunction } from "i18next"
 
-import { GameType } from "../../api/types/common"
+import { GameType, Mode } from "../../api/types/common"
 import type { GameOut } from "../../api/types/common"
-import type { DateguessrRoundOut } from "../../api/types/dateguessr"
-import type { GeoguessrRoundOut } from "../../api/types/geoguessr"
+import type {
+  DateguessrRoundOut,
+  FullguessrRoundOut,
+  GeoguessrRoundOut,
+  GuessrRoundOut,
+} from "../../api/types/guessr"
 import type { ImmichdleRoundOut } from "../../api/types/immichdle"
 import type { WhosThatPersonRoundOut } from "../../api/types/whosThatPerson"
+import { fixedLengthResult } from "../Trivium/correctCount"
+import { scoreLevel } from "./resultLevel"
+import type { ResultLevel } from "./resultLevel"
 
-// Mirrors backend/src/games/geoguessr/round.py's and games/dateguessr/round.py's MAX_SCORE default
-// (both 5000) - a daily challenge's actual frozen max_score (services/daily_service.py's settings
-// snapshot) isn't exposed per round in GameOut, so this is a cosmetic approximation for the share
-// text's emoji color, not a scored value.
-const DEFAULT_MAX_SCORE = 5000
+const LEVEL_EMOJI: Record<ResultLevel, string> = { good: "🟩", mid: "🟨", bad: "🟥" }
 
-function scoreColor(scoreDelta: number, maxScore: number): string {
-  const pct = maxScore > 0 ? scoreDelta / maxScore : 0
-  if (pct >= 0.8) return "🟩"
-  if (pct >= 0.4) return "🟨"
-  return "🟥"
+// The header's day in the reader's locale, or nothing for a game with no challenge date (rather
+// than inventing one).
+function shareDate(t: TFunction, iso: string | null | undefined): string {
+  return iso ? t("daily.share.date", { date: new Date(iso) }) : ""
 }
 
-function assetRoundsBody(
-  t: TFunction,
-  rounds: (GeoguessrRoundOut | DateguessrRoundOut)[],
-  detailFor: (round: GeoguessrRoundOut | DateguessrRoundOut) => string,
-  score: number,
-): string {
-  const lines = rounds.map((round) => {
+function placeDetail(t: TFunction, round: GeoguessrRoundOut | FullguessrRoundOut): string {
+  return round.distance_km == null
+    ? t("daily.share.kmUnknown")
+    : t("daily.share.km", { value: round.distance_km })
+}
+
+function dateDetail(t: TFunction, round: DateguessrRoundOut | FullguessrRoundOut): string {
+  return t("daily.share.days", { count: round.days_off ?? "?" })
+}
+
+// How far off a round's guess was, in its own mode's terms.
+function guessrDetail(t: TFunction, round: GuessrRoundOut): string {
+  switch (round.mode) {
+    case Mode.Geoguessr:
+      return placeDetail(t, round)
+    case Mode.Dateguessr:
+      return dateDetail(t, round)
+    case Mode.Fullguessr:
+      return `${placeDetail(t, round)} · ${dateDetail(t, round)}`
+  }
+}
+
+function guessrBody(t: TFunction, game: GameOut): string {
+  const lines = (game.rounds as GuessrRoundOut[]).map((round) => {
     const delta = round.score_delta ?? 0
     return t("daily.share.roundLine", {
-      color: scoreColor(delta, DEFAULT_MAX_SCORE),
+      color: LEVEL_EMOJI[scoreLevel(delta, game.config.max_score)],
       points: delta,
-      detail: detailFor(round),
+      detail: guessrDetail(t, round),
     })
   })
-  return [...lines, t("daily.share.total", { score })].join("\n")
+  return [...lines, t("daily.share.total", { score: game.score })].join("\n")
 }
 
 function whosThatPersonCorrectTotal(game: GameOut): { correct: number; total: number } {
@@ -43,8 +62,16 @@ function whosThatPersonCorrectTotal(game: GameOut): { correct: number; total: nu
     (sum, round) => sum + round.faces.filter((f) => f.correct === true).length,
     0,
   )
-  const total = game.total_people ?? rounds.reduce((sum, round) => sum + round.faces.length, 0)
+  const total =
+    game.config.total_people ?? rounds.reduce((sum, round) => sum + round.faces.length, 0)
   return { correct, total }
+}
+
+function triviumHeadline(t: TFunction, game: GameOut): string {
+  const fixed = fixedLengthResult(game)
+  return fixed
+    ? t("daily.share.triviumFixed", fixed)
+    : t("daily.share.trivium", { count: game.rounds.length })
 }
 
 // The per-game emoji share summary, built client-side from an already-finished GameOut (score,
@@ -54,24 +81,8 @@ export function buildDailyShareBody(t: TFunction, game: GameOut): string {
     case GameType.MoreOrLess:
       return t("daily.share.moreOrLess", { score: game.score })
 
-    case GameType.Geoguessr:
-      return assetRoundsBody(
-        t,
-        game.rounds as GeoguessrRoundOut[],
-        (round) =>
-          t("daily.share.km", {
-            value: (round as GeoguessrRoundOut).distance_km?.toFixed(1) ?? "?",
-          }),
-        game.score,
-      )
-
-    case GameType.Dateguessr:
-      return assetRoundsBody(
-        t,
-        game.rounds as DateguessrRoundOut[],
-        (round) => t("daily.share.days", { count: (round as DateguessrRoundOut).days_off ?? "?" }),
-        game.score,
-      )
+    case GameType.Guessr:
+      return guessrBody(t, game)
 
     case GameType.Immichdle: {
       const rounds = game.rounds as ImmichdleRoundOut[]
@@ -94,9 +105,10 @@ export function buildDailyShareBody(t: TFunction, game: GameOut): string {
 
     case GameType.Trivium:
       // Unlike Timeline's score-is-the-streak, Trivium's score is points (time-based, see
-      // games/trivium/round.py's calculate_score), so the headline count is rounds answered, not
-      // the score itself - hence the separate total line, same shape as Immichdle/WhosThatPerson.
-      return `${t("daily.share.trivium", { count: game.rounds.length })}\n${t("daily.share.total", { score: game.score })}`
+      // games/trivium/round.py's calculate_score), so the headline is triviumHeadline's
+      // count, not the score itself - hence the separate total line, same shape as
+      // Immichdle/WhosThatPerson.
+      return `${triviumHeadline(t, game)}\n${t("daily.share.total", { score: game.score })}`
 
     default:
       return t("daily.share.total", { score: game.score })
@@ -112,7 +124,7 @@ export function buildDailyShareMessage(
 ): string {
   const header = t("daily.share.header", {
     game: `${gameTitle} - ${modeTitle}`,
-    date: game.daily_challenge_date ?? "",
+    date: shareDate(t, game.daily_challenge_date),
   })
   return `${header}\n${buildDailyShareBody(t, game)}\n${link}`
 }
@@ -125,11 +137,10 @@ export function buildDailyShareOneLiner(t: TFunction, game: GameOut): string {
     case GameType.MoreOrLess:
       return t("daily.share.moreOrLess", { score: game.score })
 
-    case GameType.Geoguessr:
-    case GameType.Dateguessr: {
-      const rounds = game.rounds as (GeoguessrRoundOut | DateguessrRoundOut)[]
+    case GameType.Guessr: {
+      const rounds = game.rounds as GuessrRoundOut[]
       const squares = rounds
-        .map((round) => scoreColor(round.score_delta ?? 0, DEFAULT_MAX_SCORE))
+        .map((round) => LEVEL_EMOJI[scoreLevel(round.score_delta ?? 0, game.config.max_score)])
         .join("")
       return `${squares} ${game.score}pts`
     }
@@ -152,7 +163,7 @@ export function buildDailyShareOneLiner(t: TFunction, game: GameOut): string {
       return t("daily.share.timeline", { count: game.score })
 
     case GameType.Trivium:
-      return t("daily.share.trivium", { count: game.rounds.length })
+      return triviumHeadline(t, game)
 
     default:
       return `${game.score}pts`
@@ -164,8 +175,9 @@ export function buildDailyShareAllMessage(
   entries: { gameTitle: string; modeTitle: string; game: GameOut }[],
   link: string,
 ): string {
-  const date = entries[0]?.game.daily_challenge_date ?? ""
-  const header = t("daily.share.allHeader", { date })
+  const header = t("daily.share.allHeader", {
+    date: shareDate(t, entries[0]?.game.daily_challenge_date),
+  })
   const lines = entries.map(
     ({ gameTitle, modeTitle, game }) =>
       `${gameTitle} - ${modeTitle}: ${buildDailyShareOneLiner(t, game)}`,

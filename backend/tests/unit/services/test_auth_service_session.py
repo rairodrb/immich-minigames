@@ -105,3 +105,30 @@ class TestAccessToken:
 
         resolved = auth_service.get_user_from_token(token)
         assert resolved.id == user.id
+
+
+class TestRevokeSessions:
+    def test_every_token_issued_before_is_rejected(self, auth_service):
+        user = _register(auth_service)
+        # Same hand-built-iat slack as the password-change test above, for the same reason.
+        earlier_token = jwt.encode(
+            {
+                "sub": str(user.id),
+                "iat": datetime.now(UTC) - timedelta(seconds=5),
+                "exp": datetime.now(UTC) + timedelta(days=1),
+            },
+            auth_service._settings.jwt_secret,
+            algorithm="HS256",
+        )
+
+        auth_service.revoke_sessions(user)
+
+        with pytest.raises(UnauthorizedError):
+            auth_service.get_user_from_token(earlier_token)
+
+    def test_a_password_change_also_moves_the_revocation_cutoff(self, auth_service):
+        user = _register(auth_service)
+        auth_service.change_password(user, "correct-horse-battery-staple", "new-password-123")
+
+        assert user.sessions_valid_after is not None
+        assert user.sessions_valid_after == user.password_changed_at

@@ -4,9 +4,9 @@ strings."""
 
 from uuid import UUID
 
+from games.ports import ContentQueries
 from games.trivium.questions import _location_shared as shared
 from games.trivium.questions.base import GeneratedQuestion
-from services.immich import ContentQueries
 
 KIND = "location_city"
 

@@ -6,7 +6,7 @@ import io
 import json
 import logging
 
-from logging_setup import ConsoleFormatter, JsonFormatter
+from observability.logging_setup import ConsoleFormatter, JsonFormatter
 
 
 def _record_line(formatter: logging.Formatter, log_fn_name: str, msg: str, **extra) -> str:

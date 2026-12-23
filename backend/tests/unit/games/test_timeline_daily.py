@@ -5,10 +5,11 @@ TestSpecShapePerGame/TestExclusionWindow for the integration-level coverage (bui
 shape, two players/days sharing or excluding content) that does need those."""
 
 from datetime import date
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-from games.timeline import CardSnapshot, TimelineGame
-from games.timeline.daily import ScriptedContent, exclusion_ids
+from domain.person import Person
+from games.timeline import MODE_PERSONS, MODE_PICTURES, CardSnapshot, TimelineGame
+from games.timeline.daily import ScriptedContent, build_spec, exclusion_ids, game_kwargs
 
 
 def _snapshot(**overrides: object) -> dict:
@@ -23,7 +24,9 @@ class TestTimelineScriptedContent:
             CardSnapshot(uuid4(), date(2021, 6, 15)),
             CardSnapshot(uuid4(), date(2022, 3, 3)),
         ]
-        game = TimelineGame.start(id=uuid4(), content=ScriptedContent(cards, next_index=0), settings={})
+        game = TimelineGame.start(
+            id=uuid4(), mode=MODE_PICTURES, content=ScriptedContent(cards, next_index=0), settings={}
+        )
 
         assert game.rounds[0].board == [cards[0]]
         assert game.rounds[0].card == cards[1]
@@ -34,7 +37,9 @@ class TestTimelineScriptedContent:
             CardSnapshot(uuid4(), date(2021, 6, 15)),
             CardSnapshot(uuid4(), date(2022, 3, 3)),
         ]
-        game = TimelineGame.start(id=uuid4(), content=ScriptedContent(cards, next_index=0), settings={})
+        game = TimelineGame.start(
+            id=uuid4(), mode=MODE_PICTURES, content=ScriptedContent(cards, next_index=0), settings={}
+        )
         first_round = game.current_round
         first_round.guess = first_round.correct_slot  # always accepted, whatever the tolerance
 
@@ -54,10 +59,9 @@ class TestTimelineScriptedContent:
         # next_index = rounds_played (1) + 1 = 2.
         content = ScriptedContent(cards, next_index=2)
 
-        asset = content.pick_card(exclude_ids=frozenset(), board_dates=[], min_separation_days=30)
+        card = content.pick_card(exclude_ids=frozenset(), board_dates=[], min_separation_days=30)
 
-        assert asset is not None
-        assert asset.local_date == cards[2].date
+        assert card == cards[2]
 
     def test_ends_as_a_perfect_run_once_the_chain_is_exhausted(self):
         # Only 2 cards: start() consumes both (index 0 as the seed, index 1 as the first card to
@@ -65,7 +69,9 @@ class TestTimelineScriptedContent:
         # not a loss.
         same_day = date(2020, 1, 1)
         cards = [CardSnapshot(uuid4(), same_day), CardSnapshot(uuid4(), same_day)]
-        game = TimelineGame.start(id=uuid4(), content=ScriptedContent(cards, next_index=0), settings={})
+        game = TimelineGame.start(
+            id=uuid4(), mode=MODE_PICTURES, content=ScriptedContent(cards, next_index=0), settings={}
+        )
 
         result = game.play_round(0)  # both slots are always accepted when dates tie
 
@@ -86,3 +92,36 @@ class TestExclusionIds:
 
         assert len(ids) == 3
         assert {str(i) for i in ids} == {card["id"] for card in spec["cards"]}
+
+
+class _People:
+    """In-memory ContentQueries double with only a handful of people."""
+
+    def __init__(self, count: int) -> None:
+        self._people = [Person(uuid4(), f"P{i}", date(1950 + i, 1, 1), 1) for i in range(count)]
+
+    def get_persons(self, *, with_birthdate: bool, limit: int, exclude_ids: frozenset[UUID], **_ignored):
+        assert with_birthdate is True
+        return [p for p in self._people if p.id not in exclude_ids][:limit]
+
+
+class TestPersonsBuildSpec:
+    def test_the_chain_is_as_long_as_there_are_people(self):
+        spec = build_spec(MODE_PERSONS, _People(6), {"chain_length": 100})  # type: ignore[arg-type]
+
+        assert len({card["id"] for card in spec["cards"]}) == 6
+        assert {card["name"] for card in spec["cards"]} == {f"P{i}" for i in range(6)}
+
+    def test_chain_length_still_caps_it(self):
+        spec = build_spec(MODE_PERSONS, _People(30), {"chain_length": 10})  # type: ignore[arg-type]
+
+        assert len(spec["cards"]) == 11
+
+    def test_the_replayed_game_keeps_its_mode_and_names(self):
+        spec = build_spec(MODE_PERSONS, _People(3), {"chain_length": 10})  # type: ignore[arg-type]
+        kwargs = game_kwargs(MODE_PERSONS, spec, {}, rounds_played=0, immich_service=None, ml_service=None)  # type: ignore[arg-type]
+
+        game = TimelineGame.start(id=uuid4(), **kwargs)
+
+        assert game.mode == MODE_PERSONS
+        assert game.current_round.card.name == spec["cards"][1]["name"]

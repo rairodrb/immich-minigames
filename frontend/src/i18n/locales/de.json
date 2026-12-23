@@ -2,43 +2,96 @@
   "appHeader": {
     "title": "immich-minigames"
   },
-  "userMenu": {
-    "trigger": "Kontomenü",
-    "settings": "Einstellungen",
-    "adminPanel": "Admin"
+  "nav": {
+    "label": "Hauptnavigation",
+    "games": "Spiele"
+  },
+  "notifications": {
+    "title": "Mitteilungen",
+    "empty": "Noch keine Mitteilungen.",
+    "new": "Neu",
+    "unread_one": "{{count}} ungelesen",
+    "unread_other": "{{count}} ungelesen",
+    "play": "Zu den Spielen",
+    "dailyAvailable": {
+      "title": "Neue tägliche Herausforderung",
+      "text": "Die täglichen Spiele dieses Tages waren bereit."
+    },
+    "dailyReminder": {
+      "title": "Tägliche Erinnerung",
+      "text": "Du hattest noch tägliche Spiele offen."
+    },
+    "streakAtRisk": {
+      "title": "Serie in Gefahr",
+      "text": "Du warst dabei, diese Serien zu verlieren:"
+    },
+    "birthdays": {
+      "title": "Geburtstage",
+      "age_one": "Wurde {{count}} Jahr alt",
+      "age_other": "Wurde {{count}} Jahre alt"
+    },
+    "albumAnniversary": {
+      "title": "Heute vor Jahren",
+      "years_one": "Vor {{count}} Jahr begonnen",
+      "years_other": "Vor {{count}} Jahren begonnen"
+    }
   },
   "settings": {
     "title": "Einstellungen",
+    "account": "Konto",
     "language": "Sprache",
+    "languageError": "Diese Sprache konnte nicht geladen werden - prüfe deine Verbindung",
     "theme": "Design",
     "themeOptions": {
       "light": "Hell",
       "dark": "Dunkel",
       "system": "System"
     },
+    "motion": "Bewegung",
+    "motionOptions": {
+      "full": "Normal",
+      "reduce": "Reduziert",
+      "system": "System"
+    },
     "notifications": {
-      "title": "Benachrichtigungen",
+      "title": "Push-Benachrichtigungen",
       "unsupported": "Erfordert, dass die App über HTTPS bereitgestellt wird",
       "noPushManager": "Füge die App deinem Startbildschirm hinzu, um Benachrichtigungen zu aktivieren",
       "denied": "Du hast Benachrichtigungen für diese App blockiert - aktiviere sie erneut in deinen Browsereinstellungen",
-      "enablePush": "Push-Benachrichtigungen",
+      "enablePush": "Auf diesem Gerät aktivieren",
       "activationError": "Benachrichtigungen konnten nicht aktiviert werden - versuche es erneut",
+      "deactivationError": "Die Benachrichtigungen auf diesem Gerät konnten nicht vollständig deaktiviert werden - versuchen Sie es erneut",
+      "loadError": "Ihre Benachrichtigungseinstellungen konnten nicht geladen werden.",
+      "saveError": "Die Änderung konnte nicht gespeichert werden - versuchen Sie es erneut",
       "dailyReminders": "Erinnerungen an das tägliche Spiel",
       "birthdays": "Geburtstage",
       "albumAnniversary": "Album-Jahrestage",
       "sendTest": "Testbenachrichtigung senden",
       "testError": "Die Testbenachrichtigung konnte nicht gesendet werden"
+    },
+    "install": {
+      "title": "App",
+      "button": "App installieren",
+      "hint": "Fügt sie deinem Startbildschirm oder Desktop hinzu, damit du sie wie jede andere App öffnen kannst."
     }
   },
   "mainMenu": {
     "modesCount_one": "{{count}} Modus",
     "modesCount_other": "{{count}} Modi",
-    "bestScore": "Beste: {{score}}",
+    "bestScore": "Beste: {{score, number}}",
     "notPlayed": "Noch nicht gespielt"
   },
   "daily": {
     "title": "Täglich",
+    "streak_one": "{{count}}-Tage-Serie",
+    "streak_other": "{{count}}-Tage-Serie",
+    "streakPending": "Spiele es heute, um sie zu halten",
     "leaderboard": {
+      "viewGame": "Spiel ansehen",
+      "viewGameOf": "Spiel von {{name}} ansehen",
+      "gamesLocked": "Beende dieses Tagesspiel, um zu sehen, wie die anderen es gespielt haben.",
+      "answerPerson": "Person des Tages",
+      "answerAlbum": "Album des Tages",
       "previousDay": "Vorheriger Tag",
       "nextDay": "Nächster Tag",
       "streak": "{{count}}-Tage-Serie"
@@ -50,23 +103,27 @@
       "button": "Teilen",
       "copyButton": "Kopieren",
       "copied": "In Zwischenablage kopiert!",
-      "error": "Kopieren fehlgeschlagen - Versuchen Sie es erneut",
+      "buildError": "Die Zusammenfassung konnte nicht erstellt werden - versuchen Sie es erneut",
       "header": "{{game}} - {{date}}",
       "allHeader": "Tägliche Ergebnisse - {{date}}",
-      "moreOrLess": "📈 Serie: {{score}} 📉",
-      "roundLine": "{{color}} {{points}} Punkte ({{detail}})",
-      "total": "Gesamt: {{score}} Punkte",
+      "moreOrLess": "📈 Serie: {{score, number}} 📉",
+      "roundLine": "{{color}} {{points, number}} Punkte ({{detail}})",
+      "total": "Gesamt: {{score, number}} Punkte",
       "immichdleWon": "🟩 In {{attempts}} Versuchen erraten",
       "immichdleLost": "🟥 Nicht erraten",
       "whosThatPerson": "🧑‍🧑‍🧒‍🧒 {{correct}}/{{total}} Personen",
-      "km": "{{value}}km",
+      "km": "{{value, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}km",
       "days": "{{count}} Tage",
       "timeline": "🃏 {{count}} Karten",
-      "trivium": "🧠 {{count}} Fragen"
+      "trivium": "🧠 {{count}} Fragen",
+      "triviumFixed": "🧠 {{correct}}/{{total}} richtig",
+      "kmUnknown": "?km",
+      "date": "{{date, datetime(dateStyle: medium; timeZone: UTC)}}"
     }
   },
   "leaderboard": {
     "title": "Rangliste",
+    "you": "Sie",
     "nav": {
       "previousGame": "Vorheriges Spiel",
       "nextGame": "Nächstes Spiel",
@@ -81,6 +138,7 @@
     }
   },
   "common": {
+    "deletedAccount": "Gelöschtes Konto",
     "back": "Zurück",
     "score": "Punktzahl",
     "startCta": "Spiel starten",
@@ -88,23 +146,26 @@
     "newGameCta": "Neues Spiel",
     "confirmGuess": "Antwort bestätigen",
     "roundOf": "Runde {{current}} von {{total}}",
-    "points": "+{{score}} Punkte",
+    "points": "+{{score, number}} Punkte",
     "playAgain": "Erneut spielen",
     "leaderboards": "Ranglisten",
     "previousPhoto": "Vorheriges Foto",
     "nextPhoto": "Nächstes Foto",
+    "photoFailed": "Dieses Foto konnte nicht geladen werden.",
     "previousRound": "Vorherige Runde",
     "nextRound": "Nächste Runde",
     "viewInImmich": "In Immich anzeigen",
     "viewRounds": "Spiel anzeigen",
     "rounds": {
       "title": "Spiel",
-      "notFound": "Dieses Spiel existiert nicht oder gehört nicht dir.",
+      "notFound": "Dieses Spiel existiert nicht oder du kannst es nicht ansehen.",
+      "playerPicker": "Spiel von {{name}}. Anderen Spieler wählen",
       "optionsMenu": "Optionen"
     },
     "finished": {
       "title": "Spielende",
-      "finalScore": "Endergebnis: {{score}}"
+      "finalScore": "Endergebnis: {{score, number}}",
+      "newRecord": "Neuer Rekord!"
     },
     "tips": {
       "dismiss": "Tipp ausblenden",
@@ -118,14 +179,23 @@
     },
     "error": {
       "message": "Etwas ist beim Kontakt mit dem Server schiefgelaufen.",
-      "retry": "Erneut versuchen"
+      "retry": "Erneut versuchen",
+      "offline": "Du bist offline. Der Spielstand ist auf dem Server gespeichert, du kannst weitermachen, sobald du wieder online bist."
     },
+    "connectionError": {
+      "message": "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
+    },
+    "loadMoreFailed": "Es konnten nicht mehr geladen werden.",
     "exitConfirm": {
       "title": "Willst du das Spiel wirklich beenden?",
       "message": "Du wirst diese Runde ohne Antwort verlassen, aber du kannst dieses Spiel später über sein Menü fortsetzen.",
       "confirm": "Beenden",
       "cancel": "Abbrechen"
-    }
+    },
+    "save": "Änderungen speichern",
+    "saved": "Änderungen gespeichert",
+    "bestScore": "Dein Bestwert: {{score, number}}",
+    "offlineBanner": "Offline"
   },
   "moreOrLess": {
     "title": "Mehr oder Weniger",
@@ -148,30 +218,25 @@
     "guessMore": "Mehr",
     "guessLess": "Weniger",
     "guessAfter": "Danach",
-    "guessBefore": "Davor",
-    "result": {
-      "correct": "Richtig!",
-      "incorrect": "Nicht ganz.",
-      "continue": "Fortfahren"
+    "guessBefore": "Davor"
+  },
+  "guessr": {
+    "title": "Guessr",
+    "modes": {
+      "geoguessr": "Geoguessr",
+      "dateguessr": "Dateguessr",
+      "fullguessr": "Fullguessr"
     }
   },
   "geoguessr": {
-    "title": "Geoguessr",
-    "modes": {
-      "distanceBetweenGuess": "Klassisch"
-    },
     "start": {
       "description": "Erraten Sie, wo jedes Foto aufgenommen wurde. Die Punktzahl nimmt mit der Entfernung vom echten Ort ab."
     },
     "result": {
-      "distance": "{{distance}} km entfernt"
+      "distance": "{{distance, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}} km entfernt"
     }
   },
   "dateguessr": {
-    "title": "Dateguessr",
-    "modes": {
-      "daysToDate": "Klassisch"
-    },
     "start": {
       "description": "Erraten Sie, wann jedes Foto aufgenommen wurde. Die Punktzahl nimmt mit der Entfernung vom echten Datum ab."
     },
@@ -180,6 +245,13 @@
     "result": {
       "daysOff_one": "{{count}} Tag Unterschied",
       "daysOff_other": "{{count}} Tage Unterschied"
+    },
+    "rulerLabel": "Datumsleiste. Pfeiltasten bewegen um einen Tag (Umschalt: ein Jahr), Bild auf/ab um einen Monat, + und - zoomen.",
+    "noDateSelected": "Kein Datum gewählt"
+  },
+  "fullguessr": {
+    "start": {
+      "description": "Erraten Sie, wo und wann jedes Foto aufgenommen wurde. Ort und Datum zählen je die Hälfte der Punkte."
     }
   },
   "immichdle": {
@@ -194,7 +266,6 @@
     "searchPlaceholder": "Eine Person nach Name suchen...",
     "searching": "Wird gesucht...",
     "noResults": "Keine Treffer gefunden.",
-    "unknown": "?",
     "clues": {
       "age": "Alter",
       "assetCount": "Fotos",
@@ -236,28 +307,30 @@
       "correctCount": "{{correct}}/{{total}} richtig"
     },
     "rounds": {
-      "yourAnswer": "Deine Antwort",
+      "yourAnswer": "Antwort",
       "real": "Real"
     }
   },
   "timeline": {
     "title": "Timeline",
     "modes": {
-      "arcade": "Arcade"
+      "pictures": "Fotos",
+      "persons": "Personen"
     },
     "start": {
-      "description": "Fügen Sie jedes neue Foto an der richtigen Stelle in die Zeitleiste ein. Ein Fehler beendet das Spiel."
+      "pictures": "Fügen Sie jedes neue Foto an der richtigen Stelle in die Zeitleiste ein. Ein Fehler beendet das Spiel.",
+      "persons": "Fügen Sie jede neue Person nach ihrem Geburtsdatum an der richtigen Stelle ein. Ein Fehler beendet das Spiel."
     },
-    "cardLabel": "Karte {{count}}",
+    "photoViewer": "Foto",
     "confirmSlot": "Position bestätigen",
-    "selectSlotAria": "Einfügepunkt auswählen",
+    "selectSlotAria": "Einfügepunkt {{position}} von {{total}}",
     "result": {
       "correct": "Richtig!",
       "wrong": "Falsche Position"
     },
     "rounds": {
       "banner": "Die Nummer auf jeder Karte gibt die Reihenfolge an, in der sie gezogen wurde.",
-      "bannerLoss": "Die Karte, die das Spiel beendet hat, wird rot angezeigt: Wo du sie platziert hast und wo sie tatsächlich sein sollte.",
+      "bannerLoss": "Die Karte, die das Spiel beendet hat, wird rot angezeigt: wo sie platziert wurde und wo sie tatsächlich hingehört.",
       "startBadge": "Start",
       "orderBadge": "#{{count}}"
     }
@@ -267,11 +340,12 @@
     "modes": {
       "birthday": "Geburtstag",
       "photos": "Fotos",
+      "persons": "Personen",
       "location": "Ort",
       "mixed": "Gemischt"
     },
     "start": {
-      "description": "Beantworte Trivia-Fragen zu deinen Fotos und den Personen darauf. Eine falsche Antwort - oder abgelaufene Zeit - beendet das Spiel."
+      "description": "Beantworte Trivia-Fragen zu deinen Fotos und den Personen darauf. Wenn das Spiel keine feste Länge hat, beendet eine falsche Antwort - oder abgelaufene Zeit - das Spiel."
     },
     "questions": {
       "birthdayYear": "In welchem **Jahr** wurde **{{name}}** geboren?",
@@ -283,16 +357,19 @@
       "locationCountry": "In welchem **Land** wurde dieses Foto aufgenommen?",
       "locationCity": "In welcher **Stadt** wurde dieses Foto aufgenommen?",
       "mixedFaceToName": "Wie **heißt** diese Person?",
-      "mixedNameToFace": "Wer ist **{{name}}?**"
+      "mixedNameToFace": "Wer ist **{{name}}?**",
+      "personNamePart": "Welcher Teil **fehlt** in diesem Namen? **{{name}}**"
     },
     "result": {
       "correct": "Richtig!",
       "wrong": "Falsche Antwort",
-      "timeout": "Zeit abgelaufen!"
+      "timeout": "Zeit abgelaufen!",
+      "correctCount": "{{correct}}/{{total}} richtig"
     },
     "rounds": {
-      "answeredIn": "Beantwortet in {{seconds}}s"
-    }
+      "answeredIn": "Beantwortet in {{seconds, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}s"
+    },
+    "answerTime": "Antwortzeit: {{seconds}} s"
   },
   "auth": {
     "fields": {
@@ -300,7 +377,10 @@
       "username": "Benutzername",
       "fullName": "Vollständiger Name",
       "password": "Passwort",
-      "person": "Person"
+      "person": "Person",
+      "showPassword": "Passwort anzeigen",
+      "hidePassword": "Passwort verbergen",
+      "confirmPassword": "Passwort bestätigen"
     },
     "login": {
       "title": "Anmelden",
@@ -323,10 +403,13 @@
       "title": "Profil",
       "memberSince": "Mitglied seit {{date}}",
       "logout": "Abmelden",
+      "logoutEverywhere": "Auf allen Geräten abmelden",
+      "logoutError": "Abmelden fehlgeschlagen - Sie sind noch angemeldet. Versuchen Sie es erneut.",
       "edit": "Profil bearbeiten",
       "save": "Änderungen speichern",
       "saved": "Profil aktualisiert",
       "viewGames": "Spiele anzeigen",
+      "adminPanel": "Admin-Bereich",
       "resetPassword": "Passwort zurücksetzen",
       "changePassword": {
         "title": "Passwort ändern",
@@ -336,26 +419,31 @@
         "saved": "Passwort geändert"
       },
       "skin": {
-        "label": "Skin",
-        "none": "Keine",
         "clear": "Löschen"
       },
       "recentGames": {
         "title": "Letzte Spiele",
         "loading": "Spiele werden geladen...",
         "empty": "Du hast noch keine Spiele beendet.",
-        "score": "{{score}} Punkte",
+        "score": "{{score, number}} Punkte",
         "finished": "Beendet",
         "abandoned": "Abgebrochen",
         "daily": "Täglich"
       }
     },
     "error": {
-      "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
+      "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "passwordMismatch": "Die Passwörter stimmen nicht überein."
     }
   },
   "admin": {
     "users": {
+      "delete": {
+        "title": "Konto von {{username}} löschen?",
+        "message": "Name, E-Mail, Passwort und Benachrichtigungen werden gelöscht, und eine Anmeldung ist nicht mehr möglich. Die Spiele bleiben als „Gelöschtes Konto“ in den Ranglisten. Das kann nicht rückgängig gemacht werden.",
+        "confirmLabel": "Zur Bestätigung {{username}} eingeben",
+        "confirm": "Konto löschen"
+      },
       "title": "Benutzer",
       "description": "App-Konten verwalten",
       "loading": "Benutzer werden geladen..."
@@ -406,7 +494,7 @@
         "max_points": "Maximale Punkte pro Runde",
         "min_points": "Minimale Punkte pro Runde",
         "answer_time_seconds": "Zeitlimit zum Antworten (Sekunden)",
-        "max_rounds": "Max Runden (0 = unbegrenzt)"
+        "max_rounds": "Spiellänge (0 = bis zum ersten Fehler)"
       },
       "settingsHelp": {
         "total_rounds": "Wie viele Runden ein Spiel hat.",
@@ -430,11 +518,10 @@
         "max_points": "Punkte für eine sofortige richtige Antwort. Höher bedeutet insgesamt höhere Punktzahlen.",
         "min_points": "Punkte für eine richtige Antwort genau am Zeitlimit, statt 0. Höher belohnt eine langsame, aber richtige Antwort stärker.",
         "answer_time_seconds": "Zeitlimit zum Beantworten einer Frage, in Sekunden. Höher gibt mehr Zeit, leichter.",
-        "max_rounds": "Obergrenze, wie viele Runden ein Durchlauf erreichen kann (0 = unbegrenzt)."
+        "max_rounds": "Wie viele Fragen ein Durchlauf hat. Bei einer festen Zahl gibt eine falsche Antwort 0 Punkte, beendet das Spiel aber nicht. Bei 0 geht es bis zum ersten Fehler. Im Daily ersetzt sie die Kettenlängenbegrenzung."
       }
     },
     "daily": {
-      "title": "Tägliches Spiel",
       "enabledLabel": "Für die tägliche Rotation aktivieren",
       "settings": {
         "no_repeat_days": "Fenster ohne Wiederholung (Tage)",
@@ -509,5 +596,36 @@
       "asset_date": "Falsches Datum",
       "asset_face_mismatch": "Gesicht passt nicht zu dieser Person"
     }
+  },
+  "apiErrors": {
+    "cannot_delete_self": "Sie können Ihr eigenes Konto nicht löschen.",
+    "unsupported_game": "Dieses Spiel oder dieser Modus ist nicht verfügbar.",
+    "not_enough_content": "In Immich gibt es noch nicht genug Fotos oder Personen für dieses Spiel.",
+    "duplicate_guess": "Das hast du schon versucht.",
+    "invalid_guess": "Das ist keine gültige Antwort.",
+    "incomplete_guess": "Fülle alle verdeckten Gesichter aus, bevor du absendest.",
+    "game_not_owned": "Dieses Spiel gehört zu einem anderen Konto.",
+    "game_not_found": "Dieses Spiel existiert nicht.",
+    "round_not_pending": "Diese Runde wurde bereits beantwortet.",
+    "invalid_credentials": "E-Mail oder Passwort ist falsch.",
+    "unauthorized": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
+    "email_taken": "Diese E-Mail ist bereits registriert.",
+    "username_taken": "Dieser Benutzername ist bereits vergeben.",
+    "unknown_game_setting": "Diese Einstellung gibt es für dieses Spiel nicht.",
+    "invalid_game_setting_value": "Dieser Wert ist für diese Einstellung nicht erlaubt.",
+    "daily_not_enabled": "Dieses Spiel gehört nicht zu den heutigen Tagesrätseln.",
+    "daily_already_played": "Du hast die heutige Herausforderung bereits gespielt.",
+    "invalid_invite": "Der Einladungscode ist ungültig, bereits verwendet oder abgelaufen.",
+    "invite_not_found": "Diese Einladung existiert nicht oder wurde bereits verwendet.",
+    "job_already_running": "Eine Aufgabe dieser Art läuft bereits.",
+    "report_not_found": "Diese Meldung existiert nicht.",
+    "invalid_report_reason": "Dieser Grund trifft auf dieses Element nicht zu.",
+    "push_endpoint_rejected": "Der Push-Dienst dieses Geräts wird nicht unterstützt.",
+    "push_not_configured": "Benachrichtigungen sind auf diesem Server nicht eingerichtet.",
+    "no_push_subscriptions": "Auf keinem Gerät sind Benachrichtigungen aktiviert.",
+    "person_not_found": "Diese Person ist nicht mehr in Immich.",
+    "push_send_failed": "Die Benachrichtigung konnte nicht gesendet werden.",
+    "push_subscription_taken": "Dieses Gerät erhält bereits Benachrichtigungen für ein anderes Konto.",
+    "rate_limited": "Zu viele Versuche. Warte eine Minute und versuche es erneut."
   }
 }

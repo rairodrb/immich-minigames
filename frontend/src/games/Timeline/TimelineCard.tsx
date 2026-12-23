@@ -1,15 +1,10 @@
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { assetThumbnailUrl } from "../../api/games"
+import { PhotoError } from "../shared/PhotoError"
 import { Spinner } from "../shared/Spinner"
 import { useQueuedThumbnail } from "../shared/thumbnailQueue"
-
-// Mirrors MoreOrLess/PersonPhoto.tsx's failed-image placeholder pattern.
-const placeholderStyle = {
-  backgroundImage:
-    "repeating-linear-gradient(135deg, var(--color-placeholder-a), var(--color-placeholder-a) 10px, var(--color-placeholder-b) 10px, var(--color-placeholder-b) 20px)",
-}
+import { cardImageUrl } from "./timelineBoard"
 
 // The central "card to place" is a plain AssetPhoto now (TimelineGame.tsx), not a TimelineCard -
 // this component only renders track cards: the live-play track's small cards ("sm") and the
@@ -31,6 +26,11 @@ const DATE_STRIP_CLASS: Record<TimelineCardSize, string> = {
   sm: "h-11 text-sm md:h-12 md:text-base",
 }
 
+const NAME_CLASS: Record<TimelineCardSize, string> = {
+  md: "text-sm md:text-base",
+  sm: "text-xs",
+}
+
 const VARIANT_BORDER: Record<TimelineCardVariant, string> = {
   default: "border-line",
   correct: "border-emerald-500",
@@ -41,7 +41,9 @@ const VARIANT_BORDER: Record<TimelineCardVariant, string> = {
 const IMG_FIT_CLASS = "object-cover"
 
 interface TimelineCardProps {
-  assetId: string
+  id: string
+  // Set when the card is a person, printed over their photo.
+  name: string | null
   // null renders "?" - the card's date hasn't been revealed yet.
   date: string | null
   size?: TimelineCardSize
@@ -60,7 +62,8 @@ interface TimelineCardProps {
 }
 
 export function TimelineCard({
-  assetId,
+  id,
+  name,
   date,
   size = "sm",
   variant = "default",
@@ -70,10 +73,14 @@ export function TimelineCard({
   onClick,
 }: TimelineCardProps) {
   const { i18n } = useTranslation()
-  const { url, failed } = useQueuedThumbnail(assetThumbnailUrl(assetId))
+  const { url, failed, retry } = useQueuedThumbnail(
+    // A small card is at most ~128 CSS px wide - the ~250px derivative is plenty there; the large
+    // one needs ~600px on a 3x phone screen, so it keeps the full preview.
+    cardImageUrl({ id, name }, size === "sm" ? "thumbnail" : "preview"),
+  )
 
-  // Two lines - "month, day" on top, "year" below - rather than one combined string, per the
-  // roadmap's request for a taller/more legible date strip.
+  // Two lines - "month, day" on top, "year" below - rather than one combined string, for a taller,
+  // more legible date strip.
   const monthDay = date
     ? new Intl.DateTimeFormat(i18n.language, {
         month: "short",
@@ -88,8 +95,22 @@ export function TimelineCard({
     : null
 
   return (
+    // Keyboard-operable whenever it's clickable (role/tabIndex/onKeyDown below), but the role is
+    // conditional on onClick, which the rule can't see statically.
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return
+              e.preventDefault()
+              onClick()
+            }
+          : undefined
+      }
       className={`relative flex flex-none flex-col overflow-hidden rounded-2xl border-2 bg-surface shadow-card ${VARIANT_BORDER[variant]} ${SIZE_CLASS[size]} ${onClick ? "cursor-pointer" : ""} ${className}`}
     >
       {badge && (
@@ -100,10 +121,11 @@ export function TimelineCard({
       {actions && (
         // Just the dark circular backdrop for legibility over the photo - the trigger's own icon
         // color is forced white via EntryOptionsMenu's triggerClassName prop (TimelineRounds.tsx),
-        // not a blanket `[&_button]` descendant selector here: that used to also catch the
+        // not a blanket `[&_button]` descendant selector here: that would also catch the
         // popover's own row buttons (ImmichLink/ReportMenuItem) once opened, since they're still
         // DOM descendants of this div despite the popover itself being `position: fixed`.
         <div
+          role="presentation"
           onClick={(e) => e.stopPropagation()}
           className="absolute top-1.5 right-1.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/40"
         >
@@ -112,7 +134,15 @@ export function TimelineCard({
       )}
       <div className="relative flex-1 overflow-hidden bg-app-bg">
         {failed ? (
-          <div className="absolute inset-0" style={placeholderStyle} />
+          // stopPropagation so tapping "Reintentar" doesn't also fire the card's own onClick (which
+          // opens the full-photo modal), same as the actions menu above.
+          <div
+            className="absolute inset-0"
+            role="presentation"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <PhotoError onRetry={retry} compact={size === "sm"} />
+          </div>
         ) : url ? (
           <img
             src={url}
@@ -125,6 +155,13 @@ export function TimelineCard({
           <div className="absolute inset-0 flex items-center justify-center">
             <Spinner className="h-6 w-6" />
           </div>
+        )}
+        {name !== null && (
+          <p
+            className={`absolute inset-x-0 bottom-0 bg-black/60 px-1.5 py-1 text-center font-semibold text-white ${NAME_CLASS[size]}`}
+          >
+            <span className="line-clamp-2 break-words">{name}</span>
+          </p>
         )}
       </div>
       <div

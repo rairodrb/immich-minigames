@@ -2,21 +2,23 @@
 allow-list of public auth endpoints. A middleware, not a
 per-router dependency: a route someone adds tomorrow and forgets to protect is covered by
 construction (it breaks closed), where a dependency-based approach would leave it wide open by
-default. See tests/test_auth_middleware.py for the structural test that keeps this true."""
+default. See tests/api/test_auth_middleware.py for the structural test that keeps this true.
 
-from fastapi import Request
-from fastapi.responses import JSONResponse
+Pure ASGI rather than `BaseHTTPMiddleware`: it runs in the same task as the rest of the stack, so
+the `user` contextvar it sets is still visible to `RequestLogMiddleware` (outside it) once the
+response is done - that middleware owns resetting it (see request_context.py)."""
+
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
-from starlette.responses import Response
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
-from api.request_context import user_var
+from api.session_cookie import SESSION_COOKIE_NAME
 from persistence.base import get_session_factory
 from persistence.users import UserModel
+from request_context import user_var
 from services.auth_service import AuthService, UnauthorizedError
-
-_COOKIE_NAME = "access_token"
 
 # Exact paths, not prefixes - logout is included so a session that's
 # already invalid can still "log out" client-side instead of getting stuck.
@@ -46,33 +48,54 @@ def _unauthorized(detail: str) -> JSONResponse:
 def _authenticate(token: str) -> tuple[Session, UserModel]:
     # Runs off the event loop (see the run_in_threadpool call below) - session creation and the
     # token lookup both do blocking I/O (a DB connection checkout can itself block on the pool),
-    # and this middleware runs for every request on a single-worker event loop. Doing this inline
-    # in an `async def` used to mean a slow/exhausted pool froze the *entire* backend - every other
-    # request, DB-bound or not - for up to the pool checkout timeout, not just this one.
+    # and this middleware runs for every request on a single-worker event loop. Done inline in an
+    # `async def`, a slow/exhausted pool would freeze the *entire* backend - every other request,
+    # DB-bound or not - for up to the pool checkout timeout, not just this one.
     session = get_session_factory()()
     try:
         # Reused as-is, not reimplemented - already has the iat vs password_changed_at
         # revocation check, so that logic exists in exactly one place.
         user = AuthService(session).get_user_from_token(token)
+        # Ends the lookup's transaction so its connection goes back to the pool right now, instead
+        # of sitting "idle in transaction" for the rest of the request - which, for a thumbnail,
+        # is a whole HTTP round-trip to Immich that never touches this database again. The session
+        # itself stays open (a route that queries again just checks a connection out anew), and
+        # expire_on_commit is off for this one commit only so `user` stays loaded and attached:
+        # routes mutate it (e.g. change_password) and commit it through this same session.
+        session.expire_on_commit = False
+        try:
+            session.commit()
+        finally:
+            session.expire_on_commit = True
     except UnauthorizedError:
         session.close()
         raise
     return session, user
 
 
-class AuthMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        if _normalize(request.url.path) in _ALLOW_LIST:
-            return await call_next(request)
+class AuthMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
 
-        token = request.cookies.get(_COOKIE_NAME)
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        request = Request(scope)
+        if _normalize(request.url.path) in _ALLOW_LIST:
+            await self.app(scope, receive, send)
+            return
+
+        token = request.cookies.get(SESSION_COOKIE_NAME)
         if token is None:
             # Not an audit event on its own (an expired
             # cookie in a stale tab 401s in bursts, pure noise) - the access log's `auth_fail`
             # field is what lets an analysis tell "session expired" apart from "token tampered
             # with" after the fact.
             request.state.auth_fail = "missing_cookie"
-            return _unauthorized("not authenticated")
+            await _unauthorized("not authenticated")(scope, receive, send)
+            return
 
         # One session for the whole request, not just this validation step - api/deps.py's
         # get_db_session reuses this exact session (via request.state.db_session) instead of
@@ -84,24 +107,21 @@ class AuthMiddleware(BaseHTTPMiddleware):
             session, user = await run_in_threadpool(_authenticate, token)
         except UnauthorizedError as exc:
             request.state.auth_fail = str(exc)
-            return _unauthorized(str(exc))
+            await _unauthorized(str(exc))(scope, receive, send)
+            return
 
+        # request.state writes into scope["state"], which every other layer's Request shares.
         request.state.db_session = session
         request.state.user = user
-        # Scalars captured now, not read back off `user` later: RequestLogMiddleware (outermost)
-        # logs the access record only after call_next returns here -
-        # by then this method's own `finally` has already closed `session`, and if the route did
-        # any commit in between (e.g. change_password), SQLAlchemy's default expire-on-commit
-        # makes `user.id`/`user.username` a lazy reload that DetachedInstanceErrors on a closed
-        # session. Plain strings on request.state have no such lifecycle.
-        request.state.user_id = str(user.id)
-        request.state.username = user.username
-        # Downstream app logging - the outer access log middleware
-        # reads request.state instead (see its own module docstring for why this contextvar isn't
-        # visible to it).
-        user_token = user_var.set({"id": request.state.user_id, "username": request.state.username})
+        # Not reset here: RequestLogMiddleware (outermost) reads it for the access log after this
+        # returns, and resets it itself. Plain strings captured now, not `user` itself - by the
+        # time the access log reads them the session below is closed, and a commit in between
+        # would have expired `user`'s attributes.
+        user_var.set({"id": str(user.id), "username": user.username})
         try:
-            return await call_next(request)
+            await self.app(scope, receive, send)
         finally:
-            user_var.reset(user_token)
-            session.close()
+            # Off the event loop too, same reason as _authenticate: closing sends a blocking
+            # ROLLBACK if a transaction is still open, which would freeze every request at once if
+            # the database hangs.
+            await run_in_threadpool(session.close)

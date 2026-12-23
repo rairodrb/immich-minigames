@@ -1,15 +1,24 @@
 """Contract-only module (no logic) for daily games. Each `<game>/daily.py` implements this Protocol
-so services/daily_challenge_service.py and services/game_factory.py can generate and replay a daily
+so services/daily/challenge_service.py and services/game_factory.py can generate and replay a daily
 challenge for any game without knowing that game's own content/picking logic. Structurally, an
 implementation is the `<game>/daily.py` module itself (its three top-level functions), not a class
-instance - `GameSpec.daily` in games/registry.py holds the module directly.
+instance - games/definition.py's `ModeDefinition.daily` holds the module directly.
 """
 
-from typing import Any, Protocol
+from dataclasses import dataclass
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
-from services.immich import ContentQueries, ImmichService
-from services.ml_service import MLService
+from games.ports import ContentQueries, SimilarityQueries
+
+
+@dataclass(frozen=True)
+class DailyAnswer:
+    """What everyone had to guess in a daily whose whole game is a single mystery target."""
+
+    kind: Literal["person", "album"]
+    id: UUID
+    name: str
 
 
 class DailySupport(Protocol):
@@ -18,10 +27,9 @@ class DailySupport(Protocol):
         """Generates one day's shared content for this (game_type, mode) by driving a throwaway
         instance of this game's own start()/create_next_round() - the same picking logic (candidate
         sampling, spread/separation, weighted target selection) a normal game already uses, never
-        reimplemented here. Raises ValueError if the library doesn't have enough content.
-        `immich_service` is typed as ContentQueries (not the full ImmichService) because
-        services/daily_challenge_service.py sometimes passes its cross-day exclusion wrapper here
-        instead of a real ImmichService."""
+        reimplemented here. Raises games.errors.NotEnoughContentError if the library doesn't have
+        enough content. `immich_service` is usually an exclusion wrapper (the cross-day no-repeat
+        window, open reports), not a bare ImmichService."""
         ...
 
     @staticmethod
@@ -38,13 +46,13 @@ class DailySupport(Protocol):
         settings: dict[str, float],
         *,
         rounds_played: int,
-        immich_service: ImmichService,
-        ml_service: MLService,
+        immich_service: ContentQueries,
+        ml_service: SimilarityQueries,
     ) -> dict[str, Any]:
         """Constructor/start() kwargs for this game's own class (the *same* class a normal game
         uses), sourcing content from the frozen `spec`/`settings` instead of live Immich queries or
         live admin settings. `rounds_played` is how many rounds already exist (0 right before
         calling .start(), or len(persisted rounds) when reconstructing an in-progress game) - only
         a game whose scripted source needs to resume mid-sequence (MoreOrLess's chain,
-        Geoguessr/Dateguessr/WhosThatPerson's rounds_spec index) actually uses it."""
+        Guessr/WhosThatPerson's rounds_spec index) actually uses it."""
         ...

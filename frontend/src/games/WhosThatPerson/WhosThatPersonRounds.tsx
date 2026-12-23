@@ -12,6 +12,7 @@ import { EntryOptionsMenu } from "../shared/EntryOptionsMenu"
 import { ImmichLink } from "../shared/ImmichLink"
 import { ReportMenuItem } from "../shared/ReportMenuItem"
 import { RevealResultCard } from "../shared/RevealResultCard"
+import { facesLevel } from "./facesLevel"
 import { RoundStepper } from "../rounds/RoundStepper"
 import { SegmentedControl } from "../shared/SegmentedControl"
 import { useRoundStepper } from "../shared/useRoundStepper"
@@ -24,7 +25,7 @@ function isWhosThatPersonRound(round: RoundOut): round is WhosThatPersonRoundOut
 }
 
 // Steps through an already-finished Who'sThatPerson game's rounds, one at a time - mirrors
-// GeoguessrRounds.tsx/DateguessrRounds.tsx's own "fullscreen" shape, plus the "Tu respuesta"/"Real"
+// GeoguessrRounds.tsx/DateguessrRounds.tsx's own "fullscreen" shape, plus the "Answer"/"Real"
 // toggle FaceBoxReadOnly.tsx renders.
 export function WhosThatPersonRounds({ game, onBack }: RoundsComponentProps) {
   const { t } = useTranslation()
@@ -59,7 +60,7 @@ export function WhosThatPersonRounds({ game, onBack }: RoundsComponentProps) {
                   key={face.face_id}
                   face={face}
                   mode={mode}
-                  growthFactor={game.face_box_growth ?? DEFAULT_FACE_BOX_GROWTH}
+                  growthFactor={game.config.face_box_growth ?? DEFAULT_FACE_BOX_GROWTH}
                 />
               ))}
             </>
@@ -76,7 +77,7 @@ export function WhosThatPersonRounds({ game, onBack }: RoundsComponentProps) {
         <SegmentedControl options={modeOptions} value={mode} onChange={setMode} />
       </div>
 
-      <div className="fixed top-[18px] right-[18px] z-30 md:top-7 md:right-10">
+      <div className="fixed edge-top edge-right z-30">
         <EntryOptionsMenu>
           <ImmichLink kind="asset" id={round.asset_id} />
           <ReportMenuItem kind="asset" id={round.asset_id} />
@@ -85,8 +86,9 @@ export function WhosThatPersonRounds({ game, onBack }: RoundsComponentProps) {
 
       {round.score_delta !== null && (
         <RevealResultCard
-          positionClassName="bottom-[18px] left-[18px] md:bottom-7 md:left-10"
+          positionClassName="edge-bottom edge-left"
           scoreDelta={round.score_delta}
+          level={facesLevel(correctCount, round.faces.length)}
           subtitle={t("whosThatPerson.result.correctCount", {
             correct: correctCount,
             total: round.faces.length,

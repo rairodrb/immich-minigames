@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next"
+import { ChevronLeftIcon, ChevronRightIcon } from "../shared/icons"
 
 interface RoundStepperProps {
   current: number
@@ -17,25 +18,14 @@ const ARROW_BUTTON_CLASS =
 export function RoundStepper({ current, total, onPrev, onNext }: RoundStepperProps) {
   const { t } = useTranslation()
   return (
-    <div className="fixed top-[18px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 md:top-7">
+    <div className="fixed edge-top left-1/2 z-30 flex -translate-x-1/2 items-center gap-2">
       <button
         onClick={onPrev}
         disabled={current <= 1}
         aria-label={t("common.previousRound")}
         className={ARROW_BUTTON_CLASS}
       >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M15 18l-6-6 6-6" />
-        </svg>
+        <ChevronLeftIcon size={16} />
       </button>
       <div className="rounded-full bg-badge-bg px-4 py-2 shadow-card">
         <span className="text-[11px] font-bold tracking-wide text-badge-label uppercase md:text-[13px]">
@@ -48,18 +38,7 @@ export function RoundStepper({ current, total, onPrev, onNext }: RoundStepperPro
         aria-label={t("common.nextRound")}
         className={ARROW_BUTTON_CLASS}
       >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M9 18l6-6-6-6" />
-        </svg>
+        <ChevronRightIcon size={16} />
       </button>
     </div>
   )

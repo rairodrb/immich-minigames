@@ -1,5 +1,5 @@
 """Admin-configurable settings for MoreOrLess - see games/settings_spec.py for the contract,
-games/settings_registry.py for how every game's specs get assembled into one registry and
+games/registry.py for how every game's specs get assembled into one registry and
 services/game_settings_service.py for how they're read/written."""
 
 from games.more_or_less.game import MODE_ALBUM_ASSETS, MODE_PERSON_ASSETS, MODE_PERSON_BIRTH_DATE

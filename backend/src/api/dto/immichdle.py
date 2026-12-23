@@ -7,10 +7,21 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
+from api.dto.round_dto import RevealBuilder, RoundDto
+from games.base import BaseGame, BaseRound
 from games.immichdle import GAME_TYPE as IMMICHDLE_TYPE
-from games.immichdle import MODE_ALBUM, MODE_PERSON, AlbumdleRound, AlbumSnapshot, PersondleRound, PersonSnapshot
+from games.immichdle import (
+    MODE_ALBUM,
+    MODE_PERSON,
+    AlbumdleGame,
+    AlbumdleRound,
+    AlbumSnapshot,
+    PersondleGame,
+    PersondleRound,
+    PersonSnapshot,
+)
 
 
 class ImmichdleCluesOut(BaseModel):
@@ -61,6 +72,8 @@ class ImmichdleRoundOut(BaseModel):
 
 
 class ImmichdlePlayRoundIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     person_id: UUID
 
     def to_domain(self) -> UUID:
@@ -141,6 +154,8 @@ class AlbumdleRoundOut(BaseModel):
 
 
 class AlbumdlePlayRoundIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     album_id: UUID
 
     def to_domain(self) -> UUID:
@@ -173,3 +188,15 @@ class AlbumdleRevealOut(BaseModel):
             dominant_extra_count=max(0, len(target.dominant_person_ids) - 1),
             unique_named_person_count=target.unique_named_person_count,
         )
+
+
+ROUND_DTOS: dict[type[BaseRound], RoundDto] = {
+    PersondleRound: RoundDto(ImmichdlePlayRoundIn, ImmichdleRoundOut, has_binary_correctness=True),
+    AlbumdleRound: RoundDto(AlbumdlePlayRoundIn, AlbumdleRoundOut, has_binary_correctness=True),
+}
+
+# The mystery target, revealed only once the game is finished.
+REVEALS: dict[type[BaseGame], RevealBuilder] = {
+    PersondleGame: lambda game: PersondleRevealOut.from_target(game.target),
+    AlbumdleGame: lambda game: AlbumdleRevealOut.from_target(game.target),
+}

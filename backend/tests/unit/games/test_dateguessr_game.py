@@ -3,16 +3,15 @@ from uuid import uuid4
 
 import pytest
 
-from games.dateguessr import (
+from games.guessr.dateguessr import (
     DECAY_DAYS,
-    MAX_EXTRA_ASSETS,
-    MAX_SCORE,
-    TOTAL_ROUNDS,
-    AssetSnapshot,
     DateguessrGame,
+    DateguessrLiveContent,
     DateguessrRound,
-    LiveContent,
+    DateSnapshot,
 )
+from games.guessr.game import MAX_EXTRA_ASSETS, TOTAL_ROUNDS
+from games.guessr.round import MAX_SCORE
 
 
 def _guess_near(round_: DateguessrRound) -> date:
@@ -25,7 +24,7 @@ def _guess_far(round_: DateguessrRound) -> date:
 
 class TestDateguessrGame:
     def test_has_five_rounds_then_finishes(self, immich_service):
-        game = DateguessrGame.start(id=uuid4(), content=LiveContent(immich_service))
+        game = DateguessrGame.start(id=uuid4(), content=DateguessrLiveContent(immich_service))
 
         rounds_played = 0
         while not game.finished and rounds_played < TOTAL_ROUNDS + 5:
@@ -37,7 +36,7 @@ class TestDateguessrGame:
         assert rounds_played == TOTAL_ROUNDS
 
     def test_a_bad_guess_does_not_end_the_game_early(self, immich_service):
-        game = DateguessrGame.start(id=uuid4(), content=LiveContent(immich_service))
+        game = DateguessrGame.start(id=uuid4(), content=DateguessrLiveContent(immich_service))
 
         game.play_round(_guess_far(game.current_round))
 
@@ -45,7 +44,7 @@ class TestDateguessrGame:
         assert len(game.rounds) == 2
 
     def test_does_not_repeat_a_shown_asset_within_the_same_game(self, immich_service):
-        game = DateguessrGame.start(id=uuid4(), content=LiveContent(immich_service))
+        game = DateguessrGame.start(id=uuid4(), content=DateguessrLiveContent(immich_service))
         shown = [game.current_round.asset.id]
 
         while not game.finished:
@@ -57,7 +56,7 @@ class TestDateguessrGame:
             shown.append(new_id)
 
     def test_playing_an_already_finished_game_raises(self, immich_service):
-        game = DateguessrGame.start(id=uuid4(), content=LiveContent(immich_service))
+        game = DateguessrGame.start(id=uuid4(), content=DateguessrLiveContent(immich_service))
         while not game.finished:
             game.play_round(_guess_near(game.current_round))
 
@@ -66,12 +65,12 @@ class TestDateguessrGame:
 
 
 class TestDateguessrExtras:
-    """Extras are purely decorative (see games/dateguessr/game.py's MAX_EXTRA_ASSETS) - never forced to
+    """Extras are purely decorative (see games/guessr/game.py's MAX_EXTRA_ASSETS) - never forced to
     5, but whatever is picked must be from the exact same local day as the round's main asset, and
     never repeat."""
 
     def test_extras_are_capped_and_from_the_same_day(self, immich_service):
-        game = DateguessrGame.start(id=uuid4(), content=LiveContent(immich_service))
+        game = DateguessrGame.start(id=uuid4(), content=DateguessrLiveContent(immich_service))
 
         for round_ in game.rounds:
             assert len(round_.extras) <= MAX_EXTRA_ASSETS
@@ -79,7 +78,7 @@ class TestDateguessrExtras:
                 assert extra.date == round_.asset.date
 
     def test_no_asset_is_ever_shown_twice_within_the_same_game(self, immich_service):
-        game = DateguessrGame.start(id=uuid4(), content=LiveContent(immich_service))
+        game = DateguessrGame.start(id=uuid4(), content=DateguessrLiveContent(immich_service))
         shown = list(game.current_round.shown_entities)
 
         while not game.finished:
@@ -95,7 +94,7 @@ class TestDateguessrScoring:
     """Isolated from the DB - constructs rounds directly against known dates."""
 
     def _round_at(self, d: date) -> DateguessrRound:
-        asset = AssetSnapshot(id=uuid4(), date=d)
+        asset = DateSnapshot(id=uuid4(), date=d)
         return DateguessrRound(id=uuid4(), game_id=uuid4(), round_index=1, asset=asset)
 
     def test_exact_day_match_gives_max_score(self):
@@ -133,7 +132,9 @@ class TestDateguessrAdminSettings:
     what GameSettingsService reports (see test_game_settings_service.py for that)."""
 
     def test_total_rounds_override_changes_how_many_rounds_are_played(self, immich_service):
-        game = DateguessrGame.start(id=uuid4(), content=LiveContent(immich_service), settings={"total_rounds": 2})
+        game = DateguessrGame.start(
+            id=uuid4(), content=DateguessrLiveContent(immich_service), settings={"total_rounds": 2}
+        )
 
         rounds_played = 0
         while not game.finished and rounds_played < 10:
@@ -144,7 +145,7 @@ class TestDateguessrAdminSettings:
         assert len(game.rounds) == 2
 
     def test_decay_days_override_changes_the_score(self):
-        asset = AssetSnapshot(id=uuid4(), date=date(2020, 1, 1))
+        asset = DateSnapshot(id=uuid4(), date=date(2020, 1, 1))
         round_ = DateguessrRound(id=uuid4(), game_id=uuid4(), round_index=1, asset=asset)
         round_.guess = date(2020, 1, 8)
 

@@ -1,5 +1,5 @@
 """Which open-report reasons exclude a candidate from MoreOrLess's live sampling, per mode - see
-games/reports_registry.py for how this assembles with every other game's, and
+games/registry.py for how this assembles with every other game's, and
 services/reports_service.py for the wrapper that actually applies it."""
 
 from games.more_or_less.game import MODE_ALBUM_ASSETS, MODE_PERSON_ASSETS, MODE_PERSON_BIRTH_DATE

@@ -41,7 +41,7 @@ class AdminReportOut(BaseModel):
     reason: ReportReason
     note: str | None
     user_id: UUID
-    username: str
+    username: str | None  # None for a deleted account
     solved: bool
     solved_at: datetime | None
     created_at: datetime

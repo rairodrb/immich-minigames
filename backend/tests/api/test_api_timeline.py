@@ -8,8 +8,8 @@ from persistence.games import GameModel
 from persistence.users import UserModel
 
 
-def _create_game(client) -> dict:
-    response = client.post("/api/v1/games", json={"type": "timeline", "mode": "arcade"})
+def _create_game(client, mode: str = "pictures") -> dict:
+    response = client.post("/api/v1/games", json={"type": "timeline", "mode": mode})
     assert response.status_code == 201
     return response.json()
 
@@ -49,17 +49,28 @@ class TestCreateGame:
         assert round_["game_type"] == "timeline"
         assert len(round_["board"]) == 1
         assert round_["board"][0]["date"] is not None  # the starting card's date is never secret
-        assert round_["card_asset_id"] is not None
+        assert round_["card_id"] is not None
+        assert round_["card_name"] is None  # only people have one
         assert round_["guess_slot"] is None
         assert round_["card_date"] is None
         assert round_["correct_slot"] is None
         assert round_["correct"] is None
         assert round_["score_delta"] is None
 
+    def test_persons_mode_deals_named_people_without_their_birth_date(self, logged_client):
+        game = _create_game(logged_client, "persons")
+
+        assert game["mode"] == "persons"
+        round_ = game["rounds"][0]
+        assert round_["board"][0]["name"]
+        assert round_["board"][0]["date"] is not None
+        assert round_["card_name"]
+        assert round_["card_date"] is None
+
     def test_without_a_cookie_returns_401(self, client):
         client.cookies.clear()
 
-        response = client.post("/api/v1/games", json={"type": "timeline", "mode": "arcade"})
+        response = client.post("/api/v1/games", json={"type": "timeline", "mode": "pictures"})
 
         assert response.status_code == 401
 
@@ -76,11 +87,6 @@ class TestPlayRound:
         domain_game = games_service.get_game(game["id"], _owning_user(db_session, game["id"]))
         first_round = domain_game.current_round
         correct_slot = first_round.correct_slot
-        # _load_game reads the row with SELECT ... FOR UPDATE - this inspection-only read would
-        # otherwise hold that lock for the rest of the test (games_service here shares db_session,
-        # only closed at teardown) and deadlock against the HTTP call below, which loads the same
-        # game_id through its own request-scoped session.
-        db_session.rollback()
 
         response = _play(logged_client, game["id"], round_id, correct_slot)
 
@@ -105,7 +111,6 @@ class TestPlayRound:
         domain_game = games_service.get_game(game["id"], _owning_user(db_session, game["id"]))
         first_round = domain_game.current_round
         accepted = set(first_round.accepted_slots(TOLERANCE_DAYS))
-        db_session.rollback()
 
         if accepted == {0, 1}:
             # Both slots of a board-of-1 game are only ever both accepted when the drawn card ties
@@ -153,7 +158,7 @@ class TestCurrentGame:
         first = _create_game(logged_client)
         second = _create_game(logged_client)
 
-        response = logged_client.get("/api/v1/games/current", params={"game_type": "timeline", "mode": "arcade"})
+        response = logged_client.get("/api/v1/games/current", params={"game_type": "timeline", "mode": "pictures"})
 
         assert response.status_code == 200
         assert response.json()["game"]["id"] == second["id"]

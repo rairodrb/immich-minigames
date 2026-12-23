@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useReducer, useRef } from "react"
 
 import type { GameOut, PlayRoundOut, RoundOut } from "../../api/types/common"
+import { prefetchInOrder } from "./imageLoading"
 import { useGameSession } from "./useGameSession"
 
 // Only the fields that stay live for the whole game. The full GameOut also carries `rounds`, but
@@ -10,18 +11,10 @@ interface GameState {
   id: string
   score: number
   finished: boolean
-  // The backend's live configured total for this game
-  // (Geoguessr/Dateguessr: total_rounds, WhosThatPerson: total_people; undefined for games with
-  // neither). Captured once at game start, same as the fields above - unlike `rounds`, an admin
-  // changing this setting mid-game shouldn't retroactively change what a game already in progress
-  // displays as its total.
-  totalRounds?: number | null
-  totalPeople?: number | null
-  faceBoxGrowth?: number | null
-  // Trivium's per-round answer window in seconds (see api/types/common.ts's GameOut) - the same
-  // "captured once at game start" rationale as the fields above: an admin changing this setting
-  // mid-game shouldn't retroactively change the countdown a round already in progress runs on.
-  answerTimeSeconds?: number | null
+  // GameOut.config - each game reads its own keys. Captured once at game start like the fields
+  // above: an admin changing a setting mid-game shouldn't retroactively change what a game already
+  // in progress shows (its total, its countdown).
+  config: GameOut["config"]
 }
 
 // Round-flow layer for the "fixed number of rounds, one picker per round, auto-advance after a
@@ -34,6 +27,76 @@ interface GameState {
 export type { Screen } from "./useGameSession"
 export type RoundPhase = "guessing" | "submitting" | "revealed"
 
+interface RoundGameState<TRound> {
+  game: GameState | null
+  round: TRound | null
+  // The round that follows the one being revealed, held back until the reveal hold elapses.
+  pendingNextRound: TRound | null
+  phase: RoundPhase
+  // Every round already answered and moved past - not the one on screen, even while it's being
+  // revealed. Rebuilt from GameOut.rounds on resume.
+  answeredRounds: TRound[]
+}
+
+type RoundGameAction<TRound> =
+  // A fresh or resumed game, whose last round is the pending one.
+  | { type: "applied"; game: GameState; round: TRound; answeredRounds: TRound[] }
+  | { type: "hydratedFinished"; game: GameState }
+  | { type: "submitting" }
+  | {
+      type: "revealed"
+      score: number
+      finished: boolean
+      answered: TRound
+      next: TRound | null
+    }
+  // The reveal hold elapsed and there's a next round to move on to.
+  | { type: "advanced" }
+
+// These always move together - a new round, a reveal, an advance each rewrite several of
+// them at once - so they're one reducer instead of four setters kept in step by hand.
+export function roundGameReducer<TRound>(
+  state: RoundGameState<TRound>,
+  action: RoundGameAction<TRound>,
+): RoundGameState<TRound> {
+  switch (action.type) {
+    case "applied":
+      return {
+        game: action.game,
+        round: action.round,
+        pendingNextRound: null,
+        phase: "guessing",
+        answeredRounds: action.answeredRounds,
+      }
+    case "hydratedFinished":
+      return { ...state, game: action.game }
+    case "submitting":
+      return { ...state, phase: "submitting" }
+    case "revealed":
+      return {
+        game: state.game
+          ? { ...state.game, score: action.score, finished: action.finished }
+          : state.game,
+        round: action.answered,
+        pendingNextRound: action.next,
+        phase: "revealed",
+        answeredRounds: state.answeredRounds,
+      }
+    case "advanced":
+      return state.pendingNextRound
+        ? {
+            ...state,
+            round: state.pendingNextRound,
+            pendingNextRound: null,
+            phase: "guessing",
+            answeredRounds: state.round
+              ? [...state.answeredRounds, state.round]
+              : state.answeredRounds,
+          }
+        : state
+  }
+}
+
 interface UseRoundGameConfig<TRound extends RoundOut, TGuess> {
   gameType: string
   mode: string
@@ -45,12 +108,9 @@ interface UseRoundGameConfig<TRound extends RoundOut, TGuess> {
   // Resets the component-owned guess input whenever a fresh round becomes active (game start and
   // each auto-advance).
   onNewRound: () => void
-  // Fired once, only when resumeGame() picks an in-progress game back up (never on a
-  // fresh startGame()), with the full fetched GameOut - the hook-point a caller with extra
-  // accumulated state derived from round history (e.g. WhosThatPersonGame's "N of 15 people"
-  // counter) needs to seed itself from every already-answered round, not just the resumed pending
-  // one. Games with no such state (Geoguessr, Dateguessr) simply omit it.
-  onResume?: (game: GameOut) => void
+  // The fullscreen photos a round shows, the one it opens with first. The next round's are fetched
+  // while the current one's result is still on screen.
+  roundPhotoUrls?: (round: TRound) => string[]
   // See useGameSession's own docstring for what this changes.
   daily?: boolean
 }
@@ -62,57 +122,49 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
   isRound,
   playRound,
   onNewRound,
-  onResume,
+  roundPhotoUrls,
   daily = false,
 }: UseRoundGameConfig<TRound, TGuess>) {
-  const [game, setGame] = useState<GameState | null>(null)
-  const [round, setRound] = useState<TRound | null>(null)
-  const [pendingNextRound, setPendingNextRound] = useState<TRound | null>(null)
-  const [phase, setPhase] = useState<RoundPhase>("guessing")
+  const [{ game, round, pendingNextRound, phase, answeredRounds }, dispatch] = useReducer(
+    roundGameReducer<TRound>,
+    {
+      game: null,
+      round: null,
+      pendingNextRound: null,
+      phase: "guessing",
+      answeredRounds: [],
+    },
+  )
 
   // One in-flight ref for guesses - start/resume have their own inside useGameSession, and don't
   // need to block a guess (they can't overlap in practice, but each action guards independently).
   const guessInFlightRef = useRef(false)
-  // Kept in a ref so the reveal-hold effect below can call the latest onNewRound without listing it
-  // as a dependency (which would re-run the timer on every render).
+  // Kept in a ref so applyGame (called after an await in start/resume) always reaches the latest
+  // onNewRound. Not an Effect Event: those may only be called from effects.
   const onNewRoundRef = useRef(onNewRound)
   onNewRoundRef.current = onNewRound
-  const onResumeRef = useRef(onResume)
-  onResumeRef.current = onResume
 
   // Shared by startGame (fresh GameOut from createGame) and resumeGame (an existing one from
   // getCurrentGame) - both hand off a GameOut whose last round is the current pending one (true by
   // construction for a fresh game, and true for an unfinished one per games/base.py's play_round,
   // which always appends a fresh pending round unless the game just finished).
-  function applyGame(g: GameOut, isResume: boolean): boolean {
-    const currentRound = g.rounds[g.rounds.length - 1]
-    if (!isRound(currentRound)) return false
-    setGame({
-      id: g.id,
-      score: g.score,
-      finished: g.finished,
-      totalRounds: g.total_rounds,
-      totalPeople: g.total_people,
-      faceBoxGrowth: g.face_box_growth,
-      answerTimeSeconds: g.answer_time_seconds,
+  function applyGame(g: GameOut): boolean {
+    const currentRound = g.rounds.at(-1)
+    if (!currentRound || !isRound(currentRound)) return false
+    dispatch({
+      type: "applied",
+      game: { id: g.id, score: g.score, finished: g.finished, config: g.config },
+      round: currentRound,
+      answeredRounds: g.rounds.slice(0, -1).filter(isRound),
     })
-    setRound(currentRound)
-    setPendingNextRound(null)
-    setPhase("guessing")
-    if (isResume) onResumeRef.current?.(g)
     onNewRoundRef.current()
     return true
   }
 
   function hydrateFinishedDaily(g: GameOut): boolean {
-    setGame({
-      id: g.id,
-      score: g.score,
-      finished: true,
-      totalRounds: g.total_rounds,
-      totalPeople: g.total_people,
-      faceBoxGrowth: g.face_box_growth,
-      answerTimeSeconds: g.answer_time_seconds,
+    dispatch({
+      type: "hydratedFinished",
+      game: { id: g.id, score: g.score, finished: true, config: g.config },
     })
     return true
   }
@@ -128,6 +180,9 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
     backToIdle,
     markDailyFinished,
     markRecordBeaten,
+    newRecord,
+    failure,
+    fail,
     isCurrent,
     guarded,
   } = useGameSession({ gameType, mode, daily, applyGame, hydrateFinishedDaily })
@@ -136,7 +191,7 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
     if (!game || !round || phase !== "guessing") return
     await guarded(guessInFlightRef, async (token) => {
       setBusy(true)
-      setPhase("submitting")
+      dispatch({ type: "submitting" })
       try {
         const result = await playRound(game.id, round.id, guess)
         if (!isCurrent(token)) return
@@ -144,16 +199,19 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
           setScreen("error")
           return
         }
-        setGame((g) => (g ? { ...g, score: result.score, finished: result.finished } : g))
-        setRound(result.answered_round)
-        setPendingNextRound(result.next_round as TRound | null)
-        setPhase("revealed")
+        dispatch({
+          type: "revealed",
+          score: result.score,
+          finished: result.finished,
+          answered: result.answered_round,
+          next: result.next_round as TRound | null,
+        })
         if (result.finished) {
           markDailyFinished(game.id, result.score)
           markRecordBeaten(result.score)
         }
-      } catch {
-        if (isCurrent(token)) setScreen("error")
+      } catch (err) {
+        if (isCurrent(token)) fail(err)
       } finally {
         if (isCurrent(token)) setBusy(false)
       }
@@ -162,26 +220,37 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
 
   // Once a guess is revealed, wait a beat so the player can read the result, then auto-advance to
   // the next round (or the finished screen) - no explicit "next round" click.
+  // The timer's body is an effect event so it reads game/pendingNextRound as they are when it fires,
+  // while the timer itself only re-arms when the phase changes - listing them as deps would restart
+  // the hold whenever anything re-rendered mid-reveal, stretching it (or never letting it end).
+  const onRevealHoldElapsed = useEffectEvent(() => {
+    if (!game || game.finished || !pendingNextRound) {
+      setScreen("finished")
+      return
+    }
+    dispatch({ type: "advanced" })
+    onNewRound()
+  })
   useEffect(() => {
     if (phase !== "revealed") return
-    const timer = setTimeout(() => {
-      if (!game || game.finished || !pendingNextRound) {
-        setScreen("finished")
-        return
-      }
-      setRound(pendingNextRound)
-      setPendingNextRound(null)
-      onNewRoundRef.current()
-      setPhase("guessing")
-    }, revealHoldMs)
+    const timer = setTimeout(() => onRevealHoldElapsed(), revealHoldMs)
     return () => clearTimeout(timer)
-  }, [phase, game, pendingNextRound, revealHoldMs, setScreen])
+  }, [phase, revealHoldMs])
+
+  // Advancing clears pendingNextRound, so the cleanup hands loading over to the round's own screen.
+  const prefetchRound = useEffectEvent((next: TRound) =>
+    prefetchInOrder(roundPhotoUrls?.(next) ?? []),
+  )
+  useEffect(() => {
+    if (pendingNextRound) return prefetchRound(pendingNextRound)
+  }, [pendingNextRound])
 
   return {
     screen,
     busy,
     game,
     round,
+    answeredRounds,
     phase,
     revealed: phase === "revealed",
     hasCurrentGame,
@@ -189,5 +258,7 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
     resumeGame,
     submitGuess,
     backToIdle,
+    newRecord,
+    failure,
   }
 }

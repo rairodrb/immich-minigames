@@ -1,18 +1,19 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useEffectEvent, useReducer } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate, useParams } from "react-router-dom"
+import { useParams } from "react-router-dom"
 
 import { assetThumbnailUrl, personThumbnailUrl, playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
 import type { RoundOut } from "../../api/types/common"
 import type { PersonRef, TriviumPlayRoundIn, TriviumRoundOut } from "../../api/types/trivium"
 import type { GameComponentProps } from "../catalog"
-import { AssetPhoto } from "../shared/AssetPhoto"
-import { ErrorScreen, FinishedScreen, IdleScreen } from "../shared/GameScreens"
+import { ErrorScreen, SessionScreens } from "../shared/GameScreens"
 import { GuardedBackButton } from "../shared/GuardedBackButton"
-import { PersonAvatar } from "../shared/PersonAvatar"
 import { RevealResultCard } from "../shared/RevealResultCard"
+import { DEFAULT_ANSWER_TIME_SECONDS, answerLevel } from "./answerLevel"
+import { RoundBadge } from "../shared/RoundBadge"
 import { ScoreBadge } from "../shared/ScoreBadge"
+import { FixedLengthSummary } from "./FixedLengthSummary"
 import { useQueuedThumbnail } from "../shared/thumbnailQueue"
 import { useRoundGame } from "../shared/useRoundGame"
 import {
@@ -20,82 +21,51 @@ import {
   PERSON_ALTERNATIVE_KINDS,
   QUESTION_TEXT_KEYS,
   formatAlternative,
+  questionName,
   questionSegments,
 } from "./questionText"
+import { TriviumBoard } from "./TriviumBoard"
+import type { TriviumBoardMedia } from "./TriviumBoard"
 import type { TriviumOptionState } from "./TriviumOption"
 import { TriviumOption } from "./TriviumOption"
 import { TriviumTimerBar } from "./TriviumTimerBar"
+import { INITIAL_TRIVIUM_REVEAL, triviumRevealReducer } from "./triviumRevealReducer"
+import { useGoBack } from "../../useGoBack"
 
 const GAME_TYPE = GameType.Trivium
 
-// One i18n key per mode - see games/catalog.ts's CatalogMode entries for this game.
-const MODE_TITLE_KEYS: Record<string, string> = {
-  [Mode.Birthday]: "trivium.modes.birthday",
-  [Mode.Photos]: "trivium.modes.photos",
-  [Mode.Location]: "trivium.modes.location",
-  [Mode.Mixed]: "trivium.modes.mixed",
-}
-
-// Fallback only - the real value always comes from the started game's own answer_time_seconds
-// (see useRoundGame's GameState), which reflects whatever an admin has it configured to. This is
-// just what a round briefly runs on for the one render before that's known.
-const DEFAULT_ANSWER_TIME_SECONDS = 10
 // How long the fully-revealed question sits alone before the alternatives slide up.
 const QUESTION_HOLD_MS = 3000
 // Reveal speed - ms per revealed word.
 const WORD_REVEAL_MS = 90
 const REVEAL_HOLD_MS = 1500
-// How far below the viewport the alternatives start their slide-up from, and how long that takes.
-// A viewport-relative unit (not a percentage of the block's own height) so it clears the bottom of
-// the screen regardless of how tall the alternatives block ends up being.
-const SLIDE_START_VH = 60
-const SLIDE_TRANSITION_MS = 450
 
 function isTriviumRound(round: RoundOut): round is TriviumRoundOut {
   return round.game_type === GameType.Trivium
 }
 
-// The sequence a fresh round plays before the player can answer: reveal the question one word at
-// a time (every word is always laid out in its final place, just invisible until its turn - see
-// the render below - so the text never shifts as it appears), hold it fully revealed for a beat,
-// then slide the alternatives up from off-screen (and start the answer timer). Answering itself
-// folds back onto useRoundGame's own `phase` ("guessing"/"submitting"/"revealed") - this only
-// covers what happens before a guess is even possible.
-type RevealStage = "revealing" | "holding" | "alternatives"
-
-export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComponentProps) {
+export function TriviumGame({ daily = false }: GameComponentProps) {
   const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
-  const backToMenu = () => navigate("/")
+  const backToMenu = useGoBack("/")
 
-  // GameRoute only renders this component for a mode that resolved in the catalog, so `mode` is
-  // always one of MODE_TITLE_KEYS' keys here; the Birthday fallback is just a defensive default
-  // (same convention as MoreOrLessGame's own mode param).
+  // GameRoute only renders this component for a mode that resolved in the catalog; the Birthday
+  // fallback is just a defensive default (same convention as MoreOrLess's modeConfigFor).
   const { mode = Mode.Birthday } = useParams<{ mode: string }>()
 
-  const [revealStage, setRevealStage] = useState<RevealStage>("revealing")
-  const [revealedWordCount, setRevealedWordCount] = useState(0)
-  // Set once QUESTION_HOLD_MS has elapsed since the question finished revealing - the alternatives
-  // only actually slide up once this AND alternativesMediaLoaded (below) are both true.
-  const [holdElapsed, setHoldElapsed] = useState(false)
-  // The wall-clock moment the alternatives became interactable - the zero point elapsed_ms is
-  // measured from.
-  const [alternativesShownAt, setAlternativesShownAt] = useState<number | null>(null)
-  const [remainingMs, setRemainingMs] = useState(0)
-  // AssetPhoto manages its own <img> load/error state internally rather than going through the
-  // thumbnail queue, so its readiness is tracked here via its onReadyChange callback instead of a
-  // useQueuedThumbnail call - see the render below. Declared up here (not next to where it's
-  // otherwise used, further down) so onNewRound below can reset it synchronously alongside the
-  // other reveal-sequence state, rather than waiting on AssetPhoto's own src-changed effect to
-  // eventually report "not ready" a render or two later.
-  const [assetPhotoReady, setAssetPhotoReady] = useState(false)
-  // Which alternative the player clicked, while the guess is in flight (phase === "submitting") -
-  // TriviumOptionState has no concept of "which one was picked" on its own, so this is what lets
-  // optionState below single that one out as "pending" instead of every option staying "idle"
-  // (looking unresponsive) until the backend replies. Reset in onNewRound below, same as the rest
-  // of the reveal-sequence state - a leftover value would otherwise mark the wrong option pending
-  // for a beat at the start of the next round.
-  const [pendingIndex, setPendingIndex] = useState<number | null>(null)
+  // See triviumRevealReducer.ts for the sequence these fields track.
+  const [reveal, dispatchReveal] = useReducer(triviumRevealReducer, INITIAL_TRIVIUM_REVEAL)
+  const {
+    stage: revealStage,
+    revealedWordCount,
+    holdElapsed,
+    alternativesShownAt,
+    assetPhotoReady,
+    pendingIndex,
+  } = reveal
+  const setAssetPhotoReady = useCallback(
+    (ready: boolean) => dispatchReveal({ type: "assetReadyChanged", ready }),
+    [],
+  )
 
   const {
     screen,
@@ -109,24 +79,21 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
     resumeGame,
     submitGuess,
     backToIdle,
+    newRecord,
+    failure,
   } = useRoundGame<TriviumRoundOut, TriviumPlayRoundIn>({
     gameType: GAME_TYPE,
     mode,
     revealHoldMs: REVEAL_HOLD_MS,
     isRound: isTriviumRound,
     playRound: (gameId, roundId, guess) => playRound(gameId, roundId, guess),
-    onNewRound: () => {
-      setRevealStage("revealing")
-      setRevealedWordCount(0)
-      setHoldElapsed(false)
-      setAlternativesShownAt(null)
-      setAssetPhotoReady(false)
-      setPendingIndex(null)
-    },
+    onNewRound: () => dispatchReveal({ type: "newRound" }),
+    roundPhotoUrls: ({ media }) =>
+      media.kind === "asset" && media.asset_id ? [assetThumbnailUrl(media.asset_id)] : [],
     daily,
   })
 
-  const answerTimeMs = (game?.answerTimeSeconds ?? DEFAULT_ANSWER_TIME_SECONDS) * 1000
+  const answerTimeMs = (game?.config.answer_time_seconds ?? DEFAULT_ANSWER_TIME_SECONDS) * 1000
 
   // The round's media, if any - "person_thumbnail" (birthday_year/photos_together's subject face)
   // or "asset" (location_country/location_city's photo). Queried through the same dedup/
@@ -140,7 +107,9 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
   // assetPhotoReady itself is declared up with the other reveal-sequence state (see its own
   // comment there) - only its src is computed here, alongside personThumbnailSrc.
   const assetPhotoSrc =
-    round?.media.kind === "asset" && round.media.asset_id ? assetThumbnailUrl(round.media.asset_id) : null
+    round?.media.kind === "asset" && round.media.asset_id
+      ? assetThumbnailUrl(round.media.asset_id)
+      : null
   // "Fully loaded" per round: no media to wait on, or whichever kind this round has has either
   // resolved or given up (a failed load still counts as loaded - the placeholder it falls back to
   // needs no further waiting), it just shouldn't hold up the round forever.
@@ -150,7 +119,7 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
 
   // The 4 alternatives' own photos, for photos_total_assets/photos_together (every other kind has
   // none, so this is 4 nulls - useQueuedThumbnail(null) is a no-op). Computed here (not down by
-  // the render, where it used to live) and subscribed via a fixed 4 calls - not a variable-length
+  // the render) and subscribed via a fixed 4 calls - not a variable-length
   // loop, which Hooks can't do - so these start loading in the background as early as the round
   // itself is known, giving them the whole revealing+holding stretch to resolve instead of only
   // starting once the alternatives are about to appear.
@@ -164,34 +133,27 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
   const altThumb3 = useQueuedThumbnail(alternativePhotoUrls[3] ?? null)
   const alternativesMediaLoaded =
     !hasPersonAlternatives ||
-    [altThumb0, altThumb1, altThumb2, altThumb3].every((thumb) => thumb.url !== null || thumb.failed)
+    [altThumb0, altThumb1, altThumb2, altThumb3].every(
+      (thumb) => thumb.url !== null || thumb.failed,
+    )
 
   const questionTextKey = round ? QUESTION_TEXT_KEYS[round.question_kind] : undefined
-  const params = round?.params as PersonRef | undefined
-  const questionText = questionTextKey && params ? t(questionTextKey, { name: params.person_name }) : ""
+  const params = round?.params
+  const questionText =
+    questionTextKey && params ? t(questionTextKey, { name: questionName(params) }) : ""
   const questionWords = questionText ? questionSegments(questionText) : []
 
-  // Starts the word-by-word reveal once a fresh round has fully loaded - keyed on round?.id (not
-  // phase) so this never re-fires between "guessing" and "revealed" of the same round, only for a
-  // genuinely new one. Gated on mediaLoaded so the reveal doesn't start (words fading in over a
-  // blank/placeholder face) before the thumbnail is actually in.
-  useEffect(() => {
-    if (!round || !mediaLoaded) return
-    setRevealStage("revealing")
-    setRevealedWordCount(0)
-    setHoldElapsed(false)
-    setAlternativesShownAt(null)
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [round?.id, mediaLoaded])
-
-  // Reveals one more word at a time, then hands off to "holding" once every word is visible.
+  // Reveals one more word at a time, then hands off to "holding" once every word is visible. Each
+  // round starts from the reducer's "newRound" (useRoundGame's onNewRound, in the same batch as the
+  // round itself), and waits on mediaLoaded so the words don't fade in over a blank/placeholder
+  // face before the thumbnail is actually in.
   useEffect(() => {
     if (revealStage !== "revealing" || !mediaLoaded) return
     if (revealedWordCount >= questionWords.length) {
-      setRevealStage("holding")
+      dispatchReveal({ type: "questionRevealed" })
       return
     }
-    const timer = setTimeout(() => setRevealedWordCount((n) => n + 1), WORD_REVEAL_MS)
+    const timer = setTimeout(() => dispatchReveal({ type: "wordRevealed" }), WORD_REVEAL_MS)
     return () => clearTimeout(timer)
   }, [revealStage, revealedWordCount, questionWords.length, mediaLoaded])
 
@@ -203,97 +165,63 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
   // slow connection.
   useEffect(() => {
     if (revealStage !== "holding") return
-    const timer = setTimeout(() => setHoldElapsed(true), QUESTION_HOLD_MS)
+    const timer = setTimeout(() => dispatchReveal({ type: "holdElapsed" }), QUESTION_HOLD_MS)
     return () => clearTimeout(timer)
   }, [revealStage])
 
   // Slides the alternatives up (see the render below) and starts the answer timer, once both the
-  // hold has elapsed and every alternative's own photo has loaded - confirmed by the owner:
-  // nothing about a round should still be loading once the countdown starts.
+  // hold has elapsed and every alternative's own photo has loaded: nothing about a round should
+  // still be loading once the countdown starts.
   useEffect(() => {
     if (revealStage !== "holding" || !holdElapsed || !alternativesMediaLoaded) return
-    setAlternativesShownAt(performance.now())
-    setRevealStage("alternatives")
+    dispatchReveal({ type: "alternativesShown", at: performance.now() })
   }, [revealStage, holdElapsed, alternativesMediaLoaded])
 
-  // Drives the timer bar once the alternatives are up, and auto-submits a null-alternative guess
-  // when it runs out - not answering in time is a loss, not a free pass, so the frontend has to
-  // send something rather than just sitting there (see api/types/trivium.ts's TriviumPlayRoundIn).
-  // Cancels itself the instant phase leaves "guessing" (a real guess was submitted), which is what
-  // keeps a manual click and this timeout from ever racing each other.
+  // Auto-submits a null-alternative guess when the answer window runs out - not answering in time
+  // is a loss, not a free pass, so the frontend has to send something rather than just sitting
+  // there (see api/types/trivium.ts's TriviumPlayRoundIn). Cancels itself the instant phase leaves
+  // "guessing" (a real guess was submitted), which is what keeps a manual click and this timeout
+  // from ever racing each other. The bar itself is a CSS animation (TriviumTimerBar.tsx), not
+  // state - a per-frame state update re-rendered this whole screen 60 times a second.
+  const timerRunning =
+    revealStage === "alternatives" && phase === "guessing" && alternativesShownAt !== null
+  const submitTimeout = useEffectEvent(() => {
+    submitGuess({ alternative: null, elapsed_ms: answerTimeMs })
+  })
   useEffect(() => {
-    if (revealStage !== "alternatives" || phase !== "guessing" || alternativesShownAt === null) return
-    let raf = 0
-    function tick() {
-      const elapsed = performance.now() - (alternativesShownAt as number)
-      const remaining = Math.max(0, answerTimeMs - elapsed)
-      setRemainingMs(remaining)
-      if (remaining <= 0) {
-        submitGuess({ alternative: null, elapsed_ms: answerTimeMs })
-        return
-      }
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [revealStage, phase, alternativesShownAt, answerTimeMs])
+    if (!timerRunning || alternativesShownAt === null) return
+    const remaining = Math.max(0, answerTimeMs - (performance.now() - alternativesShownAt))
+    const timer = setTimeout(() => submitTimeout(), remaining)
+    return () => clearTimeout(timer)
+  }, [timerRunning, alternativesShownAt, answerTimeMs])
 
   function handlePick(index: number) {
-    if (revealStage !== "alternatives" || phase !== "guessing" || alternativesShownAt === null) return
+    if (revealStage !== "alternatives" || phase !== "guessing" || alternativesShownAt === null)
+      return
     const elapsed = Math.min(answerTimeMs, Math.round(performance.now() - alternativesShownAt))
-    setPendingIndex(index)
+    dispatchReveal({ type: "picked", index })
     submitGuess({ alternative: index, elapsed_ms: elapsed })
   }
 
-  // Daily's "already played today" check (useGameSession's idle effect) resolves async -
-  // hasCurrentGame stays null until it does, so this avoids a beat of the idle/start screen before
-  // screen flips to "finished".
-  if (daily && hasCurrentGame === null) return <div className="min-h-dvh bg-app-bg" />
-
-  const modeTitleKey = MODE_TITLE_KEYS[mode] ?? MODE_TITLE_KEYS[Mode.Birthday]
-
-  if (screen === "idle") {
+  if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
-      <IdleScreen
-        title={t("trivium.title")}
-        modeTitle={t(modeTitleKey)}
+      <SessionScreens
+        session={{
+          screen,
+          busy,
+          hasCurrentGame,
+          startGame,
+          resumeGame,
+          backToIdle,
+          newRecord,
+          failure,
+        }}
+        daily={daily}
         description={t("trivium.start.description")}
-        coverUrl={coverUrl}
-        onStart={startGame}
-        onBack={backToMenu}
-        busy={busy}
-        hasCurrentGame={hasCurrentGame}
-        onContinue={resumeGame}
-        allowNewGame={!daily}
-      />
-    )
-  }
-
-  if (screen === "error") {
-    return <ErrorScreen onRetry={startGame} onBack={backToMenu} busy={busy} />
-  }
-
-  if (screen === "finished") {
-    return (
-      <FinishedScreen
         score={game?.score ?? 0}
-        onPlayAgain={startGame}
-        onBack={backToMenu}
-        busy={busy}
         gameId={game?.id}
-        hasRoundsView={hasRoundsView}
-        allowPlayAgain={!daily}
-        dailyShare={
-          daily && game
-            ? {
-                gameId: game.id,
-                gameType: GAME_TYPE,
-                mode,
-                gameTitle: t("trivium.title"),
-                modeTitle: t(modeTitleKey),
-              }
-            : undefined
+        finishedChildren={
+          game?.config.max_rounds ? <FixedLengthSummary gameId={game.id} /> : undefined
         }
       />
     )
@@ -305,10 +233,12 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
   // effects need them too) - a missing one here means an unrecognized question_kind, the same
   // "unexpected shape from the backend" case every other game bails to the error screen for.
   if (!questionTextKey || !params) {
-    return <ErrorScreen onRetry={startGame} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
   }
 
-  const alternativeLabels = round.alternatives.map((alt) => formatAlternative(round.question_kind, alt, i18n.language))
+  const alternativeLabels = round.alternatives.map((alt) =>
+    formatAlternative(round.question_kind, alt, i18n.language),
+  )
   // hasPersonAlternatives/alternativePhotoUrls are computed further up (alongside the
   // useQueuedThumbnail calls that need them called unconditionally) - only photos_total_assets/
   // photos_together's alternatives have their own photo, so every other kind gets `undefined`
@@ -316,6 +246,10 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
   const optionPhotoUrls: (string | undefined)[] = hasPersonAlternatives
     ? alternativePhotoUrls.map((url) => url ?? undefined) // never actually null in this branch
     : [undefined, undefined, undefined, undefined]
+
+  // Whether the alternatives are up and answerable - drives both the slide and everything that
+  // must not be reachable while they're off-screen (see the block itself, below).
+  const alternativesUp = revealStage === "alternatives"
 
   const optionState = (index: number): TriviumOptionState => {
     if (phase === "submitting") return index === pendingIndex ? "pending" : "muted"
@@ -332,104 +266,64 @@ export function TriviumGame({ coverUrl, hasRoundsView, daily = false }: GameComp
       : "trivium.result.wrong"
 
   return (
-    // justify-between + exactly two flex children below (the question block, the answer block) is
-    // what pins the question to the top and the alternatives to the bottom with the gap between
-    // them flexing - GuardedBackButton/ScoreBadge are `fixed`, so they don't count as flex children
-    // and don't disturb this.
-    //
-    // Once there's no gap left to flex (a short viewport), the overflow is absorbed by the round's
-    // photo and nothing else: the answer block is `shrink-0` (the alternatives staying fully on
-    // screen is the whole point of this layout) and so is the question text, while the photo
-    // wrapper and every ancestor between it and here are `min-h-0` so the shrink can actually
-    // reach it. See the photo wrapper below for what that does to its shape.
-    <div className="flex h-dvh flex-col justify-between overflow-hidden bg-app-bg px-6 pt-20 pb-8 md:px-10 md:pt-28 md:pb-12">
-      <GuardedBackButton onExit={backToIdle} />
-      <ScoreBadge label={t("common.score")} score={game.score} />
-
-      <div className="mx-auto flex min-h-0 w-full max-w-md flex-col items-center md:max-w-2xl">
-        <div className="flex min-h-0 w-full flex-col items-center gap-4 rounded-[22px] border border-line bg-surface p-6 text-center shadow-card md:rounded-3xl md:p-10">
-          {round.media.kind === "person_thumbnail" && (
-            <PersonAvatar src={personThumbnailSrc} alt={params.person_name} size="lg" />
+    <TriviumBoard
+      media={boardMedia(round.id, personThumbnailSrc, assetPhotoSrc, setAssetPhotoReady)}
+      questionWords={questionWords}
+      revealedWordCount={revealedWordCount}
+      hasPersonAlternatives={hasPersonAlternatives}
+      alternativesUp={alternativesUp}
+      aboveAlternatives={
+        <TriviumTimerBar key={round.id} durationMs={answerTimeMs} running={timerRunning} />
+      }
+      overlay={
+        <>
+          <GuardedBackButton onExit={backToIdle} />
+          <ScoreBadge label={t("common.score")} score={game.score} />
+          {!!game.config.max_rounds && (
+            <RoundBadge
+              label={t("common.roundOf", {
+                current: round.round_index,
+                total: game.config.max_rounds,
+              })}
+            />
           )}
-          {/* Square at most (aspect-square takes its natural height from its own width), but also
-              the only shrinkable box on this screen: on a viewport too short to fit a square photo
-              *and* the alternatives, flex shrinks this box's height while its width stays put, so
-              it flattens back into the horizontal rectangle this used to be at every size. No floor
-              on that (`min-h-0`, which an aspect-ratio box needs explicitly - its automatic minimum
-              size is the square height, i.e. it wouldn't shrink at all otherwise): whatever this
-              box refuses to give up is height the card can't fit, so its own content would spill
-              out past the card's border instead. AssetPhoto is object-contain, so nothing is
-              cropped along the way - the photo just letterboxes into whatever box it gets. */}
-          {round.media.kind === "asset" && assetPhotoSrc && (
-            <div className="relative mx-auto aspect-square min-h-0 w-full max-w-[min(70vw,18rem)] overflow-hidden rounded-2xl md:max-w-sm">
-              <AssetPhoto src={assetPhotoSrc} alt="" onReadyChange={setAssetPhotoReady} />
-            </div>
+          {/* Top-right, just below ScoreBadge - same floating reveal card Geoguessr/Dateguessr/
+              Timeline use. */}
+          {revealed && round.score_delta !== null && (
+            <RevealResultCard
+              positionClassName="top-[calc(70px_+_env(safe-area-inset-top))] edge-right md:top-[calc(6rem_+_env(safe-area-inset-top))]"
+              scoreDelta={round.score_delta}
+              level={answerLevel(round, answerTimeMs)}
+              subtitle={t(resultKey)}
+            />
           )}
-          {/* Every word is always rendered (reserving its final layout position) - only its
-              opacity changes as revealedWordCount advances, so the text never shifts/reflows as
-              it appears, unlike a literal typewriter that grows the string itself. */}
-          <p className="shrink-0 text-xl font-bold text-ink md:text-2xl">
-            {questionWords.map((segment, index) => (
-              <span
-                key={index}
-                className={`transition-opacity duration-200 ${segment.bold ? "font-extrabold text-primary" : ""} ${index < revealedWordCount ? "opacity-100" : "opacity-0"}`}
-              >
-                {segment.word}
-                {index < questionWords.length - 1 ? " " : ""}
-              </span>
-            ))}
-          </p>
-        </div>
-      </div>
-
-      {/* Floating (fixed), not in normal flow - same "doesn't shift anything around it" shell
-          Geoguessr/Dateguessr/Timeline's own reveal card uses. Top-right, just below ScoreBadge
-          (same right offset, top offset cleared to sit under it rather than overlap). */}
-      {revealed && round.score_delta !== null && (
-        <RevealResultCard
-          positionClassName="top-[70px] right-[18px] md:top-24 md:right-10"
-          scoreDelta={round.score_delta}
-          subtitle={t(resultKey)}
-        />
-      )}
-
-      <div className="mx-auto flex w-full max-w-md shrink-0 flex-col items-center gap-4 md:max-w-2xl">
-        {/* Mounted from the very first frame of the round (positioned off-screen below the
-            viewport until "alternatives") so the flip to "alternatives" is a genuine transition
-            between two committed states, not an instant snap - see SLIDE_START_VH/
-            SLIDE_TRANSITION_MS above. Mounted this early rather than only at "holding" so it
-            occupies its real height for the whole round: that height is what the photo above
-            sizes itself against on a short viewport, and mounting it late would visibly shrink
-            the photo mid-question the moment it appeared. */}
-        <div
-          className="flex w-full flex-col items-center gap-4"
-          style={{
-            transform: revealStage === "alternatives" ? "translateY(0)" : `translateY(${SLIDE_START_VH}vh)`,
-            transition: `transform ${SLIDE_TRANSITION_MS}ms ease-out`,
-          }}
+        </>
+      }
+      alternatives={alternativeLabels.map((label, index) => (
+        <TriviumOption
+          key={index}
+          state={optionState(index)}
+          // Not only while answering is closed: through revealing/holding the phase is already
+          // "guessing", and these would otherwise be Tab-focusable while slid off-screen.
+          disabled={!alternativesUp || phase !== "guessing"}
+          onClick={() => handlePick(index)}
+          photoUrl={optionPhotoUrls[index]}
+          hideCaption={FACE_ONLY_ALTERNATIVE_KINDS.has(round.question_kind)}
         >
-          <TriviumTimerBar fraction={remainingMs / answerTimeMs} />
-          {/* Person alternatives are always a 2x2 grid (mobile included, "cuadrantes") since
-              they read as photo tiles, not a text list - every other kind keeps 1 column on
-              mobile, 2 on desktop. */}
-          <div
-            className={`grid w-full gap-3 md:gap-5 ${hasPersonAlternatives ? "grid-cols-2" : "grid-cols-1 md:grid-cols-2"}`}
-          >
-            {alternativeLabels.map((label, index) => (
-              <TriviumOption
-                key={index}
-                state={optionState(index)}
-                disabled={phase !== "guessing"}
-                onClick={() => handlePick(index)}
-                photoUrl={optionPhotoUrls[index]}
-                hideCaption={FACE_ONLY_ALTERNATIVE_KINDS.has(round.question_kind)}
-              >
-                {label}
-              </TriviumOption>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+          {label}
+        </TriviumOption>
+      ))}
+    />
   )
+}
+
+function boardMedia(
+  roundId: string,
+  personSrc: string | null,
+  assetSrc: string | null,
+  onAssetReadyChange: (ready: boolean) => void,
+): TriviumBoardMedia {
+  if (assetSrc) return { kind: "asset", roundId, src: assetSrc, onReadyChange: onAssetReadyChange }
+  if (personSrc) return { kind: "person", src: personSrc }
+  return { kind: "none" }
 }

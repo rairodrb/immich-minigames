@@ -2,17 +2,18 @@ import { apiClient } from "./client"
 import type { GameOut } from "./types/common"
 import type { DailyStatusOut } from "./types/daily"
 import type { DailyLeaderboardOut } from "./types/leaderboard"
+import { path } from "./path"
 
 // backend/src/api/daily_api.py. Login is mandatory for every route, so no anonymous-vs-account
 // branching to note here anymore.
 
 export async function getDailyStatus(): Promise<DailyStatusOut> {
-  const { data } = await apiClient.get<DailyStatusOut>("/daily")
-  return data
+  const { data } = await apiClient.get<Omit<DailyStatusOut, "received_at">>("/daily")
+  return { ...data, received_at: Date.now() }
 }
 
 export async function createDailyGame(gameType: string, mode: string): Promise<GameOut> {
-  const { data } = await apiClient.post<GameOut>(`/daily/${gameType}/${mode}/games`)
+  const { data } = await apiClient.post<GameOut>(path`/daily/${gameType}/${mode}/games`)
   return data
 }
 
@@ -23,7 +24,7 @@ export async function getDailyLeaderboard(
   date?: string,
 ): Promise<DailyLeaderboardOut> {
   const { data } = await apiClient.get<DailyLeaderboardOut>(
-    `/daily/${gameType}/${mode}/leaderboard`,
+    path`/daily/${gameType}/${mode}/leaderboard`,
     {
       params: date ? { date } : undefined,
     },

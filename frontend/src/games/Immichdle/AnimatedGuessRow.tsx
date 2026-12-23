@@ -1,115 +1,85 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 
-import type { ImmichdleRoundOut } from "../../api/types/immichdle"
-import { useCountUp } from "../shared/useCountUp"
-import type { ClueResult } from "./clueColors"
-import { ClueCell } from "./ClueCell"
+import { EntityCell } from "./EntityCell"
 import {
   CLUE_CELL_WRAPPER_CLASS,
-  CLUE_COLUMNS,
+  FADE_IN_ANIMATION_STYLE,
   PERSON_COL,
+  ROW_ENTER_MS,
+  ROW_GROW_ANIMATION_STYLE,
   ROW_MIN_H_CLASS,
 } from "./guessTableColumns"
-import { PersonCell } from "./PersonCell"
+import type { GuessTableSpec } from "./guessTableSpecs"
 
 // Timing budget for the guess-reveal sequence - fixed after eyeballing it on screen, not derived
-// from anything. Total for one row is roughly
-// ENTER_MS + CLUE_COLUMNS.length * REVEAL_STEP_MS + HOLD_MS ≈ 2.5s, in line with the other games'
-// own REVEAL_HOLD_MS (2400ms Geo/Date, 2800ms WTP).
-const ENTER_MS = 350
+// from anything. Both modes have 6 tiles, so one row takes roughly
+// ROW_ENTER_MS + 6 * REVEAL_STEP_MS + HOLD_MS ≈ 2.5s, in line with the other games' own
+// REVEAL_HOLD_MS (2400ms Geo/Date, 2800ms WTP).
 const REVEAL_STEP_MS = 260
 const HOLD_MS = 500
-const COUNT_UP_DURATION_MS = 420
-// Kept in sync with index.css's `immichdle-row-grow`/`immichdle-fade-in` keyframe durations by
-// hand.
-const ROW_GROW_ANIMATION_CLASS = "animate-[immichdle-row-grow_350ms_ease-out]"
-const FADE_IN_ANIMATION_CLASS = "animate-[immichdle-fade-in_350ms_ease-out]"
 
 type RowPhase = "entering" | "revealing" | "done"
 
-interface AnimatedGuessRowProps {
-  round: ImmichdleRoundOut
+interface AnimatedGuessRowProps<TRound, TTarget> {
+  spec: GuessTableSpec<TRound, TTarget>
+  round: TRound
   // Fired exactly once, when the whole sequence (grow-in + all clues revealed + hold) finishes.
   // ImmichdleGame.tsx uses this to clear `animatingRoundId` and, if this was the game's last guess,
   // advance to the finished screen.
   onDone: () => void
 }
 
-// One clue tile within the sequence - a plain pending square (ClueCell's own `pending` state) until
-// its turn, then fades in at its final color/value. Its own component, not inlined in the .map()
-// below, because the count-up needs a hook call and hooks can't live inside a callback.
-function AnimatedClueCell({ clue, revealed }: { clue: ClueResult; revealed: boolean }) {
-  const isNumeric = clue.kind === "count" || clue.kind === "percent"
-  const numericTarget = isNumeric && typeof clue.value === "number" ? clue.value : null
-  // Only starts counting once `revealed` flips true - held at 0/not-done before that, same "target
-  // null means hold" contract MoreOrLessGame already relies on.
-  const { value: countValue } = useCountUp(revealed ? numericTarget : null, COUNT_UP_DURATION_MS)
-
-  if (!revealed) return <ClueCell clue={clue} pending />
-
-  // For kind: "date"/"text" numericTarget is null, so this is just `clue` unchanged - the count-up
-  // only ever touches the columns where "the number writes in" actually makes sense.
-  const displayClue: ClueResult = numericTarget !== null ? { ...clue, value: countValue } : clue
-  return (
-    // w-full: CLUE_CELL_WRAPPER_CLASS is a flex container (to center the pending tile within
-    // ROW_MIN_H_CLASS's extra height), so this wrapper - a flex item now, not a plain block child -
-    // shrink-wraps to its content by default instead of spanning the column's full width. Without an
-    // explicit w-full here, ClueCell's own `aspect-square w-full` had nothing but that shrunk box to
-    // resolve 100% against, so the tile collapsed down to just the number's own tiny content size.
-    <div className={`w-full ${FADE_IN_ANIMATION_CLASS}`}>
-      <ClueCell clue={displayClue} />
-    </div>
-  )
-}
-
-// The currently-entering row of GuessTable's live-play table (games/Immichdle/GuessTable.tsx) -
-// pushes the table down as it grows to its natural height (a CSS grid-rows animation, not a
-// measured pixel push - see index.css), then reveals its 6 clue tiles left-to-right one at a time.
-// Never used in the rounds-review table (ImmichdleRounds.tsx never sets an animatingRoundId), so
-// there's no `target`/actions-column handling here - GuessTable's own static row already covers that
-// case, this component only ever renders during live play.
-export function AnimatedGuessRow({ round, onDone }: AnimatedGuessRowProps) {
+// The currently-entering row of GuessTable's live-play table - pushes the table down as it grows
+// to its natural height (a CSS grid-rows animation, not a measured pixel push - see index.css),
+// then reveals its clue tiles left-to-right one at a time. Only ever rendered during live play, so
+// there's no target/actions-column handling here.
+export function AnimatedGuessRow<TRound, TTarget>({
+  spec,
+  round,
+  onDone,
+}: AnimatedGuessRowProps<TRound, TTarget>) {
   const [phase, setPhase] = useState<RowPhase>("entering")
   const [revealCount, setRevealCount] = useState(0)
-  // Ref, not a dependency - onDone is a fresh closure every ImmichdleGame render, and listing it
-  // would restart this row's own timers whenever the parent re-renders for an unrelated reason.
-  const onDoneRef = useRef(onDone)
-  onDoneRef.current = onDone
+  const totalSteps = spec.columns.length
+  // An effect event, not a dependency - onDone is a fresh closure every parent render, and listing
+  // it would restart this row's own timers whenever the parent re-renders for an unrelated reason.
+  const finish = useEffectEvent(() => onDone())
 
   useEffect(() => {
-    const timer = setTimeout(() => setPhase("revealing"), ENTER_MS)
+    const timer = setTimeout(() => setPhase("revealing"), ROW_ENTER_MS)
     return () => clearTimeout(timer)
   }, [])
 
   useEffect(() => {
     if (phase !== "revealing") return
-    if (revealCount >= CLUE_COLUMNS.length) {
+    if (revealCount >= totalSteps) {
       const timer = setTimeout(() => {
         setPhase("done")
-        onDoneRef.current()
+        finish()
       }, HOLD_MS)
       return () => clearTimeout(timer)
     }
     const timer = setTimeout(() => setRevealCount((n) => n + 1), REVEAL_STEP_MS)
     return () => clearTimeout(timer)
-  }, [phase, revealCount])
+  }, [phase, revealCount, totalSteps])
+
+  const guess = spec.guessEntity(round)
 
   return (
-    <div className={`grid ${ROW_GROW_ANIMATION_CLASS}`} style={{ gridTemplateRows: "1fr" }}>
+    <div className="grid" style={{ ...ROW_GROW_ANIMATION_STYLE, gridTemplateRows: "1fr" }}>
       <div className="min-h-0 overflow-hidden">
         <div className={`flex border-t border-line first:border-t-0 ${ROW_MIN_H_CLASS}`}>
           <div className={PERSON_COL}>
-            {/* h-full so PersonCell's own h-full (which centers its content vertically) has an
-                actual height to resolve against - without it this wrapper sits at auto/content
-                height, so PersonCell's h-full falls back to auto too and the whole cell collapses
-                to the top of the row instead of centering. */}
-            <div className={`h-full ${FADE_IN_ANIMATION_CLASS}`}>
-              <PersonCell personId={round.guess_person_id!} name={round.guess_person_name} />
+            {/* h-full so EntityCell's own h-full (which centers its content vertically) has an
+                actual height to resolve against - otherwise the cell collapses to the top of the
+                row instead of centering. */}
+            <div className="h-full" style={FADE_IN_ANIMATION_STYLE}>
+              <EntityCell src={spec.thumbnailUrl(guess.id)} name={guess.name} />
             </div>
           </div>
-          {CLUE_COLUMNS.map((column, index) => (
+          {spec.columns.map((column, index) => (
             <div key={column.key} className={CLUE_CELL_WRAPPER_CLASS}>
-              <AnimatedClueCell clue={column.compute(round)} revealed={index < revealCount} />
+              {column.animatedCell(round, index < revealCount)}
             </div>
           ))}
         </div>

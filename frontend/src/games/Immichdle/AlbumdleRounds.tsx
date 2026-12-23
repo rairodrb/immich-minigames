@@ -2,13 +2,16 @@ import { GameType, Mode } from "../../api/types/common"
 import type { AlbumdleRoundOut } from "../../api/types/immichdle"
 import type { RoundsComponentProps } from "../catalog"
 import type { AlbumTargetSnapshot } from "./albumClueColors"
-import { AlbumGuessTable } from "./AlbumGuessTable"
+import { GuessTable } from "./GuessTable"
+import { ALBUMDLE_TABLE } from "./guessTableSpecs"
 
 // Mirrors games/Immichdle/ImmichdleRounds.tsx exactly, substituting albums for people - "list"
 // family (registered with no roundsLayout in catalog.ts), so RoundsShell wraps this the same way.
 export function AlbumdleRounds({ game }: RoundsComponentProps) {
   const history = game.rounds
-    .filter((r): r is AlbumdleRoundOut => r.game_type === GameType.Immichdle && r.mode === Mode.Album)
+    .filter(
+      (r): r is AlbumdleRoundOut => r.game_type === GameType.Immichdle && r.mode === Mode.Album,
+    )
     .filter((r) => r.guess_album_id !== null && !r.correct)
     .reverse()
 
@@ -30,7 +33,7 @@ export function AlbumdleRounds({ game }: RoundsComponentProps) {
 
   return (
     <div className="mx-auto w-full max-w-5xl">
-      <AlbumGuessTable history={history} target={target} />
+      <GuessTable spec={ALBUMDLE_TABLE} history={history} target={target} />
     </div>
   )
 }

@@ -21,8 +21,12 @@ the single easiest way to make this app slow or brittle.
 
 ### Thumbnails
 
-Both thumbnail methods are thin proxies over Immich, returning `(bytes, content-type)` and letting
-`httpx` errors propagate for `api/api.py::_proxy_thumbnail` to map:
+Both thumbnail methods are thin proxies over Immich, returning the *open* streaming `httpx.Response`
+(headers read, body not yet) and letting `httpx` errors propagate for `api/media_api.py::_proxy_thumbnail`
+to map. That route streams the body through without buffering it, and delegates revalidation to
+Immich: the browser's `If-None-Match` is forwarded, and Immich's own weak `ETag` (file size + mtime,
+so it changes exactly when the file does) is relayed as-is, so a revalidation is a bodyless 304
+end to end:
 
 - `GET {IMMICH_SERVER_URL}/api/assets/{id}/thumbnail?size=preview` — `size=preview` (~1440px JPEG)
   is deliberate: `thumbnail` (~250px) is too small for a fullscreen game, and `original` may be
@@ -65,7 +69,7 @@ anything to Immich's database at all.** This is why accent-insensitive search us
 Only the columns actually used are declared, as SQLAlchemy Core `Table()`s (not ORM models — these
 are Immich's tables, migrated by Immich).
 
-**`asset`** — `id`, `ownerId`, `type` (`IMAGE`/`VIDEO`), `fileCreatedAt`, `localDateTime`,
+**`asset`** — `id`, `type` (`IMAGE`/`VIDEO`), `fileCreatedAt`, `localDateTime`,
 `originalFileName`, `stackId`, `visibility`, `status`, `isFavorite`, `width`, `height`, `deletedAt`.
 
 **`asset_exif`** — `assetId`, `latitude`, `longitude`, `city`, `state`, `country`.
@@ -73,13 +77,65 @@ are Immich's tables, migrated by Immich).
 **`asset_file`** — `id`, `assetId`, `type`. Used only to prove a thumbnail exists
 (`type = 'thumbnail'`) before a game shows an asset.
 
-**`person`** — `id`, `ownerId`, `name`, `birthDate`, `thumbnailPath`, `isHidden`.
+**`person`** — `ownerId`, `personGroupId` (composite PK), `name`, `birthDate`, `thumbnailPath`,
+`isHidden`. Since Immich v3.2 there is no `person.id`: a person is a `person_group`, whose id is the
+public person id (REST API, `/people/{id}` links, every person id this app stores — the migration
+reused each old `person.id` as its `personGroupId`, so stored ids stayed valid). `person` holds one row
+**per Immich user who sees that person**, each with its own name/birthDate/isHidden, so once people are
+shared (v3.3) several rows can share a `personGroupId`. On a single-user instance there is exactly one
+row per group.
 
-**`asset_face`** — `id`, `assetId`, `personId`, `isVisible`, `deletedAt`, plus the detection box:
-`imageWidth`, `imageHeight`, `boundingBoxX1/Y1/X2/Y2`.
+**`asset_face`** — `id`, `assetId`, `personGroupId` (→ `person_group.id`; was `personId` → `person.id`
+before v3.2), `isVisible`, `deletedAt`, plus the detection box: `imageWidth`, `imageHeight`,
+`boundingBoxX1/Y1/X2/Y2`. Immich v3.3 also copies `ownerId`, `assetVisibility` and `assetDeletedAt` from
+the face's asset; deliberately **not** declared — face queries join `asset` and apply the standard
+eligibility filter instead (it also covers `status`), and every declared column is required at startup.
+
+**`album`** — `id`, `albumName`, `albumThumbnailAssetId`, `deletedAt`. No `ownerId` (dropped in v3.0;
+ownership moved to `album_user`). **`album_asset`** — `albumId`, `assetId`.
+
+**`user`** — `id`, `isAdmin`, `createdAt`. Immich's accounts, not this app's; used only to rank which
+`person` row represents a group.
+
+**`version_history`** — `version`, `createdAt`. Written by Immich's microservices worker on startup,
+*after* migrations — it can lag the schema by a few seconds right after an upgrade, so it only
+feeds the startup compatibility message, never the check itself.
 
 **`face_search`** — not declared as a `Table()`; queried via raw SQL in `MLService` because of the
 pgvector operator. Holds `faceId` and `embedding vector(512)`.
+
+### One person row per person group
+
+Every person/face query goes through `resolved_person` (`services/immich/resolved_person.py`) instead
+of joining `person` directly. That subquery is the single place that picks which row represents a
+`personGroupId`, so the guess search box, Who'sThatPerson's blacked-out faces, Trivium, Albumdle and
+the embedding workers can never disagree on a person's name or hidden flag. Ranking, first row wins:
+a row **with a name**, then the **Immich admin's** row, then the **oldest Immich account's**
+(`"user"."createdAt"`, then `ownerId`, a deterministic tie-break). So the admin's name wins whenever the
+admin has one, and another user's name is used only when the admin's row is unnamed or missing.
+`birthDate` falls back to the next ranked row that has one. "Has a thumbnail" holds if *any* row in the
+group has a face crop, because rows created by person sharing start without one and Immich serves the
+sharer's. On a single-user instance every group has exactly one row, so this is a no-op;
+`tests/integration/test_resolved_person.py` covers the multi-row cases with TEMP tables shadowing
+`person`/`user`.
+
+### Startup compatibility check
+
+`services/immich/compatibility.py` runs from `main.py`'s lifespan and refuses to start if Immich's
+database lacks any column this app reads: every column declared in `immich_tables.py`, plus the ones
+only raw SQL touches (`face_search`, `smart_search`, the `updatedAt` watermarks). It raises
+`Immich Minigames requires Immich v3.3.0 or newer (detected: vX.Y.Z)` listing the missing columns.
+The schema decides, and the version is only for the message. Immich writes `version_history`
+*after* migrating, so for a few seconds after an upgrade the schema is new while the recorded
+version is old. A complete schema with a lagging version only logs a warning.
+
+### Country names (Immich v3.3)
+
+Reverse geocoding switched to GeoNames names in v3.3, and its migration rewrote existing
+`asset_exif.country` values (e.g. `United States of America` → `United States`, `Czech Republic` →
+`Czechia`). Trivium's country distractors are read live from the same column, so they stay
+consistent. Daily challenges frozen before the upgrade keep the old spelling, which only affects
+past days.
 
 ### Two gotchas that are easy to get wrong
 
@@ -107,6 +163,14 @@ And every person query filters `isHidden = false AND "thumbnailPath" <> ''`, plu
 whenever `named_only` (the default). Faces additionally require `isVisible AND "deletedAt" IS NULL`.
 Hidden people are excluded everywhere *consistently* — a Who'sThatPerson round must never black out
 a face the player cannot find in the search box.
+
+Counts apply the first three conditions too (`services/immich/_predicates.py`'s `ASSET_ELIGIBLE`):
+a person's or album's `asset_count` (MoreOrLess, Immichdle/Albumdle clues), the photos-together
+counts, and first-appearance dates all join `asset_face`/`album_asset` to `asset` with the
+predicate inside the join. Without it they'd include trashed, archived or hidden photos — rows in
+those tables outlive Immich's soft-delete — and disagree with what the player sees in Immich. The
+predicate goes inside the (outer) join's right side, so a person or album whose photos are all
+ineligible still comes back, with a count of 0.
 
 `get_random_asset_with_named_faces` (`services/immich/faces.py`) also takes an optional
 `exclude_person_ids` (roadmap #N, the metadata-reporting feature's round-generation exclusion —
@@ -166,7 +230,13 @@ This went through three designs, in order:
    without paying the cross-join cost on every comparison.
 
 **The cache**: `minigames.person_face_embedding_cache` (`persistence/ml_cache.py`) — `person_id`
-(PK), `embedding vector(512)`, `face_count`, `embedding_count`, `computed_at`. Lives in this app's
+(PK), `embedding vector(512)`, `face_count`, `embedding_count`, `computed_at`. `person_id` is a
+`personGroupId` (Immich v3.2+, see "Tables read"): the average spans every visible face of that
+person_group, whichever Immich user's asset it's on. Rows cached before the upgrade needed no
+migration, since the group id is the old `person.id`. After upgrading Immich to v3.2+, run
+"reprocess all" once: the v3.2 migration rewrote every assigned face, bumping its `updatedAt`, so the
+incremental path below can't apply to any pre-upgrade row and each person's first lookup falls
+back to a slow full recompute. Lives in this app's
 own database, not Immich's: Immich's database is read-only for this app's DB role (see "The scoped
 DB role" above), so a cache this app writes to has nowhere to go but its own database, even though
 the embeddings it's built from are read from Immich's `face_search`. This is also why the `vector`

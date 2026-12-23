@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 
 import { listUsers } from "../api/admin"
+import { queryKeys } from "../api/queryClient"
 import type { User } from "../api/types/auth"
 import { AdminUserRow } from "./AdminUserRow"
 import { useInfiniteAdminList } from "./useInfiniteAdminList"
@@ -17,11 +18,14 @@ export function AdminUsersSection() {
     loadingMore,
     containerRef,
     onScroll,
-    setItems: setUsers,
-  } = useInfiniteAdminList<User>((offset, limit) => listUsers({ offset, limit }))
+    updateItems: updateUsers,
+    reload,
+  } = useInfiniteAdminList<User>(queryKeys.adminUsers, (offset, limit) =>
+    listUsers({ offset, limit }),
+  )
 
   function handleUpdated(updated: User) {
-    setUsers((prev) => prev?.map((u) => (u.id === updated.id ? updated : u)) ?? prev)
+    updateUsers((users) => users.map((u) => (u.id === updated.id ? updated : u)))
   }
 
   if (error) return <p className="text-sm font-semibold text-rose-600">{error}</p>
@@ -37,7 +41,8 @@ export function AdminUsersSection() {
       className="max-h-[420px] overflow-y-auto overscroll-contain"
     >
       {users.map((user) => (
-        <AdminUserRow key={user.id} user={user} onUpdated={handleUpdated} />
+        // A full reload rather than dropping the row: the pages not loaded yet all shift by one.
+        <AdminUserRow key={user.id} user={user} onUpdated={handleUpdated} onDeleted={reload} />
       ))}
       {loadingMore && <p className="mt-3 text-sm text-faint">{t("admin.users.loading")}</p>}
     </div>

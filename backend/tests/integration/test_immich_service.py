@@ -72,7 +72,7 @@ class TestGetAssets:
         assert matches == []
 
     def test_random_true_returns_no_duplicates(self, immich_service):
-        # sample_by_id_pivot (services/immich/_random.py, B-1) answers with two disjoint queries
+        # sample_by_id_pivot (services/immich/_random.py) answers with two disjoint queries
         # (id >= pivot, then id < pivot to wrap around) - this is the sanity check that they never
         # overlap.
         assets = immich_service.get_assets(randomize=True, limit=50)
@@ -211,6 +211,45 @@ class TestGetPersons:
 
         assert picks.count(highest.id) > picks.count(lowest.id)
 
+    def test_lazy_count_matches_the_aggregated_count(self, immich_service):
+        """A plain lookup counts photos only for the rows it returns, while a min_asset_count one
+        aggregates every face up front - two different queries that must agree on every count."""
+        lazy = {p.id: p.asset_count for p in immich_service.get_persons(named_only=True, limit=10_000)}
+        aggregated = {
+            p.id: p.asset_count for p in immich_service.get_persons(named_only=True, min_asset_count=0, limit=10_000)
+        }
+
+        assert lazy
+        assert lazy == aggregated
+
+    def test_point_lookup_carries_the_same_count_as_the_full_listing(self, immich_service):
+        everyone = immich_service.get_persons(named_only=True, limit=10_000)
+        sample = max(everyone, key=lambda p: p.asset_count)
+
+        [found] = immich_service.get_persons(named_only=True, ids=frozenset({sample.id}), limit=1)
+
+        assert found == sample
+
+
+class TestYearRanges:
+    def test_birth_year_range_spans_every_named_birthdate(self, immich_service):
+        years = [
+            p.birth_date.year for p in immich_service.get_persons(named_only=True, with_birthdate=True, limit=10_000)
+        ]
+
+        assert years
+        assert immich_service.get_birth_year_range() == (min(years), max(years))
+
+    def test_first_asset_year_range_matches_per_person_first_dates(self, immich_service):
+        firsts = [
+            immich_service.get_person_first_asset_date(p.id)
+            for p in immich_service.get_persons(named_only=True, limit=10_000)
+        ]
+        years = [d.year for d in firsts if d is not None]
+
+        assert years
+        assert immich_service.get_first_asset_year_range() == (min(years), max(years))
+
 
 class TestGetPersonFirstAssetDate:
     def test_returns_a_date_for_a_person_with_assets(self, immich_service):
@@ -339,7 +378,10 @@ class TestGetRandomAssetWithNamedFaces:
         # test_returns_empty_when_no_eligible_asset_exists) so this exercises those assets, not just
         # whichever one random() happens to land on.
         with immich_engine.connect() as conn:
-            hidden_ids = {row.id for row in conn.execute(select(person.c.id).where(person.c.isHidden.is_(True)))}
+            hidden_ids = {
+                row.id
+                for row in conn.execute(select(person.c.personGroupId.label("id")).where(person.c.isHidden.is_(True)))
+            }
         assert hidden_ids, "dev data must include at least one hidden named person to exercise this"
 
         excluded = set()
@@ -364,7 +406,10 @@ class TestHasNamedFacesAsset:
         # discover and exclude each asset in turn.
         with immich_engine.connect() as conn:
             named_ids = {
-                row.id for row in conn.execute(select(person.c.id).where(person.c.name != "", ~person.c.isHidden))
+                row.id
+                for row in conn.execute(
+                    select(person.c.personGroupId.label("id")).where(person.c.name != "", ~person.c.isHidden)
+                )
             }
         assert named_ids, "dev data must have at least one named, non-hidden person to exercise this"
 
@@ -501,3 +546,14 @@ class TestSearchPersons:
         results = immich_service.search_persons(folded_query, limit=100)
 
         assert owner.id in {p.id for p in results}
+
+
+class TestImmichCompatibility:
+    def test_the_dev_immich_schema_has_every_column_this_app_reads(self, immich_engine):
+        from services.immich.compatibility import check_compatibility, inspect_compatibility
+
+        report = inspect_compatibility(immich_engine)
+
+        assert report.missing_columns == frozenset()
+        assert report.detected_version is not None
+        check_compatibility(immich_engine)  # must not raise

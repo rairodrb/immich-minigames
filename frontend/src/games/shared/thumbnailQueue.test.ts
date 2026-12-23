@@ -10,6 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 // keep working for real.
 const FRESH_MS = 30 * 60 * 1000
 const MAX_CONCURRENT = 4
+// Mirrored from games/shared/imageLoading.ts, same as MAX_CONCURRENT is mirrored from the module
+// under test - importing them would tie these tests to the very module they are pinning down.
+const IMAGE_TIMEOUT_MS = 15_000
+const MAX_IMAGE_ATTEMPTS = 3
+// Backoff before the 1st and 2nd automatic retry (imageLoading.ts's retryDelayMs).
+const RETRY_DELAYS_MS = [1_000, 3_000]
+const MAX_CACHED = 200
 const START = new Date("2026-08-13T10:00:00Z")
 
 interface PendingFetch {
@@ -28,6 +35,8 @@ let objectUrlCounter = 0
 // rather than through vi.stubGlobal (which would replace the whole URL class, and jsdom's own
 // internals need it to stay a constructor).
 const realCreateObjectURL = URL.createObjectURL
+const realRevokeObjectURL = URL.revokeObjectURL
+let revokeMock: ReturnType<typeof vi.fn<(url: string) => void>>
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] })
@@ -56,24 +65,34 @@ beforeEach(() => {
             reject(error)
           },
         }
+        // A real fetch rejects with AbortError when its signal fires; the queue's timeout depends
+        // on that, so the mock has to do it too rather than staying pending forever.
+        init.signal.addEventListener("abort", () => {
+          if (entry.settled) return
+          entry.settled = true
+          reject(new DOMException("aborted", "AbortError"))
+        })
         pending.push(entry)
       }),
   )
   vi.stubGlobal("fetch", fetchMock)
   URL.createObjectURL = vi.fn(() => `blob:${++objectUrlCounter}`)
+  revokeMock = vi.fn<(url: string) => void>()
+  URL.revokeObjectURL = revokeMock
 })
 
 afterEach(() => {
   URL.createObjectURL = realCreateObjectURL
+  URL.revokeObjectURL = realRevokeObjectURL
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
 async function freshEnv() {
   vi.resetModules()
-  const { useQueuedThumbnail, prefetchThumbnail } = await import("./thumbnailQueue")
+  const { useQueuedThumbnail } = await import("./thumbnailQueue")
   const rtl = await import("@testing-library/react")
-  return { useQueuedThumbnail, prefetchThumbnail, ...rtl }
+  return { useQueuedThumbnail, ...rtl }
 }
 
 // The still-unsettled request for a url - a revalidation is a second entry for the same url, so
@@ -88,6 +107,32 @@ function settleFor(url: string) {
   const entry = pendingFor(url)
   entry.resolve()
   return entry
+}
+
+// Fails the current attempt for `url` and, unless that was the last one, waits out the backoff so
+// the next attempt is in flight. Needs fake setTimeout (the "failures" block below).
+async function failAttempt(
+  env: Awaited<ReturnType<typeof freshEnv>>,
+  url: string,
+  failedSoFar: number,
+  fail: (entry: PendingFetch) => void = (entry) => entry.reject(new Error("boom")),
+) {
+  await env.act(async () => {
+    fail(pendingFor(url))
+  })
+  if (failedSoFar + 1 < MAX_IMAGE_ATTEMPTS) {
+    await env.act(async () => {
+      vi.advanceTimersByTime(RETRY_DELAYS_MS[failedSoFar]!)
+    })
+  }
+}
+
+// Fails `url` as many times as the retry budget allows, which is what it takes for the hook to
+// report `failed` - anything less is retried silently.
+async function exhaustAttempts(env: Awaited<ReturnType<typeof freshEnv>>, url: string) {
+  for (let i = 0; i < MAX_IMAGE_ATTEMPTS; i++) {
+    await failAttempt(env, url, i)
+  }
 }
 
 describe("the concurrency cap", () => {
@@ -148,10 +193,42 @@ describe("sharing and caching", () => {
     first.unmount()
 
     vi.setSystemTime(new Date(START.getTime() + FRESH_MS - 1))
-    const second = env.renderHook(() => env.useQueuedThumbnail("a"))
+    const states: (string | null)[] = []
+    const second = env.renderHook(() => {
+      const state = env.useQueuedThumbnail("a")
+      states.push(state.url)
+      return state
+    })
 
     expect(second.result.current.url).toBe("blob:1")
+    // Already there on the very first render - no placeholder frame before the effect runs.
+    expect(states[0]).toBe("blob:1")
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("never shows the previous url's image once the url changes", async () => {
+    const env = await freshEnv()
+    const states: (string | null)[] = []
+    const hook = env.renderHook(
+      ({ url }: { url: string }) => {
+        const state = env.useQueuedThumbnail(url)
+        states.push(state.url)
+        return state
+      },
+      { initialProps: { url: "a" } },
+    )
+    await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await env.act(async () => {
+      settleFor("a")
+    })
+    expect(hook.result.current.url).toBe("blob:1")
+
+    states.length = 0
+    hook.rerender({ url: "b" })
+
+    // Not even the render before the effect catches up: "b" isn't cached, so a placeholder.
+    expect(states[0]).toBeNull()
+    expect(states).not.toContain("blob:1")
   })
 
   it("shows a stale entry immediately and refreshes it behind the player's back", async () => {
@@ -178,7 +255,7 @@ describe("sharing and caching", () => {
     })
 
     expect(second.result.current.url).toBe("blob:2") // swapped once the new copy landed
-    expect(states.filter((url) => url === null)).toHaveLength(1) // only the pre-effect first render
+    expect(states).not.toContain(null) // not even on the first render, before the effect ran
   })
 
   it("does not schedule a second revalidation while one is already running", async () => {
@@ -201,34 +278,117 @@ describe("sharing and caching", () => {
 })
 
 describe("failures", () => {
-  it("reports a failed fetch as failed, with no url", async () => {
+  // The automatic retries wait out a backoff, so this block drives setTimeout by hand - and flushes
+  // with act() instead of waitFor, whose own polling would stall under fake timers.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] })
+    vi.setSystemTime(START)
+  })
+
+  it("reports a failed fetch as failed, with no url, once the retries are spent", async () => {
     const env = await freshEnv()
     const { result } = env.renderHook(() => env.useQueuedThumbnail("a"))
-    await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await env.act(async () => {})
 
+    await exhaustAttempts(env, "a")
+
+    expect(result.current).toMatchObject({ url: null, failed: true })
+  })
+
+  it("retries silently before reporting anything to the caller", async () => {
+    const env = await freshEnv()
+    const { result } = env.renderHook(() => env.useQueuedThumbnail("a"))
+    await env.act(async () => {})
+
+    for (let attempt = 1; attempt < MAX_IMAGE_ATTEMPTS; attempt++) {
+      await failAttempt(env, "a", attempt - 1)
+      // Still "loading" as far as the caller is concerned - it must not flash a broken photo for
+      // something that is about to succeed on the next attempt.
+      expect(result.current.failed).toBe(false)
+      expect(fetchMock).toHaveBeenCalledTimes(attempt + 1)
+    }
+
+    await env.act(async () => {
+      settleFor("a")
+    })
+
+    expect(result.current.url).toBe("blob:1")
+  })
+
+  it("waits out a backoff before each retry instead of retrying on the spot", async () => {
+    // A rate-limited 429 answers instantly; retrying straight away would spend the whole budget
+    // (and more of the limit) within milliseconds.
+    const env = await freshEnv()
+    env.renderHook(() => env.useQueuedThumbnail("a"))
+    await env.act(async () => {})
+
+    for (let i = 0; i < MAX_IMAGE_ATTEMPTS - 1; i++) {
+      await env.act(async () => {
+        pendingFor("a").respondWith({ ok: false, status: 429 })
+      })
+      await env.act(async () => {
+        vi.advanceTimersByTime(RETRY_DELAYS_MS[i]! - 1)
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(i + 1)
+
+      await env.act(async () => {
+        vi.advanceTimersByTime(1)
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(i + 2)
+    }
+  })
+
+  it("drops a scheduled retry when the consumer unmounts", async () => {
+    const env = await freshEnv()
+    const { unmount } = env.renderHook(() => env.useQueuedThumbnail("a"))
+    await env.act(async () => {})
     await env.act(async () => {
       pendingFor("a").reject(new Error("boom"))
     })
 
-    expect(result.current).toEqual({ url: null, failed: true })
+    unmount()
+    await env.act(async () => {
+      vi.advanceTimersByTime(RETRY_DELAYS_MS[0]!)
+    })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it("reports a non-ok response as failed", async () => {
     const env = await freshEnv()
     const { result } = env.renderHook(() => env.useQueuedThumbnail("a"))
-    await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await env.act(async () => {})
+
+    for (let i = 0; i < MAX_IMAGE_ATTEMPTS; i++) {
+      await failAttempt(env, "a", i, (entry) => entry.respondWith({ ok: false, status: 404 }))
+    }
+
+    expect(result.current).toMatchObject({ url: null, failed: true })
+  })
+
+  it("retry() starts over with a fresh budget after the automatic ones ran out", async () => {
+    const env = await freshEnv()
+    const { result } = env.renderHook(() => env.useQueuedThumbnail("a"))
+    await env.act(async () => {})
+    await exhaustAttempts(env, "a")
+    expect(result.current.failed).toBe(true)
 
     await env.act(async () => {
-      pendingFor("a").respondWith({ ok: false, status: 404 })
+      result.current.retry()
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(MAX_IMAGE_ATTEMPTS + 1)
+
+    await env.act(async () => {
+      settleFor("a")
     })
 
-    expect(result.current).toEqual({ url: null, failed: true })
+    expect(result.current).toMatchObject({ url: "blob:1", failed: false })
   })
 
   it("keeps showing the stale copy when a background refresh fails", async () => {
     const env = await freshEnv()
     const first = env.renderHook(() => env.useQueuedThumbnail("a"))
-    await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await env.act(async () => {})
     await env.act(async () => {
       settleFor("a")
     })
@@ -236,13 +396,59 @@ describe("failures", () => {
 
     vi.setSystemTime(new Date(START.getTime() + FRESH_MS))
     const second = env.renderHook(() => env.useQueuedThumbnail("a"))
-    await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    await env.act(async () => {})
+    expect(fetchMock).toHaveBeenCalledTimes(2)
 
     await env.act(async () => {
       pendingFor("a").reject(new Error("boom"))
     })
 
-    expect(second.result.current).toEqual({ url: "blob:1", failed: false })
+    expect(second.result.current).toMatchObject({ url: "blob:1", failed: false })
+  })
+})
+
+describe("the network timeout", () => {
+  // The only block that fakes setTimeout - the rest of the file deliberately doesn't (see the
+  // header), so the timeout has to be exercised on its own, without waitFor's real scheduling.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] })
+    vi.setSystemTime(START)
+  })
+
+  it("aborts a stalled fetch instead of letting it hold its slot forever", async () => {
+    const env = await freshEnv()
+    const urls = ["a", "b", "c", "d", "e"]
+    urls.forEach((url) => env.renderHook(() => env.useQueuedThumbnail(url)))
+    await env.act(async () => {})
+
+    // "e" is queued behind the four running requests, none of which will ever answer.
+    expect(fetchMock).toHaveBeenCalledTimes(MAX_CONCURRENT)
+    expect(pendingFor("a").signal.aborted).toBe(false)
+
+    await env.act(async () => {
+      vi.advanceTimersByTime(IMAGE_TIMEOUT_MS)
+    })
+
+    // Before the timeout existed this was the permanent deadlock: four stalled requests and every
+    // later thumbnail in the session waiting on a slot that never came back.
+    expect(fetchMock.mock.calls.map((call) => call[0])).toContain("e")
+  })
+
+  it("does not abort a fetch that answered in time", async () => {
+    const env = await freshEnv()
+    const { result } = env.renderHook(() => env.useQueuedThumbnail("a"))
+    await env.act(async () => {})
+    const entry = pendingFor("a")
+
+    await env.act(async () => {
+      entry.resolve()
+    })
+    await env.act(async () => {
+      vi.advanceTimersByTime(IMAGE_TIMEOUT_MS * 2)
+    })
+
+    expect(entry.signal.aborted).toBe(false)
+    expect(result.current.url).toBe("blob:1")
   })
 })
 
@@ -254,7 +460,7 @@ describe("aborting", () => {
     const env = await freshEnv()
     const first = env.renderHook(() => env.useQueuedThumbnail("a"))
     await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-    const signal = pending[0].signal
+    const signal = pending[0]!.signal
 
     let second!: ReturnType<typeof env.renderHook>
     env.act(() => {
@@ -275,7 +481,7 @@ describe("aborting", () => {
     const env = await freshEnv()
     const first = env.renderHook(() => env.useQueuedThumbnail("a"))
     await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-    const signal = pending[0].signal
+    const signal = pending[0]!.signal
 
     first.unmount()
     await env.act(async () => {})
@@ -290,44 +496,68 @@ describe("no url", () => {
     const { result } = env.renderHook(() => env.useQueuedThumbnail(null))
     await env.act(async () => {})
 
-    expect(result.current).toEqual({ url: null, failed: false })
+    expect(result.current).toMatchObject({ url: null, failed: false })
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
 
-describe("prefetchThumbnail", () => {
-  it("fetches an uncached url", async () => {
-    const env = await freshEnv()
-    env.prefetchThumbnail("a")
+describe("memory", () => {
+  // Resolves `url` for a consumer that then goes away - an entry nothing is showing any more.
+  async function cacheAndRelease(env: Awaited<ReturnType<typeof freshEnv>>, url: string) {
+    const hook = env.renderHook(() => env.useQueuedThumbnail(url))
+    await env.act(async () => {})
+    await env.act(async () => {
+      settleFor(url)
+    })
+    hook.unmount()
+    await env.act(async () => {})
+  }
 
-    await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-    expect(fetchMock.mock.calls[0][0]).toBe("a")
-  })
-
-  it("does nothing for a url already resolved in cache", async () => {
+  it("revokes the object URL a background refresh replaces", async () => {
     const env = await freshEnv()
-    const first = env.renderHook(() => env.useQueuedThumbnail("a"))
-    await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await cacheAndRelease(env, "a")
+
+    vi.setSystemTime(new Date(START.getTime() + FRESH_MS))
+    const second = env.renderHook(() => env.useQueuedThumbnail("a"))
+    await env.act(async () => {})
     await env.act(async () => {
       settleFor("a")
     })
-    first.unmount()
 
-    env.prefetchThumbnail("a")
-    await env.act(async () => {})
-
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(second.result.current.url).toBe("blob:2")
+    expect(revokeMock).toHaveBeenCalledWith("blob:1")
+    expect(revokeMock).not.toHaveBeenCalledWith("blob:2")
   })
 
-  it("does not throw or leave an unhandled rejection when the fetch fails", async () => {
+  it("evicts and revokes the least recently used entry past the cap", async () => {
     const env = await freshEnv()
-    env.prefetchThumbnail("a")
-    await env.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    for (let i = 0; i < MAX_CACHED; i++) {
+      await cacheAndRelease(env, `u${i}`)
+    }
+    // Reading u0 again makes u1 the least recently used one.
+    const reread = env.renderHook(() => env.useQueuedThumbnail("u0"))
+    reread.unmount()
+    expect(revokeMock).not.toHaveBeenCalled()
 
+    await cacheAndRelease(env, "one-too-many")
+
+    expect(revokeMock).toHaveBeenCalledTimes(1)
+    expect(revokeMock).toHaveBeenCalledWith("blob:2") // u1
+  })
+
+  it("never evicts an entry a mounted component is still showing", async () => {
+    const env = await freshEnv()
+    const mounted = env.renderHook(() => env.useQueuedThumbnail("kept"))
+    await env.act(async () => {})
     await env.act(async () => {
-      pendingFor("a").reject(new Error("boom"))
+      settleFor("kept")
     })
+    for (let i = 0; i < MAX_CACHED; i++) {
+      await cacheAndRelease(env, `u${i}`)
+    }
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(revokeMock).not.toHaveBeenCalledWith("blob:1")
+    expect(revokeMock).toHaveBeenCalledWith("blob:2") // u0, the oldest one nobody shows
+    expect(mounted.result.current.url).toBe("blob:1")
   })
 })

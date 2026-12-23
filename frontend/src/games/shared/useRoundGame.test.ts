@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { GameType } from "../../api/types/common"
 import type { GameOut, PlayRoundOut, RoundOut } from "../../api/types/common"
 import type { TimelineRoundOut } from "../../api/types/timeline"
+import { importQueryEnv } from "../../test/queryEnv"
 
 vi.mock("../../api/daily", () => ({
   getDailyStatus: vi.fn(),
@@ -28,18 +29,18 @@ async function freshEnv() {
   vi.resetModules()
   const daily = await import("../../api/daily")
   const games = await import("../../api/games")
-  const queryCache = await import("../../api/queryCache")
   const { useRoundGame } = await import("./useRoundGame")
   const rtl = await import("@testing-library/react")
+  const queryEnv = await importQueryEnv()
   return {
     getDailyStatus: vi.mocked(daily.getDailyStatus),
     createDailyGame: vi.mocked(daily.createDailyGame),
     getCurrentGame: vi.mocked(games.getCurrentGame),
     createGame: vi.mocked(games.createGame),
     getGame: vi.mocked(games.getGame),
-    queryCache,
     useRoundGame,
     ...rtl,
+    ...queryEnv,
   }
 }
 
@@ -49,7 +50,8 @@ function round(id: string, overrides: Partial<TimelineRoundOut> = {}): TimelineR
     id,
     round_index: 0,
     board: [],
-    card_asset_id: `asset-${id}`,
+    card_id: `asset-${id}`,
+    card_name: null,
     guess_slot: null,
     card_date: null,
     correct_slot: null,
@@ -66,6 +68,7 @@ function gameOut(rounds: RoundOut[], overrides: Partial<GameOut> = {}): GameOut 
     mode: MODE,
     score: 0,
     finished: false,
+    config: {},
     rounds,
     ...overrides,
   }
@@ -138,20 +141,24 @@ describe("applyGame", () => {
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)
     env.createGame.mockResolvedValue(
-      gameOut([round("r1")], { score: 3, total_rounds: 5, total_people: null }),
+      gameOut([round("r1")], { score: 3, config: { total_rounds: 5 } }),
     )
 
     const { result } = env.renderHook(() => env.useRoundGame(config()))
     await env.act(() => result.current.startGame())
 
-    expect(result.current.game).toMatchObject({ id: "g1", score: 3, totalRounds: 5 })
+    expect(result.current.game).toMatchObject({
+      id: "g1",
+      score: 3,
+      config: { total_rounds: 5 },
+    })
   })
 
   it("shows the error screen when the round is not this game's own type", async () => {
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)
     env.createGame.mockResolvedValue(
-      gameOut([{ game_type: GameType.Geoguessr, id: "r1" } as unknown as RoundOut]),
+      gameOut([{ game_type: GameType.Guessr, id: "r1" } as unknown as RoundOut]),
     )
 
     const { result } = env.renderHook(() => env.useRoundGame(config()))
@@ -161,20 +168,22 @@ describe("applyGame", () => {
   })
 })
 
-describe("onResume / onNewRound", () => {
-  it("fires onResume only when picking an existing game back up", async () => {
+describe("answeredRounds / onNewRound", () => {
+  it("rebuilds the answered history on resume and grows it on each advance", async () => {
     const env = await freshEnv()
-    const onResume = vi.fn()
-    env.getCurrentGame.mockResolvedValue(gameOut([round("r1")]))
-    env.createGame.mockResolvedValue(gameOut([round("r1")]))
+    env.getCurrentGame.mockResolvedValue(gameOut([round("r0"), round("r1")]))
 
-    const { result } = env.renderHook(() => env.useRoundGame(config({ onResume })))
-    await env.act(() => result.current.startGame())
-    expect(onResume).not.toHaveBeenCalled()
-
+    const { result } = env.renderHook(() => env.useRoundGame(config()))
     await env.act(() => result.current.resumeGame())
-    expect(onResume).toHaveBeenCalledTimes(1)
-    expect(onResume).toHaveBeenCalledWith(expect.objectContaining({ id: "g1" }))
+    expect(result.current.answeredRounds.map((r) => r.id)).toEqual(["r0"])
+
+    await env.act(() => result.current.submitGuess({ slot: 0 }))
+    // Being revealed is still "on screen", not answered-and-moved-past.
+    expect(result.current.answeredRounds.map((r) => r.id)).toEqual(["r0"])
+
+    env.act(() => vi.advanceTimersByTime(REVEAL_HOLD_MS))
+    expect(result.current.answeredRounds.map((r) => r.id)).toEqual(["r0", "r1"])
+    expect(result.current.round?.id).toBe("r2")
   })
 
   it("fires onNewRound at game start and again on every auto-advance", async () => {
@@ -246,7 +255,7 @@ describe("submitGuess", () => {
     const cfg = config({
       playRound: vi.fn().mockResolvedValue(
         playResult({
-          answered_round: { game_type: GameType.Geoguessr, id: "r1" } as unknown as RoundOut,
+          answered_round: { game_type: GameType.Guessr, id: "r1" } as unknown as RoundOut,
         }),
       ),
     })
@@ -265,7 +274,7 @@ describe("submitGuess", () => {
     const cfg = config({
       playRound: vi.fn().mockResolvedValue(
         playResult({
-          next_round: { game_type: GameType.Geoguessr, id: "r2" } as unknown as RoundOut,
+          next_round: { game_type: GameType.Guessr, id: "r2" } as unknown as RoundOut,
         }),
       ),
     })
@@ -334,6 +343,24 @@ describe("the reveal hold", () => {
     expect(result.current.phase).toBe("guessing")
   })
 
+  it("is not restarted by re-renders that happen while it runs", async () => {
+    const env = await freshEnv()
+    env.getCurrentGame.mockResolvedValue(null)
+    env.createGame.mockResolvedValue(gameOut([round("r1")]))
+
+    const { result, rerender } = env.renderHook(() => env.useRoundGame(config()))
+    await env.act(() => result.current.startGame())
+    await env.act(() => result.current.submitGuess({ slot: 0 }))
+
+    env.act(() => vi.advanceTimersByTime(REVEAL_HOLD_MS - 100))
+    rerender()
+    rerender()
+    env.act(() => vi.advanceTimersByTime(100))
+
+    expect(result.current.round?.id).toBe("r2")
+    expect(result.current.phase).toBe("guessing")
+  })
+
   it("goes to the finished screen when there is no next round", async () => {
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)
@@ -385,7 +412,7 @@ describe("finishing a game", () => {
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)
     env.createGame.mockResolvedValue(gameOut([round("r1")]))
-    env.queryCache.setCached("game-records", {
+    env.queryClient.setQueryData(["game-records"], {
       records: [{ game_type: GAME_TYPE, mode: MODE, best_score: 2 }],
     })
     const cfg = config({
@@ -396,7 +423,7 @@ describe("finishing a game", () => {
     await env.act(() => result.current.startGame())
     await env.act(() => result.current.submitGuess({ slot: 0 }))
 
-    expect(env.queryCache.peekCached("game-records")).toEqual({
+    expect(env.queryClient.getQueryData(["game-records"])).toEqual({
       records: [{ game_type: GAME_TYPE, mode: MODE, best_score: 9 }],
     })
   })
@@ -406,8 +433,16 @@ describe("finishing a game", () => {
     env.getDailyStatus.mockResolvedValue({
       resets_at: "",
       server_now: "",
+      received_at: 0,
       modes: [
-        { game_type: GAME_TYPE, mode: MODE, status: "not_played", game_id: null, score: null },
+        {
+          game_type: GAME_TYPE,
+          mode: MODE,
+          status: "not_played",
+          game_id: null,
+          score: null,
+          streak: 2,
+        },
       ],
     })
     env.createDailyGame.mockResolvedValue(gameOut([round("r1")]))
@@ -421,8 +456,38 @@ describe("finishing a game", () => {
     await env.act(() => result.current.startGame())
     await env.act(() => result.current.submitGuess({ slot: 0 }))
 
-    expect(env.queryCache.peekCached<{ modes: unknown[] }>("daily-status")!.modes).toEqual([
-      expect.objectContaining({ status: "finished", game_id: "g1", score: 9 }),
+    expect(env.queryClient.getQueryData<{ modes: unknown[] }>(["daily-status"])!.modes).toEqual([
+      expect.objectContaining({ status: "finished", game_id: "g1", score: 9, streak: 3 }),
     ])
+  })
+})
+
+describe("next round's photos", () => {
+  it("are requested during the reveal, before the round is on screen", async () => {
+    const requested: string[] = []
+    vi.stubGlobal(
+      "Image",
+      class {
+        set src(url: string) {
+          requested.push(url)
+        }
+      },
+    )
+    try {
+      const env = await freshEnv()
+      env.getCurrentGame.mockResolvedValue(null)
+      env.createGame.mockResolvedValue(gameOut([round("r1")]))
+      const cfg = config({ roundPhotoUrls: (r: TimelineRoundOut) => [r.card_id] })
+
+      const { result } = env.renderHook(() => env.useRoundGame(cfg))
+      await env.act(() => result.current.startGame())
+      expect(requested).toEqual([])
+
+      await env.act(() => result.current.submitGuess({ slot: 0 }))
+      expect(result.current.round?.id).toBe("r1")
+      expect(requested).toEqual(["asset-r2"])
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

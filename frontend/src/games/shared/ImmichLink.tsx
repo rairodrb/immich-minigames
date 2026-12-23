@@ -13,8 +13,7 @@ interface ImmichLinkProps {
 
 /** "Ver en Immich" deep link - renders nothing if Immich's
  * public URL isn't configured, so callers never need their own conditional around this. Styled as
- * a menu row (see EntryOptionsMenu.tsx), matching menu/UserMenu.tsx's own account/language/theme
- * rows - it's meant to live inside that "..." popover, not stand alone.
+ * a menu row (see EntryOptionsMenu.tsx) - it's meant to live inside that "..." popover, not stand alone.
  *
  * The href is always the web URL, so desktop, "open in new tab" and "copy link" all behave like a
  * plain link; a plain tap on a phone is intercepted to try the Immich app first, in a tab of its own

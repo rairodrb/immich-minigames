@@ -10,6 +10,12 @@ export function isStaticAssetPath(pathname: string): boolean {
   )
 }
 
+// Vite's hashed build output. Most of it is precached; this matches the rest (see vite.config.ts's
+// globIgnores), which is fetched on first use. Content-addressed, so a cached copy never goes stale.
+export function isHashedAssetPath(pathname: string): boolean {
+  return pathname.startsWith("/assets/")
+}
+
 const THUMBNAIL_PATH_RE = /^\/api\/v1\/(people|assets|albums)\/[^/]+\/thumbnail$/
 
 export function isThumbnailPath(pathname: string): boolean {

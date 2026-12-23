@@ -14,4 +14,8 @@ export const apiClient = axios.create({
   // Matches the backend's own 10s cap on its Immich calls; each screen's catch turns this into the
   // error/retry screen.
   timeout: 10000,
+  // The backend refuses any non-GET request without this header (backend/src/api/csrf_middleware.py)
+  // - a page on another origin can't add it without a CORS preflight the backend never grants.
+  // Any fetch() to /api that bypasses this client has to send it too (see sw.ts).
+  headers: { "X-Requested-With": "XMLHttpRequest" },
 })

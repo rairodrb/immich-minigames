@@ -6,7 +6,8 @@ This guide covers different ways to install and run Immich Minigames.
 
 Before you start, make sure you have:
 
-1. **An existing Immich instance** running (v1.90.0+) with:
+1. **An existing Immich instance** running **v3.3.0 or newer** (the backend refuses to start
+   against an older one, see [Upgrading Immich itself](#upgrading-immich-itself)) with:
    - Postgres database
    - Immich-ML service
    - An API key (created in Immich's Account Settings → API Keys)
@@ -27,7 +28,7 @@ The easiest way to deploy Immich Minigames alongside an existing Immich instance
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/open-rais/immich-minigames
+git clone https://github.com/rairodrb/immich-minigames
 cd immich-minigames
 ```
 
@@ -75,7 +76,8 @@ IMMICH_EXTERNAL_URL=https://your-public-immich-url
 
 # Backend configuration. JWT_SECRET is this app's real security perimeter - every route requires
 # a valid session now (there is no anonymous/guest mode), so a weak or leaked secret is a full
-# account-takeover risk, not just a convenience setting.
+# account-takeover risk, not just a convenience setting. The backend refuses to start with a
+# JWT_SECRET shorter than 32 characters.
 BACKEND_PORT=8000
 JWT_SECRET=your-random-secret-key-32-chars
 JWT_EXPIRE_DAYS=7
@@ -95,15 +97,16 @@ ADMIN_EMAIL=you@example.com
 # Optional: Web Push notifications (new daily challenge, streak reminders, birthdays, album
 # anniversaries). Leave all three blank to skip this entirely - the app works fine without it, and
 # the settings page simply won't show a notifications section. See "Push Notifications" below for
-# how to generate these and what else (HTTPS, TZ) it needs.
+# how to generate these and what else (HTTPS, APP_TIMEZONE) it needs.
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 VAPID_CONTACT_EMAIL=
 
-# What local time the four notifications above are timed against (list:
-# https://en.wikipedia.org/wiki/List_of_tz_database_time_zones). Leave unset to use the
-# container's own default, almost always UTC - not your local time.
-TZ=America/Santiago
+# The app's timezone (list: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones): when
+# "today" starts for the daily challenge, streaks and the daily/weekly leaderboards, and what local
+# time the four notifications above are timed against. Leave unset to fall back to TZ, else the
+# container's own default - almost always UTC, not your local time.
+APP_TIMEZONE=America/Santiago
 ```
 
 **Tip:** Generate secure `JWT_SECRET`/`INITIAL_INVITE_TOKEN` values with:
@@ -162,6 +165,9 @@ tune per-game settings), set `ADMIN_EMAIL` in `.env` to its email and restart th
 ```bash
 docker compose -f docker-compose.app.yml up -d --force-recreate backend
 ```
+Changing or clearing `ADMIN_EMAIL` later only promotes the new account - it never removes admin
+from the previous one. To revoke it, run `UPDATE minigames.users SET is_admin = false WHERE email = '...';`
+against the app's database.
 
 **Invites control *who* can log in - not *what* they can see once they're in.** Every account with
 a session can see every asset/person Immich itself would show on the main timeline: content
@@ -178,7 +184,7 @@ For local development or custom deployments.
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/open-rais/immich-minigames
+git clone https://github.com/rairodrb/immich-minigames
 cd immich-minigames
 ```
 
@@ -238,6 +244,33 @@ docker compose -f docker-compose.app.yml up -d
 
 `db-init` runs automatically before the backend on every `up`, and applies any pending database
 migrations. Nothing else is normally required.
+
+### Upgrading to the non-root frontend image (container port 8080)
+
+The frontend container now runs nginx as an unprivileged user instead of root, so it listens on
+port **8080** inside the container instead of 80. The `docker-compose.app.yml` in this repository
+already maps `${FRONTEND_PORT:-3000}:8080`. If you keep your own copy of the compose file (or
+publish the frontend through Traefik labels, a Caddy `reverse_proxy`, etc.), change the container
+side from `80` to `8080` when you pull this version: otherwise the container starts and reports
+healthy, but nothing reaches it. `FRONTEND_PORT` (the host side) doesn't change.
+
+### Upgrading Immich itself
+
+This app reads Immich's database directly, so it depends on Immich's schema, and Immich changes
+it between versions. Immich v3.2 redefined people (a person is now a *person group*, with one row
+per Immich user who sees it), which is why **Immich v3.3.0 is the minimum**.
+
+- **Pin `IMMICH_VERSION`** in Immich's `.env` (e.g. `v3.3.6`, not `release`), so a `docker compose
+  pull` never upgrades Immich behind this app's back.
+- **Back up Immich's database before upgrading** - Immich's migrations can't be rolled back.
+- On startup the backend checks that every column it reads from Immich exists. If one is missing it
+  exits with `Immich Minigames requires Immich v3.3.0 or newer (detected: vX.Y.Z)` and the list of
+  missing columns (see [the issue below](#issue-backend-exits-with-immich-minigames-requires-immich-v330-or-newer)).
+- **After upgrading from Immich < v3.2**, open the admin panel's embedding workers and run
+  **"reprocess all"** once. Immich's migration rewrites every face, so each person's cached
+  similarity embedding would otherwise be recomputed from scratch, slowly, the first time an
+  Immichdle game needs it. Nothing else needs migrating: person ids stored by this app (games,
+  daily challenges, reports, caches) carry over unchanged.
 
 ### Upgrading from a version without accounts/login
 
@@ -328,6 +361,20 @@ default instead of JSON - set `LOG_FORMAT=json` in `.env` if you want the same `
 there too.
 
 ## Common Issues & Solutions
+
+### Issue: Backend exits with "Immich Minigames requires Immich v3.3.0 or newer"
+
+**Problem:** Immich's database lacks columns this app reads. The message lists which ones, and the
+Immich version recorded in its `version_history` table.
+
+**Solutions:**
+- Upgrade Immich to v3.3.0 or newer (see [Upgrading Immich itself](#upgrading-immich-itself)), then
+  restart the backend.
+- If the detected version is already v3.3.0 or newer, check that `DB_DATABASE_NAME` points at
+  Immich's own database, not at this app's (`DB_APP_DATABASE_NAME`) or at another one.
+- Right after an Immich upgrade, the backend may log a warning that `version_history` still reports
+  the previous version. Immich records the new version a few seconds after migrating, and as long as
+  the schema is complete, the backend starts anyway.
 
 ### Issue: "Database connection refused"
 
@@ -473,7 +520,7 @@ uv run alembic upgrade head
 - Verify the image name in `docker-compose.app.yml`
 - Try pulling manually:
   ```bash
-  docker pull ghcr.io/open-rais/immich-minigames-backend:latest
+  docker pull ghcr.io/rairodrb/immich-minigames-backend:latest
   ```
 - If pulling fails, build locally instead:
   ```bash
@@ -506,7 +553,7 @@ broken.
   push service itself rejected the send, instead of you waiting for something that was never going
   to arrive.
 - **A time read off a backend log line was used directly** - logs always print UTC; the scheduler
-  compares against local (`TZ`) time. Use `run-tick?now=` with a local time instead of trying to
+  compares against local (`APP_TIMEZONE`) time. Use `run-tick?now=` with a local time instead of trying to
   time a real slot by watching logs.
 
 ## Advanced Configuration
@@ -539,7 +586,22 @@ BACKEND_PORT=3000  # Use port 3000 for backend
 FRONTEND_PORT=3001 # Use port 3001 for frontend
 ```
 
-Then update `docker-compose.app.yml` or run commands accordingly.
+Then update `docker-compose.app.yml` or run commands accordingly. Only the host side of the
+mapping changes: inside the container the frontend always listens on 8080.
+
+### Map tiles and privacy
+
+Geoguessr's map is the one place where the browser talks to a service other than this app. Its
+map tiles, place names and fonts come from [OpenFreeMap](https://openfreemap.org)
+(`tiles.openfreemap.org`), a free public tile server. Your photos and their metadata are never
+sent there, but tile requests do reveal which part of the world is being looked at. In particular,
+the round's reveal zooms in on the photo's real location, so OpenFreeMap's servers see a
+high-zoom request for roughly where that photo was taken, coming from the player's IP address.
+
+If that matters for your instance, the tile URLs live in `frontend/src/games/Guessr/mapStyle.ts`
+(and the matching `connect-src` in `frontend/nginx-security-headers.conf`) and can point at a
+self-hosted OpenMapTiles-compatible server in a custom build. Every other game works without any
+outside service.
 
 ### SSL/TLS in Production
 
@@ -550,7 +612,15 @@ For production deployments:
    it stops going out over plain HTTP)
 3. Update `IMMICH_SERVER_URL` to use `https://`
 4. Use proper certificate management (Let's Encrypt, etc.)
-5. If you run more than one backend container/process behind that proxy, point
+5. Set `TRUSTED_PROXIES` in `.env` to that proxy's IP or CIDR, comma-separated (for a proxy
+   running on the Docker host itself that's usually the bridge gateway, e.g. `172.17.0.1` - check
+   with `docker network inspect`). The frontend's nginx then takes the real client IP from the
+   proxy's `X-Forwarded-For`; without it every user looks like the proxy and they all share one
+   per-IP rate-limit budget (e.g. 5 logins/min). Only list proxies that actually exist - a trusted
+   address can claim to be any client. Running the backend outside `docker-compose.app.yml`
+   (bare uvicorn behind your own proxy)? Set uvicorn's own `FORWARDED_ALLOW_IPS` to that proxy
+   instead.
+6. If you run more than one backend container/process behind that proxy, point
    `RATE_LIMIT_STORAGE_URI` at a shared Redis instance (`redis://host:port`) instead of the
    default `memory://` - otherwise each process enforces its own separate rate limit budget
 
@@ -576,9 +646,9 @@ proving it's the legitimate sender to whichever one that is.
    push service (Google/Mozilla/Apple) with every push, so use one you're fine with those seeing.
    Rotating the private key invalidates every existing subscription, same as `JWT_SECRET` with
    sessions.
-3. Set `TZ` (see the `.env` example above) - the four notifications are timed against the
-   container's local time, not UTC. **Every backend log line's own timestamp is printed in UTC
-   regardless of `TZ`** - don't read a time off a log line and reuse it directly when testing a
+3. Set `APP_TIMEZONE` (see the `.env` example above) - the four notifications are timed against
+   the app's local time, not UTC. **Every backend log line's own timestamp is printed in UTC
+   regardless of `APP_TIMEZONE`** - don't read a time off a log line and reuse it directly when testing a
    notification, it'll be off by whatever your UTC offset is.
 4. Restart the backend. `GET /api/v1/config`'s `push_public_key` should now be non-`null`, and
    Settings → Notifications should appear in the app instead of staying hidden.
@@ -605,5 +675,5 @@ After installation, verify:
 ## Getting Help
 
 - Review `docs/ARCHITECTURE/` for technical details
-- Check the GitHub issues: https://github.com/open-rais/immich-minigames/issues
+- Check the GitHub issues: https://github.com/rairodrb/immich-minigames/issues
 - Review the main `README.md` for project overview

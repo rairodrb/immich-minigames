@@ -1,27 +1,30 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom"
+import { Link, Navigate, useNavigate } from "react-router-dom"
 
 import { apiErrorMessage } from "../api/errors"
 import { Button } from "../games/shared/Button"
 import { AuthCard } from "./AuthCard"
 import { AuthField } from "./AuthField"
+import { useLinkSecret } from "./linkSecret"
 import { useAuth } from "./useAuth"
+import { useGoBack } from "../useGoBack"
 
 export function SignupPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const goBack = useGoBack("/")
   const { user, loading, register } = useAuth()
-  const [searchParams] = useSearchParams()
   const [email, setEmail] = useState("")
   const [username, setUsername] = useState("")
   const [fullName, setFullName] = useState("")
   const [password, setPassword] = useState("")
-  // Pre-filled from the admin-generated link's ?invite= query param (see
-  // admin/AdminInvitesSection.tsx) - still editable, so a code shared out-of-band (not via the
-  // link itself) can be pasted in directly too.
-  const [inviteCode, setInviteCode] = useState(searchParams.get("invite") ?? "")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  // Pre-filled from the admin-generated link's #invite= (see admin/AdminInvitesSection.tsx) -
+  // still editable, so a code shared out-of-band (not via the link itself) can be pasted in
+  // directly too.
+  const [inviteCode, setInviteCode] = useLinkSecret("invite")
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -29,6 +32,10 @@ export function SignupPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (password !== confirmPassword) {
+      setError(t("auth.error.passwordMismatch"))
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -39,7 +46,7 @@ export function SignupPage() {
         password,
         invite_code: inviteCode || undefined,
       })
-      navigate("/")
+      navigate("/", { replace: true })
     } catch (err) {
       setError(apiErrorMessage(err) ?? t("auth.error.generic"))
     } finally {
@@ -51,7 +58,7 @@ export function SignupPage() {
     <AuthCard
       title={t("auth.signup.title")}
       backLabel={t("common.back")}
-      onBack={() => navigate("/")}
+      onBack={goBack}
       footer={
         <>
           {t("auth.signup.hasAccount")}{" "}
@@ -63,7 +70,7 @@ export function SignupPage() {
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <AuthField
-          id="fullName"
+          name="fullName"
           type="text"
           label={t("auth.fields.fullName")}
           autoComplete="name"
@@ -72,7 +79,7 @@ export function SignupPage() {
           onChange={(e) => setFullName(e.target.value)}
         />
         <AuthField
-          id="username"
+          name="username"
           type="text"
           label={t("auth.fields.username")}
           autoComplete="username"
@@ -84,7 +91,7 @@ export function SignupPage() {
           onChange={(e) => setUsername(e.target.value)}
         />
         <AuthField
-          id="email"
+          name="email"
           type="email"
           label={t("auth.fields.email")}
           autoComplete="email"
@@ -93,7 +100,7 @@ export function SignupPage() {
           onChange={(e) => setEmail(e.target.value)}
         />
         <AuthField
-          id="password"
+          name="password"
           type="password"
           label={t("auth.fields.password")}
           autoComplete="new-password"
@@ -103,7 +110,18 @@ export function SignupPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
         <AuthField
-          id="inviteCode"
+          name="confirmPassword"
+          type="password"
+          label={t("auth.fields.confirmPassword")}
+          autoComplete="new-password"
+          required
+          value={confirmPassword}
+          onChange={(e) => {
+            setConfirmPassword(e.target.value)
+          }}
+        />
+        <AuthField
+          name="inviteCode"
           type="text"
           label={t("auth.signup.inviteCode")}
           // Not `required` - the very first account on a fresh install registers without one;

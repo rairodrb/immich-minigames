@@ -14,8 +14,7 @@ DEFAULT_LANGUAGE = "en"
 
 GAME_DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "more-or-less": {"en": "More or Less", "es": "More or Less", "fr": "Plus ou Moins", "de": "Mehr oder Weniger"},
-    "geoguessr": {"en": "Geoguessr", "es": "Geoguessr", "fr": "Geoguessr", "de": "Geoguessr"},
-    "dateguessr": {"en": "Dateguessr", "es": "Dateguessr", "fr": "Dateguessr", "de": "Dateguessr"},
+    "guessr": {"en": "Guessr", "es": "Guessr", "fr": "Guessr", "de": "Guessr"},
     "immichdle": {"en": "Immichdle", "es": "Immichdle", "fr": "Immichdle", "de": "Immichdle"},
     "whos-that-person": {
         "en": "Who's That Person",
@@ -131,9 +130,7 @@ def birthdays(language: str, entries: list[BirthdayEntry]) -> PushMessage:
 
 def album_anniversary(language: str, entries: list[AlbumAnniversaryEntry]) -> PushMessage:
     if len(entries) == 1:
-        body = _string(language, "album_anniversary_body_one").format(
-            name=entries[0].name, years=entries[0].years_ago
-        )
+        body = _string(language, "album_anniversary_body_one").format(name=entries[0].name, years=entries[0].years_ago)
     else:
         body = _string(language, "album_anniversary_body_many").format(count=len(entries))
     return PushMessage(_string(language, "album_anniversary_title"), body)

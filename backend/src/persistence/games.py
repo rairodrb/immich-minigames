@@ -24,11 +24,11 @@ from persistence.daily import DailyChallengeModel  # noqa: F401
 
 class GameModel(Base):
     __tablename__ = "games"
-    # Backs GamesService.get_personal_records's per-(user, game_type, mode) MAX(score) lookup.
+    # Backs GamesRepository.personal_records's per-(user, game_type, mode) MAX(score) lookup.
     __table_args__ = (
         Index("ix_games_user_type_mode", "user_id", "game_type", "mode"),
         # "One daily attempt per (challenge, player)" enforced at the DB level, not just in
-        # GamesService.create_daily_game. A plain UNIQUE(daily_challenge_id, user_id) is safe
+        # DailyGamesService.create_daily_game. A plain UNIQUE(daily_challenge_id, user_id) is safe
         # because user_id is never null - no anonymous NULL rows left to dodge the constraint.
         Index(
             "uq_games_daily",
@@ -49,14 +49,14 @@ class GameModel(Base):
     score: Mapped[int] = mapped_column(default=0)
     finished: Mapped[bool] = mapped_column(default=False)
     # Set when a new game of the same (user, game_type, mode) starts while this one was still
-    # unfinished (GamesService._abandon_active_games). Never becomes True at the same time finished
-    # does, so get_personal_records/get_leaderboard need no changes.
+    # unfinished (GamesRepository.abandon_active). Never becomes True at the same time finished
+    # does, so personal records and leaderboards need no extra filter for it.
     abandoned: Mapped[bool] = mapped_column(default=False)
-    # Set only for a game created through the daily flow (GamesService.create_daily_game),
+    # Set only for a game created through the daily flow (DailyGamesService.create_daily_game),
     # pointing at the shared challenge content it was instantiated from. NULL for every normal game
-    # - see GamesService's daily_challenge_id IS NULL filters on
-    # get_personal_records/get_leaderboard/get_current_game/_abandon_active_games (daily games live
-    # in a separate "world").
+    # - see GamesRepository's daily_challenge_id IS NULL filters on
+    # get_active/personal_records/leaderboard_rows/abandon_active (daily games live in a separate
+    # "world").
     daily_challenge_id: Mapped[UUID | None] = mapped_column(ForeignKey(f"{SCHEMA}.daily_challenges.id"), default=None)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

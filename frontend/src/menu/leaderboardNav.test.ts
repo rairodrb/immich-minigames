@@ -19,15 +19,15 @@ const catalog = [
     modes: [{ mode: "personAssets" }, { mode: "albumAssets" }],
   },
   {
-    gameType: "geoguessr",
-    gameTitleKey: "geoguessr.title",
-    modes: [{ mode: "distanceBetweenGuess" }],
+    gameType: "guessr",
+    gameTitleKey: "guessr.title",
+    modes: [{ mode: "geoguessr" }],
   },
 ] as unknown as CatalogGame[]
 
 const dailyTargets = [
   { gameType: "moreOrLess", mode: "personAssets" },
-  { gameType: "geoguessr", mode: "distanceBetweenGuess" },
+  { gameType: "guessr", mode: "geoguessr" },
 ]
 
 describe("cycleIndex", () => {
@@ -47,37 +47,41 @@ describe("cycleIndex", () => {
 describe("buildCategories", () => {
   it("puts daily first, then the catalog in menu order", () => {
     const ids = buildCategories(dailyTargets, catalog).map((c) => c.id)
-    expect(ids).toEqual([DAILY_CATEGORY, "moreOrLess", "geoguessr"])
+    expect(ids).toEqual([DAILY_CATEGORY, "moreOrLess", "guessr"])
   })
 
   it("omits daily entirely when no mode is in the rotation", () => {
     const ids = buildCategories([], catalog).map((c) => c.id)
-    expect(ids).toEqual(["moreOrLess", "geoguessr"])
+    expect(ids).toEqual(["moreOrLess", "guessr"])
   })
 })
 
 describe("withCurrentTarget", () => {
   it("keeps a target that is no longer in the rotation navigable", () => {
-    const current = { gameType: "timeline", mode: "arcade" }
+    const current = { gameType: "timeline", mode: "pictures" }
     expect(withCurrentTarget(dailyTargets, current)).toEqual([...dailyTargets, current])
   })
 
   it("leaves the list untouched when the target is already in it", () => {
-    expect(withCurrentTarget(dailyTargets, dailyTargets[0])).toBe(dailyTargets)
+    expect(withCurrentTarget(dailyTargets, dailyTargets[0]!)).toBe(dailyTargets)
   })
 })
 
 describe("leaderboardHref", () => {
   it("prefixes daily boards and carries their date", () => {
     expect(
-      leaderboardHref(DAILY_CATEGORY, { gameType: "timeline", mode: "arcade" }, "?date=2026-08-20"),
-    ).toBe("/daily/timeline/arcade/leaderboard?date=2026-08-20")
+      leaderboardHref(
+        DAILY_CATEGORY,
+        { gameType: "timeline", mode: "pictures" },
+        "?date=2026-08-20",
+      ),
+    ).toBe("/daily/timeline/pictures/leaderboard?date=2026-08-20")
   })
 
   it("never puts a date on a normal board", () => {
     expect(
-      leaderboardHref("timeline", { gameType: "timeline", mode: "arcade" }, "?date=2026-08-20"),
-    ).toBe("/timeline/arcade/leaderboard")
+      leaderboardHref("timeline", { gameType: "timeline", mode: "pictures" }, "?date=2026-08-20"),
+    ).toBe("/timeline/pictures/leaderboard")
   })
 })
 
@@ -96,12 +100,7 @@ describe("resolveNav", () => {
   })
 
   it("wraps the category ring from the last game back to daily", () => {
-    const nav = resolveNav(
-      categories,
-      "geoguessr",
-      { gameType: "geoguessr", mode: "distanceBetweenGuess" },
-      "",
-    )
+    const nav = resolveNav(categories, "guessr", { gameType: "guessr", mode: "geoguessr" }, "")
     expect(nav?.nextCategoryHref).toBe("/daily/moreOrLess/personAssets/leaderboard")
   })
 
@@ -109,7 +108,7 @@ describe("resolveNav", () => {
     const nav = resolveNav(
       categories,
       DAILY_CATEGORY,
-      { gameType: "geoguessr", mode: "distanceBetweenGuess" },
+      { gameType: "guessr", mode: "geoguessr" },
       "",
     )
     expect(nav?.nextCategoryHref).toBe("/moreOrLess/personAssets/leaderboard")
@@ -122,14 +121,12 @@ describe("resolveNav", () => {
       { gameType: "moreOrLess", mode: "personAssets" },
       "?date=2026-08-20",
     )
-    expect(nav?.nextModeHref).toBe(
-      "/daily/geoguessr/distanceBetweenGuess/leaderboard?date=2026-08-20",
-    )
+    expect(nav?.nextModeHref).toBe("/daily/guessr/geoguessr/leaderboard?date=2026-08-20")
     expect(nav?.nextCategoryHref).toBe("/moreOrLess/personAssets/leaderboard")
   })
 
   it("only names the game in the mode row for the daily category", () => {
-    expect(resolveNav(categories, DAILY_CATEGORY, dailyTargets[0], "")?.showGameInModeLabel).toBe(
+    expect(resolveNav(categories, DAILY_CATEGORY, dailyTargets[0]!, "")?.showGameInModeLabel).toBe(
       true,
     )
     expect(

@@ -6,8 +6,8 @@ import random
 from typing import Protocol
 from uuid import UUID
 
+from games.ports import ContentQueries
 from games.whos_that_person.round import HiddenFace
-from services.immich import ContentQueries
 
 
 class WhosThatPersonContent(Protocol):
@@ -48,7 +48,7 @@ class LiveContent:
         return faces[0].asset_id, [HiddenFace.of(f) for f in faces]
 
     def has_more(self, max_faces: int, exclude_asset_ids: frozenset[UUID]) -> bool:
-        # A real existence check (not pick_round() discarded, unlike this used to be) - see
+        # A real existence check rather than a pick_round() whose result is discarded - see
         # services/immich/faces.py's has_named_faces_asset: a plain LIMIT-1 query over the same
         # eligibility join, without the id-pivot sample or the second (per-asset faces) query
         # pick_round() itself needs. Same pattern games/timeline/content.py's LiveContent.has_more

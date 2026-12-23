@@ -13,7 +13,9 @@ describe("AssetCarousel", () => {
 
   it("clicking next reports index + 1, without touching its own state", () => {
     const onIndexChange = vi.fn()
-    render(<AssetCarousel assetIds={["a", "b", "c"]} alt="" index={0} onIndexChange={onIndexChange} />)
+    render(
+      <AssetCarousel assetIds={["a", "b", "c"]} alt="" index={0} onIndexChange={onIndexChange} />,
+    )
 
     fireEvent.click(screen.getByLabelText("common.nextPhoto"))
 
@@ -22,7 +24,9 @@ describe("AssetCarousel", () => {
 
   it("clicking prev reports index - 1", () => {
     const onIndexChange = vi.fn()
-    render(<AssetCarousel assetIds={["a", "b", "c"]} alt="" index={2} onIndexChange={onIndexChange} />)
+    render(
+      <AssetCarousel assetIds={["a", "b", "c"]} alt="" index={2} onIndexChange={onIndexChange} />,
+    )
 
     fireEvent.click(screen.getByLabelText("common.previousPhoto"))
 
@@ -56,7 +60,106 @@ describe("AssetCarousel", () => {
     )
     expect(screen.getByAltText("alt text")).toHaveAttribute("src", expect.stringContaining("a"))
 
-    rerender(<AssetCarousel assetIds={["a", "b"]} alt="alt text" index={1} onIndexChange={vi.fn()} />)
+    rerender(
+      <AssetCarousel assetIds={["a", "b"]} alt="alt text" index={1} onIndexChange={vi.fn()} />,
+    )
     expect(screen.getByAltText("alt text")).toHaveAttribute("src", expect.stringContaining("b"))
+  })
+
+  describe("arrow keys", () => {
+    function setup(index: number) {
+      const onIndexChange = vi.fn()
+      render(
+        <AssetCarousel
+          assetIds={["a", "b", "c"]}
+          alt="photo"
+          index={index}
+          onIndexChange={onIndexChange}
+        />,
+      )
+      return onIndexChange
+    }
+
+    it("move to the next and previous photo", () => {
+      const onIndexChange = setup(1)
+      fireEvent.keyDown(document.body, { key: "ArrowRight" })
+      expect(onIndexChange).toHaveBeenLastCalledWith(2)
+      fireEvent.keyDown(document.body, { key: "ArrowLeft" })
+      expect(onIndexChange).toHaveBeenLastCalledWith(0)
+    })
+
+    it("stop at the last photo", () => {
+      const onIndexChange = setup(2)
+      fireEvent.keyDown(document.body, { key: "ArrowRight" })
+      expect(onIndexChange).not.toHaveBeenCalled()
+    })
+
+    it("are left alone when another control used them or with a modifier", () => {
+      const onIndexChange = setup(1)
+      const ruler = document.createElement("div")
+      ruler.addEventListener("keydown", (e) => e.preventDefault())
+      document.body.append(ruler)
+      fireEvent.keyDown(ruler, { key: "ArrowRight" })
+      ruler.remove()
+      fireEvent.keyDown(document.body, { key: "ArrowLeft", altKey: true })
+      expect(onIndexChange).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("swipe", () => {
+    function setup() {
+      // jsdom has no pointer capture.
+      Element.prototype.setPointerCapture = vi.fn()
+      const onIndexChange = vi.fn()
+      render(
+        <AssetCarousel
+          assetIds={["a", "b", "c"]}
+          alt="photo"
+          index={1}
+          onIndexChange={onIndexChange}
+        />,
+      )
+      return { onIndexChange, photo: screen.getByAltText("photo") }
+    }
+
+    function drag(el: Element, dx: number, dy = 0, end = fireEvent.pointerUp) {
+      const to = { pointerId: 1, clientX: 200 + dx, clientY: 200 + dy }
+      fireEvent.pointerDown(el, { pointerId: 1, clientX: 200, clientY: 200 })
+      fireEvent.pointerMove(el, to)
+      end(el, to)
+    }
+
+    it("left goes to the next photo, right to the previous one", () => {
+      const { onIndexChange, photo } = setup()
+      drag(photo, -100)
+      expect(onIndexChange).toHaveBeenLastCalledWith(2)
+      drag(photo, 100)
+      expect(onIndexChange).toHaveBeenLastCalledWith(0)
+    })
+
+    it("ignores short, mostly vertical and cancelled drags", () => {
+      const { onIndexChange, photo } = setup()
+      drag(photo, -20)
+      drag(photo, -80, 100)
+      drag(photo, -100, 0, fireEvent.pointerCancel)
+      expect(onIndexChange).not.toHaveBeenCalled()
+    })
+
+    it("pans instead of changing photo while zoomed in", () => {
+      const { onIndexChange, photo } = setup()
+      fireEvent.wheel(photo, { deltaY: -500 })
+      drag(photo, -100)
+      expect(onIndexChange).not.toHaveBeenCalled()
+    })
+
+    it("ignores the finger left over from a pinch", () => {
+      const { onIndexChange, photo } = setup()
+      fireEvent.pointerDown(photo, { pointerId: 1, clientX: 200, clientY: 200 })
+      fireEvent.pointerDown(photo, { pointerId: 2, clientX: 300, clientY: 200 })
+      fireEvent.pointerUp(photo, { pointerId: 2, clientX: 300, clientY: 200 })
+      fireEvent.pointerMove(photo, { pointerId: 1, clientX: 50, clientY: 200 })
+      fireEvent.pointerUp(photo, { pointerId: 1, clientX: 50, clientY: 200 })
+      expect(onIndexChange).not.toHaveBeenCalled()
+    })
   })
 })

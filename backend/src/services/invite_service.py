@@ -12,18 +12,22 @@ from uuid import UUID
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from audit import audit
+from app_errors import InvalidInputError, NotFoundError
+from observability.audit import audit
 from persistence.invites import InviteModel
 
 _DEFAULT_TTL = timedelta(days=7)
+# Much shorter than an invite's: a reset link is a credential for an existing account, and it only
+# needs to survive the admin handing it over to the user out of band, not a week of sitting around.
+PASSWORD_RESET_TTL = timedelta(hours=24)
 
 
-class InvalidInviteError(Exception):
-    pass
+class InvalidInviteError(InvalidInputError):
+    code = "invalid_invite"
 
 
-class InviteNotFoundError(Exception):
-    pass
+class InviteNotFoundError(NotFoundError):
+    code = "invite_not_found"
 
 
 def _hash_token(token: str) -> str:
@@ -35,10 +39,17 @@ class InviteService:
         self._session = session
 
     def create_invite(
-        self, kind: str, user_id: UUID | None = None, ttl: timedelta = _DEFAULT_TTL
+        self, kind: str, user_id: UUID | None = None, ttl: timedelta | None = None
     ) -> tuple[InviteModel, str]:
         """Returns the persisted row and the plain token - the only place that plain value is ever
-        available. The caller shows it to the admin once; it can't be recovered afterward."""
+        available. The caller shows it to the admin once; it can't be recovered afterward.
+
+        A new password reset supersedes any still-pending one for the same account - only the
+        most recently issued link works."""
+        if ttl is None:
+            ttl = PASSWORD_RESET_TTL if kind == "password_reset" else _DEFAULT_TTL
+        if kind == "password_reset" and user_id is not None:
+            self.discard_pending_password_resets(user_id)
         token = secrets.token_urlsafe(32)
         invite = InviteModel(
             token_hash=_hash_token(token),
@@ -77,9 +88,23 @@ class InviteService:
         self._session.flush()
         return self._session.get(InviteModel, invite_id)
 
+    def discard_pending_password_resets(self, user_id: UUID) -> None:
+        """Deletes every unused password-reset token of this account - called whenever its
+        password changes (by any route) or a new reset is issued, so an older link can't be used
+        after the fact. Used ones are kept (admin-visible history, same as revoke_invite). Only
+        flushes; the caller's own commit makes it stick, together with the change that caused it."""
+        self._session.execute(
+            sa.delete(InviteModel).where(
+                InviteModel.kind == "password_reset",
+                InviteModel.user_id == user_id,
+                InviteModel.used_at.is_(None),
+            )
+        )
+        self._session.flush()
+
     def list_invites(self, kind: str, *, offset: int = 0, limit: int = 5) -> list[InviteModel]:
-        # Paginated (roadmap infinite-scroll UI, see api/admin_invites_api.py) - offset/limit, same
-        # convention as AuthService.list_users/ImmichService.search_persons.
+        # Paginated (the admin page's infinite-scroll list, see api/admin_invites_api.py) -
+        # offset/limit, same convention as AuthService.list_users/ImmichService.search_persons.
         stmt = (
             sa.select(InviteModel)
             .where(InviteModel.kind == kind)

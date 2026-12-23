@@ -9,7 +9,7 @@ import { ImmichLink } from "../shared/ImmichLink"
 import { ReportMenuItem } from "../shared/ReportMenuItem"
 import { PersonAvatar } from "../shared/PersonAvatar"
 import { formatBirthDate } from "./birthDate"
-import { MODE_CONFIG } from "./modeConfig"
+import { modeConfigFor } from "./modeConfig"
 
 type ChainVariant = "neutral" | "correct" | "incorrect"
 
@@ -36,13 +36,14 @@ const COUNT_COLOR_CLASS: Record<ChainVariant, string> = {
 // URL) is dropped first: its candidate never got a score, so it can't take a place in the chain.
 function buildChain(rounds: MoreOrLessRoundOut[]): ChainEntry[] {
   const answered = rounds.filter((r) => r.candidate_value !== null)
-  if (answered.length === 0) return []
+  const first = answered[0]
+  if (!first) return []
 
   const chain: ChainEntry[] = [
     {
-      id: answered[0].reference_id,
-      name: answered[0].reference_name,
-      value: answered[0].reference_value,
+      id: first.reference_id,
+      name: first.reference_name,
+      value: first.reference_value,
       variant: "neutral",
     },
   ]
@@ -60,7 +61,7 @@ function buildChain(rounds: MoreOrLessRoundOut[]): ChainEntry[] {
 export function MoreOrLessRounds({ game }: RoundsComponentProps) {
   const { i18n } = useTranslation()
   const { mode = Mode.PersonAssets } = useParams<{ mode: string }>()
-  const config = MODE_CONFIG[mode] ?? MODE_CONFIG[Mode.PersonAssets]
+  const config = modeConfigFor(mode)
   const rounds = game.rounds.filter(
     (r): r is MoreOrLessRoundOut => r.game_type === GameType.MoreOrLess,
   )
@@ -73,7 +74,7 @@ export function MoreOrLessRounds({ game }: RoundsComponentProps) {
           key={`${entry.id}-${index}`}
           className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2 shadow-card"
         >
-          <PersonAvatar src={config.thumbnailUrl(entry.id)} alt="" />
+          <PersonAvatar src={config.thumbnailUrl(entry.id, "thumbnail")} alt="" />
           <span className="line-clamp-2 min-w-0 flex-1 font-semibold text-ink">{entry.name}</span>
           <span className={`flex-none font-mono font-bold ${COUNT_COLOR_CLASS[entry.variant]}`}>
             {config.valueKind === "date"

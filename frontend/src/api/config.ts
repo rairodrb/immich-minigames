@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 
 import { apiClient } from "./client"
+import { queryKeys } from "./queryClient"
 import type { ConfigOut } from "./types/config"
 
 export async function getConfig(): Promise<ConfigOut> {
@@ -40,39 +41,24 @@ function linksFromBaseUrl(baseUrl: string): ImmichLinks {
   }
 }
 
-// Module-scope cache (not a React Context - only the rounds review view needs this, so a global
-// provider would be overkill) shared by every ImmichLink instance on a page, so mounting several at
-// once (e.g. one per row of the Immichdle table) still fires exactly one /config request.
-let cached: ImmichLinks | null | undefined
-let inFlight: Promise<ImmichLinks | null> | null = null
-
-function fetchLinks(): Promise<ImmichLinks | null> {
-  if (!inFlight) {
-    inFlight = getConfig()
-      .then((config) => {
-        cached = config.immich_external_url ? linksFromBaseUrl(config.immich_external_url) : null
-        return cached
-      })
-      .catch(() => {
-        // Only reset inFlight here, not cached: cached staying undefined (instead of being set to
-        // null, "confirmed unconfigured") is what lets the next mount retry instead of a transient
-        // /config failure disabling every Immich link for the rest of the tab's session.
-        inFlight = null
-        return null
-      })
-  }
-  return inFlight
+// Module-level so its identity is stable, which is what lets the query memoize the derived links
+// instead of rebuilding them on every render.
+function selectLinks(config: ConfigOut): ImmichLinks | null {
+  return config.immich_external_url ? linksFromBaseUrl(config.immich_external_url) : null
 }
 
-// null both while loading and when Immich isn't configured - both cases mean "render nothing",
+// null both while loading, on failure and when Immich isn't configured - all mean "render nothing",
 // which is exactly what ImmichLink.tsx does with this, so no caller needs its own conditional.
+//
+// Every ImmichLink on a page shares the one query, so mounting several at once (one per row of the
+// Immichdle table) still fires a single /config request, and it's fetched once per tab session. A
+// failure isn't remembered as "unconfigured": the next mount simply asks again.
 export function useImmichLinks(): ImmichLinks | null {
-  const [links, setLinks] = useState<ImmichLinks | null>(cached ?? null)
-
-  useEffect(() => {
-    if (cached !== undefined) return
-    fetchLinks().then(setLinks)
-  }, [])
-
-  return links
+  const { data } = useQuery({
+    queryKey: queryKeys.config,
+    queryFn: getConfig,
+    staleTime: Infinity,
+    select: selectLinks,
+  })
+  return data ?? null
 }

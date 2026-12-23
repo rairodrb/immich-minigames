@@ -11,6 +11,7 @@ import type {
 import type { LeaderboardOut, LeaderboardWindow } from "./types/leaderboard"
 import type { PersonSearchOut } from "./types/persons"
 import type { GameRecordsOut } from "./types/records"
+import { path } from "./path"
 
 export async function createGame(type: string, mode: string): Promise<GameOut> {
   const body: CreateGameIn = { type, mode }
@@ -19,7 +20,7 @@ export async function createGame(type: string, mode: string): Promise<GameOut> {
 }
 
 export async function getGame(id: string): Promise<GameOut> {
-  const { data } = await apiClient.get<GameOut>(`/games/${id}`)
+  const { data } = await apiClient.get<GameOut>(path`/games/${id}`)
   return data
 }
 
@@ -38,10 +39,6 @@ export async function getRecentGames(): Promise<RecentGamesOut["games"]> {
   return data.games
 }
 
-// Shared with games/shared/useGameSession.ts, which optimistically updates the same cache entry
-// when a finished (non-daily) game beats the account's stored best.
-export const GAME_RECORDS_KEY = "game-records"
-
 // Personal-best score per (game_type, mode) - shown in the main menu - see
 // backend/src/api/api.py's get_game_records.
 export async function getGameRecords(): Promise<GameRecordsOut> {
@@ -56,21 +53,27 @@ export async function getLeaderboard(
   mode: string,
   window: LeaderboardWindow,
 ): Promise<LeaderboardOut> {
-  const { data } = await apiClient.get<LeaderboardOut>(`/games/${gameType}/${mode}/leaderboard`, {
-    params: { window },
-  })
+  const { data } = await apiClient.get<LeaderboardOut>(
+    path`/games/${gameType}/${mode}/leaderboard`,
+    {
+      params: { window },
+    },
+  )
   return data
 }
 
 // One endpoint for every game's guess - which body shape is valid is fixed by the game's type/mode
 // server-side (see backend/src/api/dto/common.py's parse_guess), so callers just pass the body for
-// their game. Replaces the former per-game playRound/playGeoguessrRound/playDateguessrRound trio.
+// their game.
 export async function playRound(
   gameId: string,
   roundId: string,
   body: PlayRoundIn,
 ): Promise<PlayRoundOut> {
-  const { data } = await apiClient.post<PlayRoundOut>(`/games/${gameId}/rounds/${roundId}`, body)
+  const { data } = await apiClient.post<PlayRoundOut>(
+    path`/games/${gameId}/rounds/${roundId}`,
+    body,
+  )
   return data
 }
 
@@ -87,7 +90,7 @@ export async function searchPersons(
 }
 
 // Word-prefix match on album names - see backend/src/services/immich/albums.py's search_albums.
-// Albumdle's guess-input autocomplete (roadmap #14) - mirrors searchPersons above exactly.
+// Albumdle's guess-input autocomplete - mirrors searchPersons above exactly.
 export async function searchAlbums(
   query: string,
   opts?: { offset?: number; limit?: number },
@@ -101,16 +104,27 @@ export async function searchAlbums(
 // Relative path - same-origin in prod, proxied by Vite in dev (see vite.config.ts) - the backend
 // proxies these bytes from Immich's own REST API (see docs/ARCHITECTURE/IMMICH.md).
 export function personThumbnailUrl(personId: string): string {
-  return `/api/v1/people/${personId}/thumbnail`
+  return path`/api/v1/people/${personId}/thumbnail`
 }
 
-export function assetThumbnailUrl(assetId: string): string {
-  return `/api/v1/assets/${assetId}/thumbnail`
+// Which of Immich's two derivatives to fetch: "thumbnail" (~250px) for anything at most ~130 CSS
+// px (avatars, list rows, small cards), "preview" (~1440px) for anything larger or fullscreen. A
+// person thumbnail has no such choice - it's always Immich's own small face crop.
+export type ThumbnailSize = "thumbnail" | "preview"
+
+// "preview" is the backend's default, so it's left out of the URL - keeps those URLs identical to
+// what browsers already have cached.
+function withSize(base: string, size: ThumbnailSize): string {
+  return size === "preview" ? base : `${base}?size=${size}`
+}
+
+export function assetThumbnailUrl(assetId: string, size: ThumbnailSize = "preview"): string {
+  return withSize(path`/api/v1/assets/${assetId}/thumbnail`, size)
 }
 
 // An album has no thumbnail of its own - the backend resolves its cover asset and proxies that
 // asset's thumbnail (see backend/src/api/api.py's album thumbnail route). Used by MoreOrLess's
 // albumAssets mode.
-export function albumThumbnailUrl(albumId: string): string {
-  return `/api/v1/albums/${albumId}/thumbnail`
+export function albumThumbnailUrl(albumId: string, size: ThumbnailSize = "preview"): string {
+  return withSize(path`/api/v1/albums/${albumId}/thumbnail`, size)
 }

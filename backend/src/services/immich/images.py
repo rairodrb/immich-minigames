@@ -16,32 +16,43 @@ def _get_http_client() -> httpx.Client:
     return httpx.Client(timeout=10.0)
 
 
-def get_asset_thumbnail(settings: Settings, asset_id: UUID, size: str = "preview") -> tuple[bytes, str]:
-    """Fetches an asset's image bytes via Immich's REST API. `size="preview"` (~1440px JPEG
-    derivative) rather than the default `thumbnail` (~250px, too small for fullscreen) or
-    `original` (may be HEIC/RAW/video, not safely renderable in a browser <img>).
+class ImageClient:
+    """Thumbnail bytes from Immich's REST API, mixed into ImmichService."""
 
-    Raises httpx.HTTPStatusError (e.g. 404 - no thumbnail, 401 - bad IMMICH_API_KEY) or
-    httpx.RequestError (Immich unreachable/timed out) - see api/api.py for how each maps to a
-    response."""
-    response = _get_http_client().get(
-        f"{settings.immich_server_url}/api/assets/{asset_id}/thumbnail",
-        params={"size": size},
-        headers={"x-api-key": settings.immich_api_key},
-    )
-    response.raise_for_status()
-    return response.content, response.headers.get("content-type", "image/jpeg")
+    _settings: Settings
 
+    def _open_stream(self, path: str, params: dict[str, str], if_none_match: str | None) -> httpx.Response:
+        """Sends the GET and returns as soon as the headers are in - the body is left unread on the
+        open response, for the caller to stream and then close (`.close()`, owned by the caller once
+        this returns). `if_none_match` is forwarded as-is: Immich answers its own ETag validators with a
+        bodyless 304, so a browser revalidating a thumbnail it already has costs no image transfer.
 
-def get_person_thumbnail(settings: Settings, person_id: UUID) -> tuple[bytes, str]:
-    """Fetches a person's face thumbnail via Immich's REST API. Returns (image bytes, content-type).
+        Raises httpx.HTTPStatusError for any 4xx/5xx (e.g. 404 - no thumbnail, 401 - bad
+        IMMICH_API_KEY), with the response already closed, or httpx.RequestError (Immich
+        unreachable/timed out) - see api/media_api.py for how each maps to a response. A 304 is returned, not
+        raised."""
+        headers = {"x-api-key": self._settings.immich_api_key}
+        if if_none_match is not None:
+            headers["If-None-Match"] = if_none_match
+        client = _get_http_client()
+        request = client.build_request(
+            "GET", f"{self._settings.immich_server_url}{path}", params=params, headers=headers
+        )
+        response = client.send(request, stream=True)
+        if response.is_error:
+            response.close()
+            response.raise_for_status()
+        return response
 
-    Raises httpx.HTTPStatusError (e.g. 404 - no thumbnail, 401 - bad IMMICH_API_KEY) or
-    httpx.RequestError (Immich unreachable/timed out) - see api/api.py for how each maps to a
-    response."""
-    response = _get_http_client().get(
-        f"{settings.immich_server_url}/api/people/{person_id}/thumbnail",
-        headers={"x-api-key": settings.immich_api_key},
-    )
-    response.raise_for_status()
-    return response.content, response.headers.get("content-type", "image/jpeg")
+    def get_asset_thumbnail(
+        self, asset_id: UUID, size: str = "preview", *, if_none_match: str | None = None
+    ) -> httpx.Response:
+        """An asset's image, as an open streaming response (see _open_stream). `size` is one of Immich's
+        JPEG/WebP derivatives - "preview" (~1440px, the default, for anything large or fullscreen) or
+        "thumbnail" (~250px, for small UI) - never `original` (may be HEIC/RAW/video, not safely
+        renderable in a browser <img>)."""
+        return self._open_stream(f"/api/assets/{asset_id}/thumbnail", {"size": size}, if_none_match)
+
+    def get_person_thumbnail(self, person_id: UUID, *, if_none_match: str | None = None) -> httpx.Response:
+        """A person's face crop, as an open streaming response (see _open_stream)."""
+        return self._open_stream(f"/api/people/{person_id}/thumbnail", {}, if_none_match)

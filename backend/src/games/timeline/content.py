@@ -1,32 +1,28 @@
-"""The single point of variation between a normal Timeline game and a daily one -
-live Immich queries (LiveContent below) vs. a frozen daily spec (games/timeline/daily.py's
-ScriptedContent). games/timeline/game.py's TimelineGame never knows which."""
+"""Where Timeline's cards come from: live Immich queries (LiveContent, one subclass per mode -
+pictures.py, persons.py) vs. a frozen daily spec (games/timeline/daily.py's ScriptedContent).
+games/timeline/game.py's TimelineGame never knows which."""
 
+from abc import ABC, abstractmethod
 from datetime import date
-from typing import Protocol
+from typing import ClassVar, Protocol
 from uuid import UUID
 
-from domain.asset import Asset
+from games.ports import ContentQueries
 from games.shared.picking import pick_spread_asset
-from services.immich import ContentQueries
+from games.timeline.round import CardSnapshot
 
-# How many random photos to sample when looking for one far enough from every card already on the
-# board - see games/shared/picking.py's pick_spread_asset. Same role as Dateguessr's homonymous
-# constant.
+# How many random cards to sample when looking for one far enough from every card already on the
+# board - see games/shared/picking.py's pick_spread_asset.
 _CANDIDATE_SAMPLE_SIZE = 10
 
 
 class TimelineContent(Protocol):
-    """The single point of variation between a normal Timeline game and a daily one -
-    live Immich queries (LiveContent below) vs. a frozen daily spec (games/timeline/daily.py's
-    ScriptedContent). The game engine below never knows which."""
-
     def pick_card(
         self, exclude_ids: frozenset[UUID], board_dates: list[date], *, min_separation_days: int
-    ) -> Asset | None:
+    ) -> CardSnapshot | None:
         """The next card to draw, excluding `exclude_ids` and preferring one at least
         `min_separation_days` from every date already on the board (see games/shared/picking.py's
-        pick_spread_asset) - None when no eligible asset is left."""
+        pick_spread_asset) - None when no eligible card is left."""
         ...
 
     def has_more(self, exclude_ids: frozenset[UUID]) -> bool:
@@ -36,29 +32,32 @@ class TimelineContent(Protocol):
         ...
 
 
-class LiveContent:
-    """Normal-play TimelineContent - samples eligible photos straight from Immich."""
+class LiveContent(ABC):
+    """Normal play - samples eligible cards straight from Immich."""
+
+    # Whether a daily that runs out of cards before its chain_length is fine as it is, rather than a
+    # sign that there isn't enough content.
+    daily_may_run_short: ClassVar[bool] = False
 
     def __init__(self, immich_service: ContentQueries) -> None:
         self._immich_service = immich_service
 
-    def _query_assets(self, exclude_ids: frozenset[UUID], *, limit: int, randomize: bool) -> list[Asset]:
-        return self._immich_service.get_assets(
-            media_type="photo", randomize=randomize, limit=limit, exclude_ids=exclude_ids
-        )
+    @abstractmethod
+    def _query_cards(self, exclude_ids: frozenset[UUID], *, limit: int, randomize: bool) -> list[CardSnapshot]:
+        """Everything this mode can deal as a card."""
 
     @staticmethod
-    def _separation(candidate: Asset, board_date: date) -> float:
-        return abs((candidate.local_date - board_date).days)
+    def _separation(candidate: CardSnapshot, board_date: date) -> float:
+        return abs((candidate.date - board_date).days)
 
     def pick_card(
         self, exclude_ids: frozenset[UUID], board_dates: list[date], *, min_separation_days: int
-    ) -> Asset | None:
-        candidates = self._query_assets(exclude_ids, limit=_CANDIDATE_SAMPLE_SIZE, randomize=True)
+    ) -> CardSnapshot | None:
+        candidates = self._query_cards(exclude_ids, limit=_CANDIDATE_SAMPLE_SIZE, randomize=True)
         return pick_spread_asset(candidates, board_dates, self._separation, min_separation_days)
 
     def has_more(self, exclude_ids: frozenset[UUID]) -> bool:
         # Cheap existence check - pick_card()'s separation-aware pick always succeeds as long as the
         # candidate pool isn't empty (see pick_spread_asset's fallback), so this is consistent with
         # it without needing to sample _CANDIDATE_SAMPLE_SIZE rows twice.
-        return bool(self._query_assets(exclude_ids, limit=1, randomize=False))
+        return bool(self._query_cards(exclude_ids, limit=1, randomize=False))

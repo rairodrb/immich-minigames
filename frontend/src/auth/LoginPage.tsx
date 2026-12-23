@@ -1,18 +1,21 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { Link, Navigate, useNavigate } from "react-router-dom"
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom"
 
 import { apiErrorMessage } from "../api/errors"
 import { Button } from "../games/shared/Button"
 import { AuthCard } from "./AuthCard"
 import { AuthField } from "./AuthField"
-import { consumePendingRedirectFrom } from "./pendingRedirect"
+import { loginRedirectTarget } from "./loginRedirect"
 import { useAuth } from "./useAuth"
+import { useGoBack } from "../useGoBack"
 
 export function LoginPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const goBack = useGoBack("/")
+  const location = useLocation()
   const { user, loading, login } = useAuth()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -27,11 +30,9 @@ export function LoginPage() {
     setError(null)
     try {
       await login({ email, password })
-      // A session that expired mid-use lands the user back where they were (the
-      // 401 interceptor in AuthProvider.tsx sets this via pendingRedirect.ts), otherwise the main
-      // menu rather than their profile.
-      const from = consumePendingRedirectFrom()
-      navigate(from ?? "/", { replace: true })
+      // Back to the page RequireAuth.tsx redirected from (a session that expired mid-use, or a
+      // link opened while logged out), otherwise the main menu rather than their profile.
+      navigate(loginRedirectTarget(location.state), { replace: true })
     } catch (err) {
       setError(apiErrorMessage(err) ?? t("auth.error.generic"))
     } finally {
@@ -43,7 +44,7 @@ export function LoginPage() {
     <AuthCard
       title={t("auth.login.title")}
       backLabel={t("common.back")}
-      onBack={() => navigate("/")}
+      onBack={goBack}
       footer={
         <>
           {t("auth.login.noAccount")}{" "}
@@ -55,7 +56,7 @@ export function LoginPage() {
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <AuthField
-          id="email"
+          name="email"
           type="email"
           label={t("auth.fields.email")}
           autoComplete="email"
@@ -64,7 +65,7 @@ export function LoginPage() {
           onChange={(e) => setEmail(e.target.value)}
         />
         <AuthField
-          id="password"
+          name="password"
           type="password"
           label={t("auth.fields.password")}
           autoComplete="current-password"

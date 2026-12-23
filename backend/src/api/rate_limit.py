@@ -3,25 +3,24 @@ Limiter/one counter store for the whole app (storage_uri from config.py, "memory
 Imported both by main.py (to wire the middleware/exception handler) and the route modules that
 decorate their own endpoints with it.
 
-Keyed by session-or-IP (session_or_ip_key below), not a trusted proxy header: this app assumes
-nothing about what's in front of it (bare `docker compose up`, behind Caddy/Nginx/Cloudflare
-Tunnel, whatever) - an X-Real-IP-trusting key function would need per-deployment config to stay
-correct, and silently under-protect (or over-throttle a shared IP) when that assumption doesn't
-hold."""
+Keyed by session-or-IP (session_or_ip_key below). The IP is `request.client.host`, never a header
+read here: which proxy to believe is deployment config, not code. uvicorn's own proxy-headers
+support (its FORWARDED_ALLOW_IPS env var, default 127.0.0.1 only) rewrites `request.client` from
+X-Forwarded-For when the direct peer is trusted - docker-compose.app.yml trusts the frontend's
+nginx, which resolves the real client itself (its TRUSTED_PROXIES setting, for an outer reverse
+proxy) and overwrites that header with it."""
 
 import time
 
-import jwt
 from fastapi import HTTPException, Request
 from limits import RateLimitItem, parse
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-from audit import audit
+from api.session_cookie import SESSION_COOKIE_NAME
 from config import get_settings
-
-_COOKIE_NAME = "access_token"
-_JWT_ALGORITHM = "HS256"
+from observability.audit import audit
+from services.auth_service import decode_session_token
 
 
 def session_or_ip_key(request: Request) -> str:
@@ -31,25 +30,24 @@ def session_or_ip_key(request: Request) -> str:
     round-trip - this is a rate-limit *counting* key, not an auth decision (api/auth_middleware.py
     owns that), so a token that's technically been revoked (password changed on another device)
     still counting toward its own account's budget is fine - it's still the same account."""
-    token = request.cookies.get(_COOKIE_NAME)
-    if token is not None:
-        try:
-            payload = jwt.decode(token, get_settings().jwt_secret, algorithms=[_JWT_ALGORITHM])
-            return f"user:{payload['sub']}"
-        except (jwt.InvalidTokenError, KeyError):
-            pass
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    if token is not None and (claims := decode_session_token(token, get_settings().jwt_secret)) is not None:
+        return f"user:{claims.user_id}"
     return get_remote_address(request)
 
 
 limiter = Limiter(key_func=session_or_ip_key, storage_uri=get_settings().rate_limit_storage_uri)
 
-# create_game and play_round both run the same ORDER BY random() asset/person query per call (see
+# create_game and play_round both run a random asset/person sampling query per call (see
 # ImmichService) - play_round via BaseGame.create_next_round when starting the next round.
 GAME_ACTION_LIMIT = "30/minute"
 # /persons/search - ILIKE + translate() over the full `person` table.
 SEARCH_LIMIT = "60/minute"
-# Both thumbnail proxies - each also makes a real outbound HTTP call to Immich.
-THUMBNAIL_LIMIT = "60/minute"
+# Both thumbnail proxies - each also makes a real outbound HTTP call to Immich. Generous because a
+# single legitimate screen can load many at once (Timeline's round review shows every card on the
+# board). The frontend retries a failed thumbnail only twice, with a 1 s / 3 s backoff, so a 429
+# that outlasts that still ends as a broken image until the player taps retry.
+THUMBNAIL_LIMIT = "300/minute"
 # POST /reports - a player flagging bad metadata; cheap (a single INSERT) but still bounded like
 # every other write endpoint.
 REPORT_LIMIT = "20/minute"

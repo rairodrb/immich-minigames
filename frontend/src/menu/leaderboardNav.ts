@@ -1,11 +1,10 @@
+import { useQuery } from "@tanstack/react-query"
 import { useMemo } from "react"
 
 import { getDailyStatus } from "../api/daily"
-import { useLiveQuery } from "../api/queryCache"
-import type { DailyStatusOut } from "../api/types/daily"
+import { queryKeys } from "../api/queryClient"
 import type { CatalogGame } from "../games/catalog"
 import { GAME_CATALOG } from "../games/catalog"
-import { DAILY_STATUS_KEY } from "../games/shared/useGameSession"
 
 // Shared navigation model behind the [‹] game [›] / [‹] mode [›] rows on both leaderboard pages
 // (menu/LeaderboardPage.tsx and menu/DailyLeaderboardPage.tsx).
@@ -101,20 +100,23 @@ export function resolveNav(
   dailySearch: string,
 ): LeaderboardNav | null {
   const categoryIndex = categories.findIndex((c) => c.id === categoryId)
-  if (categoryIndex < 0) return null
   const category = categories[categoryIndex]
+  if (!category) return null
   const modeIndex = category.targets.findIndex((t) => sameTarget(t, current))
   if (modeIndex < 0) return null
 
   const categoryAt = (delta: number) => {
     const next = categories[cycleIndex(categories.length, categoryIndex, delta)]
-    // Crossing categories always lands on the destination's first mode.
-    return leaderboardHref(next.id, next.targets[0], next.id === DAILY_CATEGORY ? dailySearch : "")
+    // Crossing categories always lands on the destination's first mode. A category with no modes
+    // has nowhere to land, so the arrow stays on the current board.
+    const firstTarget = next?.targets[0]
+    if (!next || !firstTarget) return leaderboardHref(category.id, current, dailySearch)
+    return leaderboardHref(next.id, firstTarget, next.id === DAILY_CATEGORY ? dailySearch : "")
   }
   const modeAt = (delta: number) =>
     leaderboardHref(
       category.id,
-      category.targets[cycleIndex(category.targets.length, modeIndex, delta)],
+      category.targets[cycleIndex(category.targets.length, modeIndex, delta)] ?? current,
       dailySearch,
     )
 
@@ -140,8 +142,10 @@ export function useLeaderboardNav(
   mode: string,
   dailySearch = "",
 ): LeaderboardNav | null {
-  const { state } = useLiveQuery<DailyStatusOut>(DAILY_STATUS_KEY, getDailyStatus)
-  const dailyStatus = state.status === "loading" ? undefined : state.value
+  const { data: dailyStatus } = useQuery({
+    queryKey: queryKeys.dailyStatus,
+    queryFn: getDailyStatus,
+  })
 
   return useMemo(() => {
     const current = { gameType, mode }

@@ -10,7 +10,6 @@ from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
-from domain.asset import Asset
 from games.base import BaseRound
 from games.shared.serialization import DictCodec
 
@@ -21,15 +20,12 @@ TOLERANCE_DAYS = 1
 class CardSnapshot(DictCodec):
     """A card's id/date frozen at the moment it was drawn - not a live query result, so a round's
     board/answer stay stable even if the underlying Immich data changes later (same rationale as
-    Dateguessr's AssetSnapshot)."""
+    Dateguessr's DateSnapshot)."""
 
     id: UUID
     date: date
-
-    @classmethod
-    def of(cls, asset: Asset) -> "CardSnapshot":
-        # Local calendar day, not the UTC day of file_created_at - see domain/asset.py's local_date.
-        return cls(id=asset.id, date=asset.local_date)
+    # Set when the card is a person, who is shown by name; None for a photo.
+    name: str | None = None
 
 
 class TimelineRound(BaseRound):

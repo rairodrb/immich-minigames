@@ -51,7 +51,10 @@ describe("detectMobilePlatform", () => {
 
 describe("androidIntentUrl", () => {
   it("keeps the deep link's host and query while carrying the web URL as the fallback", () => {
-    const url = androidIntentUrl("immich://asset?id=abc-123", "https://photos.example.com/photos/abc-123")
+    const url = androidIntentUrl(
+      "immich://asset?id=abc-123",
+      "https://photos.example.com/photos/abc-123",
+    )
     expect(url).toBe(
       "intent://asset?id=abc-123#Intent;scheme=immich;package=app.alextran.immich;" +
         "S.browser_fallback_url=https%3A%2F%2Fphotos.example.com%2Fphotos%2Fabc-123;end",

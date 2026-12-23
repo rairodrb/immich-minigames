@@ -1,12 +1,19 @@
-import { useCallback, useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { useState } from "react"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { cancelEmbeddingJob, getEmbeddingWorkerStatus, startEmbeddingJob } from "../api/admin"
 import { apiErrorMessage } from "../api/errors"
+import { queryKeys, setQueryDataNow } from "../api/queryClient"
 import type { EmbeddingEntity, EmbeddingScope, EmbeddingWorkersStatusOut } from "../api/types/admin"
 import { Button } from "../games/shared/Button"
-import { coverageLabel, isJobRunning, jobProgressLabel, jobProgressPercent } from "./embeddingWorkerFormat"
+import {
+  coverageLabel,
+  isJobRunning,
+  jobProgressLabel,
+  jobProgressPercent,
+} from "./embeddingWorkerFormat"
 
 function EntityBlock({
   title,
@@ -31,10 +38,20 @@ function EntityBlock({
         <span className="text-sm text-muted">{coverage}</span>
       </div>
       <div className="mt-3 flex gap-3">
-        <Button variant="secondary" className="flex-1 py-2" onClick={onProcessMissing} disabled={disabled}>
+        <Button
+          variant="secondary"
+          className="flex-1 py-2"
+          onClick={onProcessMissing}
+          disabled={disabled}
+        >
           {t("admin.workers.processMissing")}
         </Button>
-        <Button variant="secondary" className="flex-1 py-2" onClick={onReprocessAll} disabled={disabled}>
+        <Button
+          variant="secondary"
+          className="flex-1 py-2"
+          onClick={onReprocessAll}
+          disabled={disabled}
+        >
           {t("admin.workers.reprocessAll")}
         </Button>
       </div>
@@ -49,42 +66,30 @@ function EntityBlock({
 // at a time, see services/embedding_jobs.py, so all four buttons disable together rather than
 // per-block).
 //
-// Deliberately doesn't use api/queryCache.ts's useLiveQuery: that cache's whole model is "show
-// what's cached, always re-fetch when something asks again" - it has no notion of a recurring
-// interval. This panel needs to repoll roughly every second while a job is running to drive its
-// progress bar, a different shape of problem, so it's a plain local useEffect + setInterval
-// instead - torn down (not just skipped) the moment the job stops running, rather than left
-// polling forever in the background.
+// Repolls roughly every second while a job is running, to drive its progress bar, and stops the
+// moment it isn't - rather than polling forever in the background. A poll never overlaps the
+// previous one still in flight, so an older status can't land after a newer one.
+function pollWhileRunning(query: { state: { data?: EmbeddingWorkersStatusOut } }): number | false {
+  return isJobRunning(query.state.data?.job ?? null) ? 1000 : false
+}
+
 export function AdminWorkersSection() {
   const { t } = useTranslation()
-  const [status, setStatus] = useState<EmbeddingWorkersStatusOut | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const statusQuery = useQuery({
+    queryKey: queryKeys.adminWorkers,
+    queryFn: getEmbeddingWorkerStatus,
+    refetchInterval: pollWhileRunning,
+  })
+  const status = statusQuery.data
+  const loadError = statusQuery.error
+    ? (apiErrorMessage(statusQuery.error) ?? t("auth.error.generic"))
+    : null
   const [actionError, setActionError] = useState<string | null>(null)
   const [includeIneligible, setIncludeIneligible] = useState(false)
   const [starting, setStarting] = useState(false)
   const [cancelling, setCancelling] = useState(false)
 
-  const refresh = useCallback(async () => {
-    try {
-      const next = await getEmbeddingWorkerStatus()
-      setStatus(next)
-      setLoadError(null)
-    } catch (err) {
-      setLoadError(apiErrorMessage(err) ?? t("auth.error.generic"))
-    }
-  }, [t])
-
-  useEffect(() => {
-    refresh()
-  }, [refresh])
-
   const running = isJobRunning(status?.job ?? null)
-
-  useEffect(() => {
-    if (!running) return
-    const interval = setInterval(refresh, 1000)
-    return () => clearInterval(interval)
-  }, [running, refresh])
 
   async function handleStart(entity: EmbeddingEntity, scope: EmbeddingScope) {
     setStarting(true)
@@ -95,7 +100,9 @@ export function AdminWorkersSection() {
         scope,
         include_ineligible: entity === "person" ? includeIneligible : false,
       })
-      setStatus((prev) => (prev ? { ...prev, job: startedJob } : prev))
+      setQueryDataNow<EmbeddingWorkersStatusOut>(queryKeys.adminWorkers, (prev) =>
+        prev ? { ...prev, job: startedJob } : prev,
+      )
     } catch (err) {
       setActionError(apiErrorMessage(err) ?? t("auth.error.generic"))
     } finally {
@@ -108,7 +115,7 @@ export function AdminWorkersSection() {
     setActionError(null)
     try {
       await cancelEmbeddingJob()
-      await refresh()
+      await statusQuery.refetch()
     } catch (err) {
       setActionError(apiErrorMessage(err) ?? t("auth.error.generic"))
     } finally {
@@ -116,7 +123,8 @@ export function AdminWorkersSection() {
     }
   }
 
-  if (loadError && !status) return <p className="text-sm font-semibold text-rose-600">{loadError}</p>
+  if (loadError && !status)
+    return <p className="text-sm font-semibold text-rose-600">{loadError}</p>
   if (!status) return <p className="text-sm text-faint">{t("admin.workers.loading")}</p>
 
   const job = status.job
@@ -157,7 +165,8 @@ export function AdminWorkersSection() {
       {job && running && (
         <div className="rounded-xl border border-line-soft p-4">
           <p className="text-sm font-semibold text-body">
-            {t(`admin.workers.entityLabel.${job.entity}`)} — {t(`admin.workers.scopeLabel.${job.scope}`)}
+            {t(`admin.workers.entityLabel.${job.entity}`)} —{" "}
+            {t(`admin.workers.scopeLabel.${job.scope}`)}
           </p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-hover-tint">
             <div
@@ -180,7 +189,9 @@ export function AdminWorkersSection() {
       )}
 
       {job && job.status === "failed" && job.error && (
-        <p className="text-sm font-semibold text-rose-600">{t("admin.workers.failed", { error: job.error })}</p>
+        <p className="text-sm font-semibold text-rose-600">
+          {t("admin.workers.failed", { error: job.error })}
+        </p>
       )}
 
       {actionError && <p className="text-sm font-semibold text-rose-600">{actionError}</p>}

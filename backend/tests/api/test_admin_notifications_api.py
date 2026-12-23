@@ -71,7 +71,5 @@ class TestRunTick:
         # 16:00 falls outside all four slots' grace windows - this only proves the endpoint wires
         # through to a real tick without error, not that anything gets sent (see
         # tests/unit/services/test_notifications_schedule.py for the actual slot/rule coverage).
-        response = client.post(
-            "/api/v1/admin/notifications/run-tick", params={"now": "2026-01-01T16:00:00"}
-        )
+        response = client.post("/api/v1/admin/notifications/run-tick", params={"now": "2026-01-01T16:00:00"})
         assert response.status_code == 204

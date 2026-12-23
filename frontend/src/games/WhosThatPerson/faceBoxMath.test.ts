@@ -77,11 +77,11 @@ describe("boxStyle", () => {
   it("emits plain percentages with no pixel floor", () => {
     // parseFloat, not a string toEqual - (1.3 - 1) / 2 isn't exactly representable in IEEE754 (see
     // expandedBox's own test above), so the emitted string can carry a long float tail here.
-    const style = boxStyle(face(), 1.3) as Record<string, string>
-    expect(parseFloat(style.left)).toBeCloseTo(4.375, 10)
-    expect(parseFloat(style.top)).toBeCloseTo(5, 10)
-    expect(parseFloat(style.width)).toBeCloseTo(16.25, 10)
-    expect(parseFloat(style.height)).toBeCloseTo(65, 10)
+    const style = boxStyle(face(), 1.3) as Record<string, string | undefined>
+    expect(parseFloat(style.left!)).toBeCloseTo(4.375, 10)
+    expect(parseFloat(style.top!)).toBeCloseTo(5, 10)
+    expect(parseFloat(style.width!)).toBeCloseTo(16.25, 10)
+    expect(parseFloat(style.height!)).toBeCloseTo(65, 10)
   })
 
   it("at 1.0, the box exactly matches the detection box - no growth applied", () => {

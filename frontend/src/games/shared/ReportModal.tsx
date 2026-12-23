@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react"
-import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 
 import { albumThumbnailUrl, assetThumbnailUrl, personThumbnailUrl } from "../../api/games"
@@ -11,6 +10,7 @@ import { Button } from "./Button"
 import { PersonAvatar } from "./PersonAvatar"
 import { REASONS_FOR_KIND, reasonLabelKey } from "./reportReasons"
 import { Spinner } from "./Spinner"
+import { Modal, ModalTitle } from "./Modal"
 
 const NOTE_MAX_LENGTH = 200
 
@@ -25,14 +25,17 @@ interface ReportModalProps {
 // UTC. Same trap (and fix) as games/MoreOrLess/birthDate.ts::formatBirthDate - duplicated rather
 // than imported, since this shared component shouldn't depend on one specific game's folder.
 function formatDate(value: string, language: string): string {
-  return new Intl.DateTimeFormat(language, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(
-    new Date(value),
-  )
+  return new Intl.DateTimeFormat(language, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(value))
 }
 
 const PERSONS_PREVIEW_COUNT = 1
 
-// One name per line (confirmed by the owner - stacked, not comma-joined on one line); collapsed to
+// One name per line (stacked, not comma-joined on one line, so each name scans on its own); collapsed to
 // just PERSONS_PREVIEW_COUNT by default, "show N more" expands the rest in place instead of
 // truncating with an ellipsis - a name list is exactly the kind of content a player would want to
 // actually read (e.g. to recognize whose face is mislabeled), not just know exists.
@@ -66,7 +69,15 @@ function PersonsList({ persons }: { persons: string[] }) {
   )
 }
 
-function ContextPanel({ kind, id, context }: { kind: ReportEntity; id: string; context: ReportContextOut }) {
+function ContextPanel({
+  kind,
+  id,
+  context,
+}: {
+  kind: ReportEntity
+  id: string
+  context: ReportContextOut
+}) {
   const { i18n } = useTranslation()
 
   if (kind === ReportEntity.Person) {
@@ -86,12 +97,13 @@ function ContextPanel({ kind, id, context }: { kind: ReportEntity; id: string; c
   if (kind === ReportEntity.Album) {
     return (
       <div className="flex items-center gap-3">
-        <PersonAvatar src={albumThumbnailUrl(id)} alt="" size="md" />
+        <PersonAvatar src={albumThumbnailUrl(id, "thumbnail")} alt="" size="md" />
         <div className="min-w-0">
           {context.name && <p className="truncate font-semibold text-ink">{context.name}</p>}
           {context.start_date && context.end_date && (
             <p className="text-sm text-muted">
-              {formatDate(context.start_date, i18n.language)} – {formatDate(context.end_date, i18n.language)}
+              {formatDate(context.start_date, i18n.language)} –{" "}
+              {formatDate(context.end_date, i18n.language)}
             </p>
           )}
         </div>
@@ -103,7 +115,7 @@ function ContextPanel({ kind, id, context }: { kind: ReportEntity; id: string; c
   const place = [context.city, context.country].filter(Boolean).join(", ")
   return (
     <div className="flex items-start gap-3">
-      <PersonAvatar src={assetThumbnailUrl(id)} alt="" size="md" />
+      <PersonAvatar src={assetThumbnailUrl(id, "thumbnail")} alt="" size="md" />
       <div className="min-w-0 flex-1 text-sm text-muted">
         {hasLocation && (
           <p>
@@ -118,15 +130,6 @@ function ContextPanel({ kind, id, context }: { kind: ReportEntity; id: string; c
   )
 }
 
-// Visual shell modeled on ShareModal.tsx/ConfirmExitModal.tsx's overlay/card pattern (no Escape
-// handling, same as those two - only EntryOptionsMenu.tsx, a popover, listens for Escape), but
-// portalled to document.body unlike them: this one can open from inside Timeline's per-card
-// EntryOptionsMenu, which TimelineCard.tsx renders inside an `absolute` + `z-10` badge/actions
-// wrapper - a plain `position: fixed` div still gets painted within that ancestor's local stacking
-// context (a `z-index` on a positioned ancestor creates one, regardless of `fixed` positioning
-// downstream), so without a portal it could render behind a *different* card's badge instead of on
-// top of the whole page. Neither ShareModal nor ConfirmExitModal ever opens from inside a
-// z-indexed ancestor, so they don't need this.
 export function ReportModal({ kind, id, onClose }: ReportModalProps) {
   const { t } = useTranslation()
   const [selected, setSelected] = useState<Set<ReportReason>>(new Set())
@@ -179,80 +182,73 @@ export function ReportModal({ kind, id, onClose }: ReportModalProps) {
     }
   }
 
-  return createPortal(
-    <div
-      data-report-modal
-      className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-6"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-sm rounded-2xl border border-line-soft bg-surface p-6 shadow-card"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {sent ? (
-          <>
-            <p className="text-sm font-semibold text-ink">{t("reports.modal.success")}</p>
-            <div className="mt-6 flex justify-center">
-              <Button variant="primary" className="px-5 py-2.5" onClick={onClose}>
-                {t("reports.modal.done")}
-              </Button>
+  return (
+    <Modal onClose={onClose} ariaLabel={sent ? t("reports.modal.title") : undefined}>
+      {sent ? (
+        <>
+          <p className="text-sm font-semibold text-ink">{t("reports.modal.success")}</p>
+          <div className="mt-6 flex justify-center">
+            <Button variant="primary" className="px-5 py-2.5" onClick={onClose}>
+              {t("reports.modal.done")}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <ModalTitle>{t("reports.modal.title")}</ModalTitle>
+          {context === null ? (
+            <div className="mt-4 flex justify-center">
+              <Spinner className="h-6 w-6" />
             </div>
-          </>
-        ) : (
-          <>
-            <h2 className="text-lg font-bold text-ink">{t("reports.modal.title")}</h2>
-            {context === null ? (
-              <div className="mt-4 flex justify-center">
-                <Spinner className="h-6 w-6" />
+          ) : (
+            context && (
+              <div className="mt-4 rounded-xl border border-line-soft bg-app-bg p-3">
+                <ContextPanel kind={kind} id={id} context={context} />
               </div>
-            ) : (
-              context && (
-                <div className="mt-4 rounded-xl border border-line-soft bg-app-bg p-3">
-                  <ContextPanel kind={kind} id={id} context={context} />
-                </div>
-              )
-            )}
-            <div className="mt-4 flex flex-col gap-2.5">
-              {REASONS_FOR_KIND[kind].map((reason) => (
-                <label key={reason} className="flex items-center gap-2.5 text-sm font-semibold text-body">
-                  <input
-                    type="checkbox"
-                    checked={selected.has(reason)}
-                    onChange={() => toggleReason(reason)}
-                    className="h-4 w-4 accent-primary"
-                  />
-                  {t(reasonLabelKey(reason))}
-                </label>
-              ))}
-            </div>
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX_LENGTH))}
-              placeholder={t("reports.modal.notePlaceholder")}
-              rows={3}
-              className="mt-4 w-full resize-none rounded-xl border border-line-soft bg-app-bg p-3 text-sm text-ink outline-none focus:border-primary"
-            />
-            <div className="mt-1 text-right text-xs text-muted">
-              {note.length}/{NOTE_MAX_LENGTH}
-            </div>
-            {error && <p className="mt-2 text-sm font-semibold text-rose-600">{error}</p>}
-            <div className="mt-4 flex justify-center gap-3">
-              <Button variant="secondary" className="px-5 py-2.5" onClick={onClose}>
-                {t("reports.modal.cancel")}
-              </Button>
-              <Button
-                variant="primary"
-                className="px-5 py-2.5"
-                disabled={selected.size === 0 || busy}
-                onClick={handleSubmit}
+            )
+          )}
+          <div className="mt-4 flex flex-col gap-2.5">
+            {REASONS_FOR_KIND[kind].map((reason) => (
+              <label
+                key={reason}
+                className="flex items-center gap-2.5 text-sm font-semibold text-body"
               >
-                {t("reports.modal.submit")}
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>,
-    document.body,
+                <input
+                  type="checkbox"
+                  checked={selected.has(reason)}
+                  onChange={() => toggleReason(reason)}
+                  className="h-4 w-4 accent-primary"
+                />
+                {t(reasonLabelKey(reason))}
+              </label>
+            ))}
+          </div>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX_LENGTH))}
+            placeholder={t("reports.modal.notePlaceholder")}
+            rows={3}
+            className="mt-4 w-full resize-none rounded-xl border border-line-soft bg-app-bg p-3 text-sm text-ink outline-none focus:border-primary"
+          />
+          <div className="mt-1 text-right text-xs text-muted">
+            {note.length}/{NOTE_MAX_LENGTH}
+          </div>
+          {error && <p className="mt-2 text-sm font-semibold text-rose-600">{error}</p>}
+          <div className="mt-4 flex justify-center gap-3">
+            <Button variant="secondary" className="px-5 py-2.5" onClick={onClose}>
+              {t("reports.modal.cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              className="px-5 py-2.5"
+              disabled={selected.size === 0 || busy}
+              onClick={handleSubmit}
+            >
+              {t("reports.modal.submit")}
+            </Button>
+          </div>
+        </>
+      )}
+    </Modal>
   )
 }

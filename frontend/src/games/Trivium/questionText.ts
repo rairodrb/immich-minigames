@@ -16,19 +16,30 @@ export const QUESTION_TEXT_KEYS: Record<string, string> = {
   location_city: "trivium.questions.locationCity",
   mixed_face_to_name: "trivium.questions.mixedFaceToName",
   mixed_name_to_face: "trivium.questions.mixedNameToFace",
+  person_name_part: "trivium.questions.personNamePart",
 }
 
 // question_kinds whose alternatives are people ({person_id, person_name}) rather than a raw
 // value - photos_total_assets/photos_together: the choices themselves are the candidates being
 // compared, not a number or date about a single named subject. mixed_name_to_face: same shape,
 // its alternatives are the 4 candidate faces for "who is {name}".
-export const PERSON_ALTERNATIVE_KINDS = new Set(["photos_total_assets", "photos_together", "mixed_name_to_face"])
+export const PERSON_ALTERNATIVE_KINDS = new Set([
+  "photos_total_assets",
+  "photos_together",
+  "mixed_name_to_face",
+])
 
 // Of PERSON_ALTERNATIVE_KINDS, the ones meant to be told apart by face alone - mixed_name_to_face
 // ("who is {name}") would give away the answer if each candidate's name were printed under their
 // photo. photos_total_assets/photos_together are the opposite: the name is the very thing being
 // compared, so they keep their caption (see TriviumOption.tsx's hideCaption).
 export const FACE_ONLY_ALTERNATIVE_KINDS = new Set(["mixed_name_to_face"])
+
+// The name a question's text mentions, from its params - with one part blanked out ("Juan ____
+// Pérez") when that part is what's being asked.
+export function questionName(params: Record<string, unknown>): string | undefined {
+  return (params.masked_name ?? params.person_name) as string | undefined
+}
 
 // Formats one alternative for display, per question_kind - birthday_year/photos_first_asset_year's
 // are plain numbers (rendered as-is), birthday_day_month/birthday_full_date carry no pre-built
@@ -71,7 +82,11 @@ export function formatAlternative(questionKind: string, value: unknown, language
   if (questionKind === "birthday_day_month") {
     const { month, day } = value as BirthdayDayMonthAlternative
     const date = new Date(Date.UTC(2000, month - 1, day))
-    return new Intl.DateTimeFormat(language, { month: "long", day: "numeric", timeZone: "UTC" }).format(date)
+    return new Intl.DateTimeFormat(language, {
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(date)
   }
   if (questionKind === "birthday_full_date") {
     const date = new Date(`${value as string}T00:00:00Z`)

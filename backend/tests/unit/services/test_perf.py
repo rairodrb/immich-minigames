@@ -1,12 +1,12 @@
-"""perf.timed() unit tests - pure, no database. Unlike audit/access (logging_setup.py sets
-propagate=False on those), `perf` is an ordinary getLogger(__name__) logger, so caplog's
+"""perf.timed() unit tests - pure, no database. Unlike audit/access (observability/logging_setup.py sets
+propagate=False on those), `perf` is an ordinary propagating logger, so caplog's
 root-attached handler sees it directly."""
 
 import logging
 
 import pytest
 
-from perf import timed
+from observability.perf import timed
 
 
 def test_timed_emits_event_and_ms_at_debug_by_default(caplog):

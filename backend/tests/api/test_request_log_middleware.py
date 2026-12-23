@@ -1,6 +1,6 @@
 """Access log middleware tests - capture the `access`
 logger's own records directly rather than through caplog: caplog's handler attaches to the root
-logger, and `access`/`audit` both set propagate=False (logging_setup.py), so records
+logger, and `access`/`audit` both set propagate=False (observability/logging_setup.py), so records
 emitted on them never reach it. The `access_log` fixture itself lives in conftest.py (shared with
 `audit_log`)."""
 

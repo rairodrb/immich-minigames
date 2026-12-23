@@ -27,12 +27,30 @@
   --color-danger: oklch(0.55 0.22 25);
   --color-danger-hover: oklch(0.48 0.22 25);
 
+  /* Text on a solid primary/danger fill (filled buttons, the selected SegmentedControl segment).
+     White in light mode; dark mode flips primary/danger to light tints, where white text drops to
+     ~1.7:1, so it becomes the near-black app background instead - the same flip Immich's own
+     filled buttons make in dark mode. */
+  --color-on-primary: oklch(1 0 0);
+  --color-on-danger: oklch(1 0 0);
+
   /* Immichdle's clue tiles (games/Immichdle/ClueCell.tsx) - solid fills paired with white text,
      unlike --color-primary/--color-danger which are foreground colors on a light surface. Generic
      names (not Immichdle-specific) so any future game's own match/close/miss clues can reuse them. */
   --color-clue-match: oklch(0.62 0.15 145);
   --color-clue-close: oklch(0.72 0.16 80);
   --color-clue-miss: oklch(0.58 0.21 25);
+
+  /* A round's result card: border and points. Separate from the clue-* fills above, which pair with
+     white text - these are text colors on --color-surface, so they need more contrast. */
+  --color-result-good: oklch(0.52 0.14 145);
+  --color-result-mid: oklch(0.55 0.12 75);
+  --color-result-bad: oklch(0.55 0.22 25);
+
+  /* The true answer's marker on Geoguessr's map and Dateguessr's ruler (the guess uses
+     --color-primary). Fixed in both themes (not overridden in .dark below): rose-600 already reads
+     well on a dark surface. */
+  --color-reveal-actual: #e11d48;
 
   --color-badge-bg: oklch(0.93 0.045 265);
   --color-badge-bg-hover: oklch(0.89 0.05 265);
@@ -59,7 +77,7 @@
      in both themes. */
   --color-blackout: oklch(0.16 0.006 260);
 
-  /* Geoguessr's MapLibre style (games/Geoguessr/mapStyle.ts) - recolors OpenFreeMap's Positron
+  /* Geoguessr's MapLibre style (games/Guessr/mapStyle.ts) - recolors OpenFreeMap's Positron
      base to this same indigo family instead of its stock grey/blue. Not reused by any card/badge,
      since a map needs a land/water distinction the rest of the UI doesn't. */
   --color-map-bg: oklch(0.97 0.006 265);
@@ -71,14 +89,14 @@
 
 /*
  * Overscroll (iOS rubber-band, desktop touchpad bounce) reveals the root canvas beyond the
- * document's edges, and the canvas is painted from <html>'s background - the header's own
- * safe-area padding can't reach there because the whole page slides during the bounce. Painting
- * the gradient's first stop with the header's surface color makes the area revealed above the
- * page match the header, and the last stop keeps the area below the page matching the app bg.
- * (Only the extended first/last stops are ever visible; <body> covers the middle.)
+ * document's edges, painted from <html>'s background - so it matches the page's own. The header
+ * doesn't move with the bounce (menu/PinnedHeader.tsx).
  */
 html {
-  background: linear-gradient(var(--color-surface) 50%, var(--color-app-bg) 50%);
+  background: var(--color-app-bg);
+  /* No pull-to-refresh mid-game (a stray downward swipe on a map or ruler would reload the page);
+   * the bounce itself still happens. */
+  overscroll-behavior-y: contain;
 }
 
 body {
@@ -93,10 +111,108 @@ body {
  * wins over Tailwind's own `@layer theme` output regardless of selector specificity - no `dark:`
  * variants needed anywhere else in the app, every utility already resolves through these
  * variables. `--color-map-*` is also overridden here for Geoguessr's map (see
- * games/Geoguessr/mapStyle.ts, whose MapLibre style JSON needs literal hex, not var(), so its own
+ * games/Guessr/mapStyle.ts, whose MapLibre style JSON needs literal hex, not var(), so its own
  * dark constants are kept in sync with these by hand) - Dateguessr's ruler consumes these same
  * tokens directly via var() in its inline styles, no separate sync needed there.
  */
+/*
+ * A viewport with little height for its width: a laptop or desktop window dragged short, a tablet
+ * or phone in landscape. A screen that has to fit a stack of content into a fixed height (Trivium)
+ * switches to a side-by-side layout here instead of squashing the stack. Aspect ratio rather than a
+ * min-width so that a short portrait phone, which is tall for its width, never matches.
+ */
+@custom-variant short-wide (@media (max-height: 700px) and (min-aspect-ratio: 4/3));
+
+/*
+ * The player wants less motion, by their own setting or their OS's (src/motion.ts puts the class on
+ * <html>): every animation and transition finishes almost at once. 1ms rather than 0 so
+ * animationend/transitionend still fire (the game flow waits on some of them). Exempt: spinners (a
+ * frozen one reads as "stuck") and anything marked data-essential-motion, whose movement *is* the
+ * information - Trivium's time bar.
+ */
+.reduce-motion {
+  &,
+  & *:not(.animate-spin, [data-essential-motion]),
+  & *::before,
+  & *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Keyboard focus ring for every control. :focus-visible only (not :focus), so a mouse click or a tap
+ * never shows it. Text fields opt out with outline-none and mark focus with their border instead.
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * The space menu/NavLayout.tsx's navigation takes: a bottom bar on phones, an icon rail from `md:`
+ * and a full sidebar from `lg:`. Everything that has to clear it reads these two variables (unset
+ * outside that layout, where games use the whole screen), so a size changes only here. The safe
+ * area is added separately wherever they're used.
+ */
+@utility nav-shell {
+  --nav-left: 0px;
+  --nav-bottom: 4rem;
+  padding-left: calc(var(--nav-left) + env(safe-area-inset-left));
+  padding-bottom: calc(var(--nav-bottom) + env(safe-area-inset-bottom));
+  @media (width >= 48rem) {
+    --nav-left: 6.5rem;
+    --nav-bottom: 0px;
+  }
+  @media (width >= 64rem) {
+    --nav-left: 14rem;
+  }
+}
+/* A page's full height: the viewport, minus the bottom bar when there is one. */
+@utility min-h-page {
+  min-height: 100dvh;
+  .nav-shell & {
+    min-height: calc(100dvh - var(--nav-bottom) - env(safe-area-inset-bottom));
+  }
+}
+
+/*
+ * How far the floating game controls (back button, score, confirm, map...) sit from the screen
+ * edge: 18px on phones, 28px (top/bottom) and 40px (sides) from `md:` up - plus the device's safe
+ * area, so on an iPhone they clear the notch and the home indicator. The insets are 0 everywhere
+ * else, which leaves the plain distances. Inside menu/NavLayout.tsx they also clear its navigation.
+ */
+@utility edge-top {
+  top: calc(18px + env(safe-area-inset-top));
+  @media (width >= 48rem) {
+    top: calc(1.75rem + env(safe-area-inset-top));
+  }
+}
+@utility edge-bottom {
+  bottom: calc(18px + env(safe-area-inset-bottom) + var(--nav-bottom, 0px));
+  @media (width >= 48rem) {
+    bottom: calc(1.75rem + env(safe-area-inset-bottom) + var(--nav-bottom, 0px));
+  }
+}
+@utility edge-left {
+  left: calc(18px + env(safe-area-inset-left) + var(--nav-left, 0px));
+  @media (width >= 48rem) {
+    left: calc(2.5rem + env(safe-area-inset-left) + var(--nav-left, 0px));
+  }
+}
+@utility edge-right {
+  right: calc(18px + env(safe-area-inset-right));
+  @media (width >= 48rem) {
+    right: calc(2.5rem + env(safe-area-inset-right));
+  }
+}
+
 /*
  * Immichdle's guess-reveal sequence (games/Immichdle/AnimatedGuessRow.tsx) - the project's first
  * @keyframes. Both play once on mount and land exactly on the element's normal resting style (no
@@ -152,6 +268,22 @@ body {
   }
 }
 
+/* Trivium's answer timer (games/Trivium/TriviumTimerBar.tsx) - duration and play state are set
+ * inline per round, since the answer window is configurable per game. */
+@keyframes trivium-timer-drain {
+  from {
+    transform: scaleX(1);
+  }
+  /* Turns from the app's indigo to danger red over the last stretch, as time runs short. */
+  75% {
+    background-color: var(--color-primary);
+  }
+  to {
+    transform: scaleX(0);
+    background-color: var(--color-danger);
+  }
+}
+
 .dark {
   --color-app-bg: oklch(0.16 0.006 260);
   --color-surface: oklch(0.24 0.008 260);
@@ -162,9 +294,16 @@ body {
   --color-danger: oklch(0.72 0.17 25);
   --color-danger-hover: oklch(0.66 0.18 25);
 
+  --color-on-primary: oklch(0.16 0.006 260);
+  --color-on-danger: oklch(0.16 0.006 260);
+
   --color-clue-match: oklch(0.55 0.14 145);
   --color-clue-close: oklch(0.68 0.15 80);
   --color-clue-miss: oklch(0.5 0.19 25);
+
+  --color-result-good: oklch(0.76 0.16 145);
+  --color-result-mid: oklch(0.82 0.14 85);
+  --color-result-bad: oklch(0.72 0.17 25);
 
   --color-badge-bg: oklch(0.28 0.05 265);
   --color-badge-bg-hover: oklch(0.33 0.055 265);
@@ -178,7 +317,7 @@ body {
   --color-ink: oklch(0.93 0.012 260);
   --color-body: oklch(0.85 0.012 260);
   --color-muted: oklch(0.68 0.015 260);
-  --color-faint: oklch(0.6 0.014 260);
+  --color-faint: oklch(0.64 0.014 260);
 
   --color-hover-tint: oklch(0.32 0.012 260);
   --color-count-bg: oklch(0.26 0.01 260);

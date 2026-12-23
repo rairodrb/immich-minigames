@@ -5,9 +5,9 @@ people's real birthdays."""
 import random
 from uuid import UUID
 
+from games.ports import ContentQueries
 from games.trivium.questions._shared import pick_day_month_distractors
 from games.trivium.questions.base import GeneratedQuestion, MediaSpec
-from services.immich import ContentQueries
 
 KIND = "birthday_day_month"
 

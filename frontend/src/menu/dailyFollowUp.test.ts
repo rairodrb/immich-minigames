@@ -16,9 +16,9 @@ const catalog = [
     ],
   },
   {
-    gameType: "geoguessr",
-    gameTitleKey: "geoguessr.title",
-    modes: [{ mode: "distanceBetweenGuess", modeTitleKey: "geoguessr.modes.distanceBetweenGuess" }],
+    gameType: "guessr",
+    gameTitleKey: "guessr.title",
+    modes: [{ mode: "geoguessr", modeTitleKey: "guessr.modes.geoguessr" }],
   },
 ] as unknown as CatalogGame[]
 
@@ -29,12 +29,18 @@ function modeStatus(overrides: Partial<DailyModeStatusOut> = {}): DailyModeStatu
     status: "not_played",
     game_id: null,
     score: null,
+    streak: 0,
     ...overrides,
   }
 }
 
 function status(modes: DailyModeStatusOut[]): DailyStatusOut {
-  return { resets_at: "2026-08-24T00:00:00Z", server_now: "2026-08-23T10:00:00Z", modes }
+  return {
+    resets_at: "2026-08-24T00:00:00Z",
+    server_now: "2026-08-23T10:00:00Z",
+    modes,
+    received_at: 0,
+  }
 }
 
 describe("pendingDailyModes", () => {
@@ -43,22 +49,22 @@ describe("pendingDailyModes", () => {
       status([
         modeStatus({ status: "finished", game_id: "g1", score: 10 }),
         modeStatus({ mode: "albumAssets", status: "in_progress", game_id: "g2" }),
-        modeStatus({ game_type: "geoguessr", mode: "distanceBetweenGuess" }),
+        modeStatus({ game_type: "guessr", mode: "geoguessr" }),
       ]),
       catalog,
     )
 
     expect(pending.map((p) => `${p.status.game_type}:${p.status.mode}`)).toEqual([
       "moreOrLess:albumAssets",
-      "geoguessr:distanceBetweenGuess",
+      "guessr:geoguessr",
     ])
   })
 
   it("resolves each pending mode's catalog entry", () => {
     const [pending] = pendingDailyModes(status([modeStatus()]), catalog)
 
-    expect(pending.game.gameTitleKey).toBe("moreOrLess.title")
-    expect(pending.mode.modeTitleKey).toBe("moreOrLess.modes.personAssets")
+    expect(pending!.game.gameTitleKey).toBe("moreOrLess.title")
+    expect(pending!.mode.modeTitleKey).toBe("moreOrLess.modes.personAssets")
   })
 
   it("drops a rotation mode this build's catalog doesn't know", () => {

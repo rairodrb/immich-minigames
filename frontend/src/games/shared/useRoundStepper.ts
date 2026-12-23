@@ -20,9 +20,12 @@ export function useRoundStepper<T extends RoundOut>(
   isRound: (round: RoundOut) => round is T,
   isAnswered: (round: T) => boolean,
 ): RoundStepperState<T> | null {
-  const [index, setIndex] = useState(0)
+  const [wantedIndex, setIndex] = useState(0)
 
   const rounds = game.rounds.filter(isRound).filter(isAnswered)
+  // The game can be swapped for another player's (RoundsPage's DailyPlayerPicker), staying on the same
+  // round to compare - or on its last one, when that game was shorter.
+  const index = Math.min(wantedIndex, rounds.length - 1)
   const round = rounds[index]
   if (!round) return null
 
@@ -30,7 +33,7 @@ export function useRoundStepper<T extends RoundOut>(
     round,
     index,
     total: rounds.length,
-    prev: () => setIndex((i) => Math.max(i - 1, 0)),
+    prev: () => setIndex((i) => Math.max(Math.min(i, rounds.length - 1) - 1, 0)),
     next: () => setIndex((i) => Math.min(i + 1, rounds.length - 1)),
   }
 }

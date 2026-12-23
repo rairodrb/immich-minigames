@@ -3,18 +3,16 @@
 
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from domain.album import Album
 
 
 class AlbumSearchResultOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     name: str
-
-    @classmethod
-    def from_album(cls, album: Album) -> "AlbumSearchResultOut":
-        return cls(id=album.id, name=album.name)
 
 
 class AlbumSearchOut(BaseModel):
@@ -22,4 +20,4 @@ class AlbumSearchOut(BaseModel):
 
     @classmethod
     def from_albums(cls, albums: list[Album]) -> "AlbumSearchOut":
-        return cls(results=[AlbumSearchResultOut.from_album(a) for a in albums])
+        return cls(results=[AlbumSearchResultOut.model_validate(a) for a in albums])

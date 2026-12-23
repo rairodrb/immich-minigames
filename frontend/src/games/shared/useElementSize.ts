@@ -15,7 +15,9 @@ export function useElementSize<T extends HTMLElement>(ref: RefObject<T | null>):
     const el = ref.current
     if (!el) return
     const observer = new ResizeObserver((entries) => {
-      const { width, height } = entries[0].contentRect
+      const entry = entries[0]
+      if (!entry) return
+      const { width, height } = entry.contentRect
       setSize({ width, height })
     })
     observer.observe(el)

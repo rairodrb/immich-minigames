@@ -184,8 +184,8 @@ class TestWhosThatPersonAdminSettings:
             id=uuid4(), immich_service=immich_service, content=LiveContent(immich_service)
         )
 
-        assert overridden.face_box_growth == 1.5
-        assert default.face_box_growth == 1.3
+        assert overridden.client_config()["face_box_growth"] == 1.5
+        assert default.client_config()["face_box_growth"] == 1.3
 
 
 class TestWhosThatPersonRoundScoring:

@@ -8,7 +8,11 @@ const BARE: TipContext = { hasRoundsView: false, isDaily: false, canInstall: fal
 /** Feeds `pickTip` an exact sequence of "random" values, first the roll then the pick. */
 function rolls(...values: number[]) {
   let i = 0
-  return () => values[i++]
+  return () => {
+    const value = values[i++]
+    if (value === undefined) throw new Error("pickTip rolled more times than the test expected")
+    return value
+  }
 }
 
 describe("pickTip", () => {
@@ -40,7 +44,9 @@ describe("pickTip", () => {
 
   it("drops the rounds-view tips when the mode has no rounds view", () => {
     const keys = new Set(
-      Array.from({ length: 20 }, (_, i) => pickTip({ ...FULL, hasRoundsView: false }, rolls(0, i / 20))),
+      Array.from({ length: 20 }, (_, i) =>
+        pickTip({ ...FULL, hasRoundsView: false }, rolls(0, i / 20)),
+      ),
     )
     expect(keys).not.toContain("common.tips.report")
     expect(keys).not.toContain("common.tips.relive")
@@ -57,7 +63,9 @@ describe("pickTip", () => {
 
   it("drops the install tip once the app is already installed", () => {
     const keys = new Set(
-      Array.from({ length: 20 }, (_, i) => pickTip({ ...FULL, canInstall: false }, rolls(0, i / 20))),
+      Array.from({ length: 20 }, (_, i) =>
+        pickTip({ ...FULL, canInstall: false }, rolls(0, i / 20)),
+      ),
     )
     expect(keys).not.toContain("common.tips.install")
   })

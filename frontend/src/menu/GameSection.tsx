@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom"
 import type { CatalogGame } from "../games/catalog"
 import { isCollapsed, setCollapsed } from "./collapsedSections"
 import { ModeCard } from "./ModeCard"
+import { ChevronDownIcon } from "../games/shared/icons"
 
 // One collapsible group per game, mirroring Immich's Albums-by-year sections: a chevron + title +
 // "(N modes)" header (Immich: "2025 (2 Albums)"), a divider, then a grid of mode cards - collapsing
@@ -32,19 +33,10 @@ export function GameSection({
   return (
     <section>
       <button type="button" onClick={toggle} className="mb-1 flex items-center gap-2 text-left">
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+        <ChevronDownIcon
+          size={20}
           className={`flex-none text-ink transition-transform duration-300 ease-out ${expanded ? "" : "-rotate-90"}`}
-        >
-          <path d="M6 9l6 6 6-6" />
-        </svg>
+        />
         <h2 className="text-3xl font-bold text-ink md:text-4xl">{t(game.gameTitleKey)}</h2>
         <span className="text-lg text-muted md:text-base">
           ({t("mainMenu.modesCount", { count: game.modes.length })})

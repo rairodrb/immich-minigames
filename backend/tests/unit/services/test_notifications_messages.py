@@ -26,9 +26,9 @@ class TestRendersWithoutErrorsInEveryLanguage:
 
     @pytest.mark.parametrize("language", _LANGUAGES)
     def test_daily_reminder_streak_at_risk_interpolates_streak_and_game(self, language):
-        message = daily_reminder_streak_at_risk(language, "geoguessr", 5)
+        message = daily_reminder_streak_at_risk(language, "guessr", 5)
         assert "5" in message.body
-        assert game_display_name("geoguessr", language) in message.body
+        assert game_display_name("guessr", language) in message.body
 
     @pytest.mark.parametrize("language", _LANGUAGES)
     def test_daily_reminder_generic(self, language):
@@ -80,7 +80,7 @@ class TestFallback:
 
 class TestEveryDailyEnabledGameHasADisplayName:
     """Structural coverage - walks games/registry.py's GAMES and requires every game_type with a
-    daily rotation (games/registry.py's GameSpec.daily) to have a GAME_DISPLAY_NAMES entry, so a
+    daily rotation (a ModeDefinition.daily in games/registry.py) to have a GAME_DISPLAY_NAMES entry, so a
     future daily-enabled game that forgets to add one shows up as a failing test instead of a raw
     slug in daily_reminder_streak_at_risk's push copy (the only message that names a game) - same
     "walk the real structure, assert coverage by construction" shape as

@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate } from "react-router-dom"
 
-import { playRound } from "../../api/games"
+import { assetThumbnailUrl, playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
 import type { RoundOut } from "../../api/types/common"
 import type { WhosThatPersonRoundOut } from "../../api/types/whosThatPerson"
 import type { GameComponentProps } from "../catalog"
 import { Button } from "../shared/Button"
-import { ErrorScreen, FinishedScreen, IdleScreen } from "../shared/GameScreens"
+import { SessionScreens } from "../shared/GameScreens"
 import { GuardedBackButton } from "../shared/GuardedBackButton"
 import { RevealResultCard } from "../shared/RevealResultCard"
+import { facesLevel } from "./facesLevel"
 import { RoundBadge } from "../shared/RoundBadge"
 import { ScoreBadge } from "../shared/ScoreBadge"
 import { useRoundGame } from "../shared/useRoundGame"
@@ -20,7 +20,7 @@ import { IncognitoPhoto } from "./IncognitoPhoto"
 const GAME_TYPE = GameType.WhosThatPerson
 const MODE = Mode.NamedFaces
 // Fallback only - the real total (admin-configurable) comes from
-// game.totalPeople, read off the backend's live GameOut.total_people.
+// game.config.total_people, read off the backend's live GameOut.config.
 const DEFAULT_TOTAL_PEOPLE = 15
 // Longer than Geoguessr/Dateguessr's 2400ms - a round can reveal several faces at once, so the
 // player needs more time to read all of them.
@@ -32,24 +32,18 @@ function isWhosThatPersonRound(round: RoundOut): round is WhosThatPersonRoundOut
   return round.game_type === GameType.WhosThatPerson
 }
 
-export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: GameComponentProps) {
+export function WhosThatPersonGame({ daily = false }: GameComponentProps) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-  const backToMenu = () => navigate("/")
 
   const [guesses, setGuesses] = useState<Record<string, string>>({})
   const [activeFaceId, setActiveFaceId] = useState<string | null>(null)
-  // Running "N of 15 people asked" progress, since (unlike every other game) the round count isn't
-  // fixed - a round can cover 1-5 people. seenRoundIdsRef guards against double-counting the same
-  // round on a re-render (e.g. once it's answered and its own fields update).
-  const [peopleAskedTotal, setPeopleAskedTotal] = useState(0)
-  const seenRoundIdsRef = useRef<Set<string>>(new Set())
 
   const {
     screen,
     busy,
     game,
     round,
+    answeredRounds,
     phase,
     revealed,
     hasCurrentGame,
@@ -57,6 +51,8 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
     resumeGame,
     submitGuess,
     backToIdle,
+    newRecord,
+    failure,
   } = useRoundGame<WhosThatPersonRoundOut, Record<string, string>>({
     gameType: GAME_TYPE,
     mode: MODE,
@@ -67,80 +63,31 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
       setGuesses({})
       setActiveFaceId(null)
     },
-    // On resume, seed the "N of 15 people" progress from every already-answered
-    // round (all but the resumed pending one), so the per-round effect below only adds that
-    // pending round on top instead of undercounting the whole resumed history.
-    onResume: (g) => {
-      const answered = g.rounds.slice(0, -1).filter(isWhosThatPersonRound)
-      seenRoundIdsRef.current = new Set(answered.map((r) => r.id))
-      setPeopleAskedTotal(answered.reduce((sum, r) => sum + r.faces.length, 0))
-    },
+    roundPhotoUrls: (next) => [assetThumbnailUrl(next.asset_id)],
     daily,
   })
-
-  useEffect(() => {
-    if (!round || seenRoundIdsRef.current.has(round.id)) return
-    seenRoundIdsRef.current.add(round.id)
-    setPeopleAskedTotal((total) => total + round.faces.length)
-  }, [round])
-
-  function handleStart() {
-    seenRoundIdsRef.current.clear()
-    setPeopleAskedTotal(0)
-    startGame()
-  }
 
   function handleGuess(faceId: string, personId: string) {
     setGuesses((g) => ({ ...g, [faceId]: personId }))
   }
 
-  // Daily's "already played today" check (useGameSession's idle effect) resolves async -
-  // hasCurrentGame stays null until it does, so this avoids a beat of the idle/start screen before
-  // screen flips to "finished".
-  if (daily && hasCurrentGame === null) return <div className="min-h-dvh bg-app-bg" />
-
-  if (screen === "idle") {
+  if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
-      <IdleScreen
-        title={t("whosThatPerson.title")}
-        modeTitle={t("whosThatPerson.modes.namedFaces")}
+      <SessionScreens
+        session={{
+          screen,
+          busy,
+          hasCurrentGame,
+          startGame,
+          resumeGame,
+          backToIdle,
+          newRecord,
+          failure,
+        }}
+        daily={daily}
         description={t("whosThatPerson.start.description")}
-        coverUrl={coverUrl}
-        onStart={handleStart}
-        onBack={backToMenu}
-        busy={busy}
-        hasCurrentGame={hasCurrentGame}
-        onContinue={resumeGame}
-        allowNewGame={!daily}
-      />
-    )
-  }
-
-  if (screen === "error") {
-    return <ErrorScreen onRetry={handleStart} onBack={backToMenu} busy={busy} />
-  }
-
-  if (screen === "finished") {
-    return (
-      <FinishedScreen
         score={game?.score ?? 0}
-        onPlayAgain={handleStart}
-        onBack={backToMenu}
-        busy={busy}
         gameId={game?.id}
-        hasRoundsView={hasRoundsView}
-        allowPlayAgain={!daily}
-        dailyShare={
-          daily && game
-            ? {
-                gameId: game.id,
-                gameType: GAME_TYPE,
-                mode: MODE,
-                gameTitle: t("whosThatPerson.title"),
-                modeTitle: t("whosThatPerson.modes.namedFaces"),
-              }
-            : undefined
-        }
       />
     )
   }
@@ -148,6 +95,10 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
   if (!game || !round) return null
 
   const allAnswered = round.faces.every((face) => guesses[face.face_id])
+  // "N of 15 people asked" progress, since (unlike every other game) the round count isn't fixed -
+  // a round can cover 1-5 people. Counts the round on screen too.
+  const peopleAskedTotal =
+    answeredRounds.reduce((sum, r) => sum + r.faces.length, 0) + round.faces.length
   const correctCount = round.faces.filter((face) => face.correct).length
 
   return (
@@ -162,7 +113,7 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
           onSelectFace={setActiveFaceId}
           onGuess={handleGuess}
           phase={phase}
-          growthFactor={game.faceBoxGrowth ?? DEFAULT_FACE_BOX_GROWTH}
+          growthFactor={game.config.face_box_growth ?? DEFAULT_FACE_BOX_GROWTH}
         />
       </div>
 
@@ -171,17 +122,19 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
       <RoundBadge
         label={t("whosThatPerson.progress", {
           current: peopleAskedTotal,
-          total: game.totalPeople ?? DEFAULT_TOTAL_PEOPLE,
+          total: game.config.total_people ?? DEFAULT_TOTAL_PEOPLE,
         })}
       />
 
-      {phase === "guessing" && (
-        <div className="fixed bottom-[18px] left-[18px] z-30 md:bottom-7 md:left-10">
+      {/* Stays mounted while the guess is submitting, so its spinner shows; gone once revealed. */}
+      {phase !== "revealed" && (
+        <div className="fixed edge-bottom edge-left z-30">
           <Button
             variant="primary"
             className="px-6 py-3 shadow-card"
             onClick={() => submitGuess(guesses)}
             disabled={!allAnswered || busy}
+            loading={phase === "submitting"}
           >
             {t("whosThatPerson.submit")}
           </Button>
@@ -190,8 +143,9 @@ export function WhosThatPersonGame({ coverUrl, hasRoundsView, daily = false }: G
 
       {revealed && round.score_delta !== null && (
         <RevealResultCard
-          positionClassName="bottom-[18px] left-[18px] md:bottom-7 md:left-10"
+          positionClassName="edge-bottom edge-left"
           scoreDelta={round.score_delta}
+          level={facesLevel(correctCount, round.faces.length)}
           subtitle={t("whosThatPerson.result.correctCount", {
             correct: correctCount,
             total: round.faces.length,

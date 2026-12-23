@@ -16,7 +16,8 @@ function round(id: string, answered: boolean): TimelineRoundOut {
     id,
     round_index: 0,
     board: [],
-    card_asset_id: "a",
+    card_id: "a",
+    card_name: null,
     guess_slot: answered ? 0 : null,
     card_date: answered ? "2020-01-01" : null,
     correct_slot: answered ? 0 : null,
@@ -25,10 +26,18 @@ function round(id: string, answered: boolean): TimelineRoundOut {
   }
 }
 
-const foreignRound = { game_type: GameType.Geoguessr, id: "x" } as unknown as RoundOut
+const foreignRound = { game_type: GameType.Guessr, id: "x" } as unknown as RoundOut
 
 function game(rounds: RoundOut[]): GameOut {
-  return { id: "g1", type: GameType.Timeline, mode: "arcade", score: 0, finished: true, rounds }
+  return {
+    id: "g1",
+    type: GameType.Timeline,
+    mode: "arcade",
+    score: 0,
+    finished: true,
+    rounds,
+    config: {},
+  }
 }
 
 describe("useRoundStepper", () => {
@@ -92,5 +101,20 @@ describe("useRoundStepper", () => {
     act(() => result.current!.next())
     expect(result.current!.index).toBe(1)
     expect(result.current!.round.id).toBe("r2")
+  })
+
+  it("keeps its place when the game is swapped, or takes the last round of a shorter one", () => {
+    const long = game([round("a1", true), round("a2", true), round("a3", true)])
+    const { result, rerender } = renderHook(({ g }) => useRoundStepper(g, isRound, isAnswered), {
+      initialProps: { g: long },
+    })
+    act(() => result.current!.next())
+    act(() => result.current!.next())
+
+    rerender({ g: game([round("b1", true), round("b2", true)]) })
+    expect(result.current!.round.id).toBe("b2")
+
+    act(() => result.current!.prev())
+    expect(result.current!.round.id).toBe("b1")
   })
 })

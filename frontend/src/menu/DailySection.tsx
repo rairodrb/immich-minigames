@@ -1,43 +1,26 @@
+import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
 import { getDailyStatus } from "../api/daily"
 import { apiErrorMessage } from "../api/errors"
-import { useLiveQuery } from "../api/queryCache"
-import type { DailyModeStatusOut, DailyStatusOut } from "../api/types/daily"
+import { queryKeys } from "../api/queryClient"
+import type { DailyModeStatusOut } from "../api/types/daily"
 import { findCatalogMode, GAME_CATALOG } from "../games/catalog"
 import { ShareModal } from "../games/shared/ShareModal"
-import { DAILY_STATUS_KEY } from "../games/shared/useGameSession"
+import { shareNatively } from "../games/shared/nativeShare"
+import { Spinner } from "../games/shared/Spinner"
 import { isCollapsed, setCollapsed } from "./collapsedSections"
 import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
 import { DailyCountdown } from "./DailyCountdown"
+import { DailyStreakBadge } from "./DailyStreakBadge"
 import { ModeCard } from "./ModeCard"
+import { ChevronDownIcon, ShareIcon } from "../games/shared/icons"
 
 // Not a game's own gameType (no game is literally named "daily") - the fixed id this section
 // persists its collapsed state under, same idea as GameSection.tsx using game.gameType.
 const SECTION_ID = "daily"
-
-function ShareIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="18" cy="5" r="3" />
-      <circle cx="6" cy="12" r="3" />
-      <circle cx="18" cy="19" r="3" />
-      <line x1="8.6" y1="10.6" x2="15.4" y2="6.4" />
-      <line x1="8.6" y1="13.4" x2="15.4" y2="17.6" />
-    </svg>
-  )
-}
 
 // "Daily" menu section: same collapsible-group shape as a normal GameSection (chevron
 // + title, grid-rows collapse animation, see menu/GameSection.tsx), but listing every enabled
@@ -47,29 +30,32 @@ function ShareIcon() {
 export function DailySection() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { state, refresh } = useLiveQuery<DailyStatusOut>(DAILY_STATUS_KEY, getDailyStatus)
-  // "loading" has no value at all; "error" may or may not carry a stale one - see QueryState's
-  // own doc comment (queryCache.ts) for why the caller, not the hook, decides what to do with that.
-  const status = state.status === "loading" ? undefined : state.value
+  // A failed revalidation keeps the last value it had, so `status` can be present alongside an
+  // error - only an error with nothing to show replaces the section.
+  const {
+    data: status,
+    error,
+    refetch,
+  } = useQuery({ queryKey: queryKeys.dailyStatus, queryFn: getDailyStatus })
+  const refresh = () => void refetch()
   // Lazy initializer - reads localStorage once, not on every render.
   const [expanded, setExpanded] = useState(() => !isCollapsed(SECTION_ID))
   const [shareBusy, setShareBusy] = useState(false)
   const [shareText, setShareText] = useState<string | null>(null)
+  const [shareFailed, setShareFailed] = useState(false)
 
   // Reserves this section's space from first paint instead of popping in once getDailyStatus()
   // resolves (a stutter that shifts every GameSection below it down) - same header shape and a
   // ModeCard-shaped placeholder grid, so there's no layout jump once the real content lands.
   if (!status) {
-    if (state.status === "error") {
+    if (error) {
       return (
         <section>
           <div className="mb-1 flex items-center gap-2">
             <h2 className="text-3xl font-bold text-ink md:text-4xl">{t("daily.title")}</h2>
           </div>
           <hr className="mb-6 border-line" />
-          <p className="text-sm text-body">
-            {apiErrorMessage(state.error) ?? t("common.error.message")}
-          </p>
+          <p className="text-sm text-body">{apiErrorMessage(error) ?? t("common.error.message")}</p>
           <button
             type="button"
             onClick={refresh}
@@ -130,10 +116,12 @@ export function DailySection() {
   async function handleShareAll() {
     if (!status) return
     setShareBusy(true)
+    setShareFailed(false)
     try {
-      setShareText(await buildShareAllText(t, status, dailyShareLink()))
+      const text = await buildShareAllText(t, status, dailyShareLink())
+      if (!(await shareNatively(text))) setShareText(text)
     } catch {
-      // best-effort - same silent-fail convention as this section's own load() above.
+      setShareFailed(true)
     } finally {
       setShareBusy(false)
     }
@@ -143,28 +131,16 @@ export function DailySection() {
     <section>
       <div className="mb-1 flex flex-wrap items-center gap-3">
         <button type="button" onClick={toggle} className="flex items-center gap-2 text-left">
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+          <ChevronDownIcon
+            size={20}
             className={`flex-none text-ink transition-transform duration-300 ease-out ${expanded ? "" : "-rotate-90"}`}
-          >
-            <path d="M6 9l6 6 6-6" />
-          </svg>
+          />
           <h2 className="text-3xl font-bold text-ink md:text-4xl">{t("daily.title")}</h2>
         </button>
-        {/* Keyed by resets_at so a day rollover's re-fetch remounts the countdown - its offset/
-            fired refs are fixed at mount, so without the remount it would stay frozen at 00:00:00
-            even though the cards themselves already switched to the new day. */}
         <DailyCountdown
-          key={status.resets_at}
           resetsAt={status.resets_at}
           serverNow={status.server_now}
+          receivedAt={status.received_at}
           onExpire={refresh}
         />
         {allFinished && (
@@ -172,17 +148,27 @@ export function DailySection() {
             type="button"
             onClick={handleShareAll}
             disabled={shareBusy}
+            aria-busy={shareBusy || undefined}
             aria-label={t("daily.share.button")}
             // inline-flex items-center justify-center: without it the inline <svg> sits per the
             // default inline-baseline box model, which leaves asymmetric space below it, so the
             // icon reads off-center inside the hover circle.
             className="ml-auto flex flex-none items-center justify-center rounded-full p-2 text-ink transition-colors hover:bg-hover-tint disabled:opacity-50"
           >
-            <ShareIcon />
+            {shareBusy ? (
+              <Spinner className="h-[18px] w-[18px]" inheritColor />
+            ) : (
+              <ShareIcon strokeWidth={2.2} />
+            )}
           </button>
         )}
       </div>
       <hr className="mb-6 border-line" />
+      {shareFailed && (
+        <p className="-mt-4 mb-4 text-sm font-semibold text-rose-600">
+          {t("daily.share.buildError")}
+        </p>
+      )}
 
       {/* Same grid-rows collapse trick as menu/GameSection.tsx. */}
       <div
@@ -203,6 +189,12 @@ export function DailySection() {
                   title={`${t(catalogGame.gameTitleKey)} - ${t(catalogMode.modeTitleKey)}`}
                   coverUrl={catalogMode.coverUrl}
                   subtitle={subtitleFor(modeStatus)}
+                  badge={
+                    <DailyStreakBadge
+                      streak={modeStatus.streak}
+                      playedToday={modeStatus.status === "finished"}
+                    />
+                  }
                   onClick={() => navigate(`/daily/${modeStatus.game_type}/${modeStatus.mode}`)}
                 />
               )

@@ -3,34 +3,46 @@ These are integration tests against the real dev Immich Postgres brought up by
 docker-compose.yml (see docs/ARCHITECTURE/IMMICH.md) - it's seeded with real test data
 specifically to exercise these queries. Run `docker compose up -d` first.
 
-Tests that touch this app's own tables (games/rounds) run against this app's OWN database on that
-same Postgres instance - a different database from Immich's, hence the two engine fixtures below.
-Its tables are dropped and recreated once per test session (_reset_own_db) since this is
-disposable dev data, not something to preserve.
+Tests that touch this app's own tables (games/rounds) run against a dedicated test database on that
+same Postgres instance (`minigames_test`, never the one the .env points the backend at) - a
+different database from Immich's, hence the two engine fixtures below. Its tables are dropped and
+recreated once per test session (_reset_own_db), and persistence/base.py's reset_db refuses to do
+that to any database whose name doesn't end in `_test`.
 
-That database has to exist before any of this works. Provision it once with:
-    docker compose -f docker-compose.app.yml run --rm db-init
+That database has to exist before any of this works. Provision it once (from the repo root) with:
+    DB_APP_DATABASE_NAME=minigames_test docker compose -f docker-compose.app.yml run --rm db-init
 """
 
 import logging
+import os
 import uuid
 
 import pytest
+
+# Before anything below imports config: Settings is cached on first use, and an env var beats the
+# .env file - so every engine the tests build points at the test database, never the dev/real one.
+if not os.environ.get("DB_APP_DATABASE_NAME", "").endswith("_test"):
+    os.environ["DB_APP_DATABASE_NAME"] = "minigames_test"
+# The `client` fixture enters the app's lifespan, which would otherwise start the background daily
+# pre-generation thread and race the daily tests (creating challenges they expect not to exist yet).
+os.environ["DAILY_PREGEN_ENABLED"] = "false"
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 
+from api.csrf_middleware import CSRF_HEADER
 from api.rate_limit import limiter
-from api.request_context import context_fields
 from config import get_settings
 from main import app
 from persistence.base import get_app_engine, get_session_factory, reset_db
 from persistence.games_repository import GameRepository
 from persistence.immich_db import get_immich_engine
 from persistence.users import UserModel
+from request_context import context_fields
 from services.auth_service import AuthService
-from services.daily_challenge_service import DailyChallengeService
-from services.daily_games_service import DailyGamesService
-from services.daily_settings import DailySettingsService
+from services.daily.challenge_service import DailyChallengeService
+from services.daily.games_service import DailyGamesService
+from services.daily.settings import DailySettingsService
 from services.game_factory import GameFactory
 from services.game_settings_service import GameSettingsService
 from services.games_service import GamesService
@@ -40,15 +52,17 @@ from services.ml_service import MLService
 from services.reports_service import ReportsService
 from services.scores_service import ScoresService
 
+_PROVISION_TEST_DB = "DB_APP_DATABASE_NAME=minigames_test docker compose -f docker-compose.app.yml run --rm db-init"
+
 
 class _LogCapture(logging.Handler):
     """Captures records directly off a logger, bypassing caplog - `audit`/`access` both set
-    propagate=False (logging_setup.py), so records emitted on them never reach
-    caplog's root-attached handler. Also snapshots api.request_context.context_fields() at the same
+    propagate=False (observability/logging_setup.py), so records emitted on them never reach
+    caplog's root-attached handler. Also snapshots request_context.context_fields() at the same
     point emit() runs (still inside the request's own task/context, unlike by the time a test
     asserts afterward) - a raw record's own __dict__ only has whatever a call site explicitly put in
     `extra`; request_id/ip/user_id/username are merged in later, at *format* time, by
-    JsonFormatter/ConsoleFormatter (logging_setup.py) - a formatter-less capture handler like this
+    JsonFormatter/ConsoleFormatter (observability/logging_setup.py) - a formatter-less capture handler like this
     one never sees them any other way."""
 
     def __init__(self) -> None:
@@ -109,7 +123,17 @@ def ml_service(immich_engine):
 
 @pytest.fixture(scope="session", autouse=True)
 def _reset_own_db():
-    reset_db(get_app_engine())
+    engine = get_app_engine()
+    try:
+        with engine.connect():
+            pass
+    except OperationalError as exc:
+        pytest.exit(
+            f"Can't connect to the test database '{engine.url.database}' ({exc.orig}). "
+            f"Provision it once from the repo root with:\n    {_PROVISION_TEST_DB}",
+            returncode=1,
+        )
+    reset_db(engine)
 
 
 # Fixed, not randomized like every other test account (`_register`/`logged_client` suffix a fresh
@@ -212,9 +236,14 @@ def _reset_rate_limiter():
     limiter.reset()
 
 
+# What the frontend's axios client sends on every request - without it, api/csrf_middleware.py
+# rejects every non-GET call with 403.
+CSRF_HEADERS = {CSRF_HEADER: "XMLHttpRequest"}
+
+
 @pytest.fixture
 def client():
-    with TestClient(app) as test_client:
+    with TestClient(app, headers=CSRF_HEADERS) as test_client:
         yield test_client
 
 

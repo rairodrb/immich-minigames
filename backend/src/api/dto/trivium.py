@@ -3,8 +3,10 @@
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
+from api.dto.round_dto import RoundDto
+from games.base import BaseRound
 from games.trivium import GAME_TYPE as TRIVIUM_TYPE
 from games.trivium import Answer, MediaKind, TriviumRound
 
@@ -63,6 +65,8 @@ class TriviumRoundOut(BaseModel):
 
 
 class TriviumPlayRoundIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     # Null on a timeout - the frontend must still POST something when the timer runs out (a hung
     # request would never record the loss), just with no chosen alternative.
     alternative: int | None
@@ -70,3 +74,8 @@ class TriviumPlayRoundIn(BaseModel):
 
     def to_domain(self) -> Answer:
         return Answer(alternative=self.alternative, elapsed_ms=self.elapsed_ms)
+
+
+ROUND_DTOS: dict[type[BaseRound], RoundDto] = {
+    TriviumRound: RoundDto(TriviumPlayRoundIn, TriviumRoundOut, has_binary_correctness=True),
+}

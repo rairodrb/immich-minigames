@@ -320,6 +320,35 @@ class TestHappyPath:
             cur.execute(f"SELECT is_admin FROM {LEGACY_SCHEMA}.users")
             assert cur.fetchone()[0] is False
 
+    def test_games_since_merged_into_guessr_arrive_under_their_new_name(self, migrated_target):
+        source, target = migrated_target
+        _create_legacy_schema(source, revision="0004")
+        user_id = uuid.uuid4()
+        with psycopg.connect(_admin_url(source)) as conn, conn.cursor() as cur:
+            cur.execute(
+                f"INSERT INTO {LEGACY_SCHEMA}.users "
+                "(id, email, username, full_name, password_hash) VALUES (%s, %s, %s, %s, %s)",
+                (user_id, "a@b.c", "someone", "Some One", "hash"),
+            )
+            cur.execute(
+                f"INSERT INTO {LEGACY_SCHEMA}.games (id, owner, user_id, game_type, mode, score, finished) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                (uuid.uuid4(), "owner", user_id, "geoguessr", "distanceBetweenGuess", 500, True),
+            )
+            cur.execute(
+                f"INSERT INTO {LEGACY_SCHEMA}.game_settings (game_type, values) VALUES (%s, %s)",
+                ("dateguessr", Jsonb({"decay_days": 100})),
+            )
+            conn.commit()
+
+        _migrate(source, target)
+
+        with psycopg.connect(_admin_url(target)) as conn, conn.cursor() as cur:
+            cur.execute(f"SELECT game_type, mode FROM {LEGACY_SCHEMA}.games")
+            assert cur.fetchall() == [("guessr", "geoguessr")]
+            cur.execute(f"SELECT game_type, mode FROM {LEGACY_SCHEMA}.game_settings")
+            assert cur.fetchall() == [("guessr", "dateguessr")]
+
     def test_pre_accounts_install_drops_all_games_but_still_migrates_users(self, migrated_target):
         """An install frozen at 0001 - the app's very first shape, before user_id (or accounts at
         all) existed - has `games.owner` and nothing else identifying a player. Every row there is

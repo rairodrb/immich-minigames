@@ -2,7 +2,12 @@ import type { TFunction } from "i18next"
 import { describe, expect, it } from "vitest"
 
 import type { EmbeddingJobOut } from "../api/types/admin"
-import { coverageLabel, isJobRunning, jobProgressLabel, jobProgressPercent } from "./embeddingWorkerFormat"
+import {
+  coverageLabel,
+  isJobRunning,
+  jobProgressLabel,
+  jobProgressPercent,
+} from "./embeddingWorkerFormat"
 
 // Same stub convention as games/shared/dailyShareText.test.ts: asserts the key and interpolated
 // values, not the translated copy, so this doesn't break when the .json locale files are edited.
