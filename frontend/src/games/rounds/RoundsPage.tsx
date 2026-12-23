@@ -1,22 +1,25 @@
 import { Suspense, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Navigate, useLocation, useParams } from "react-router-dom"
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom"
 
 import { getGame } from "../../api/games"
 import type { GameOut } from "../../api/types/common"
 import { findCatalogMode, GAME_CATALOG } from "../catalog"
 import { Button } from "../shared/Button"
+import { DailyPlayerPicker } from "./DailyPlayerPicker"
 import { RoundsShell } from "./RoundsShell"
 import { useGoBack } from "../../useGoBack"
 import { LoadingScreen } from "../shared/LoadingScreen"
 
 type LoadState = { status: "loading" } | { status: "error" } | { status: "ready"; game: GameOut }
 
-// Loads a finished game and hands it to that mode's roundsComponent -
+// Loads a finished game - the player's own, or someone else's of a daily they both finished - and
+// hands it to that mode's roundsComponent -
 // modeled directly on menu/LeaderboardPage.tsx (params -> catalog lookup -> fetch -> render).
 export function RoundsPage() {
   const { t } = useTranslation()
   const location = useLocation()
+  const navigate = useNavigate()
   // GameScreens.tsx's "Ver rondas" button threads whether this game was reached via /daily/...
   // through router state (a single route serves both, so it can't be read off the URL here) - a
   // direct visit/reload of this URL (no state) falls back to the non-daily game.
@@ -30,7 +33,9 @@ export function RoundsPage() {
   useEffect(() => {
     if (!gameId) return
     let cancelled = false
-    setState({ status: "loading" })
+    // Switching to another player's game keeps the one on screen until the new one arrives, so the
+    // review stays on the round being compared instead of starting over.
+    setState((prev) => (prev.status === "ready" ? prev : { status: "loading" }))
     getGame(gameId)
       .then((game) => {
         if (!cancelled) setState({ status: "ready", game })
@@ -75,6 +80,20 @@ export function RoundsPage() {
   }
 
   const RoundsComponent = catalogMode.roundsComponent
+  const playerPicker = state.game.daily_challenge_date && (
+    <DailyPlayerPicker
+      gameType={gameType}
+      mode={mode}
+      date={state.game.daily_challenge_date}
+      gameId={gameId}
+      onSelect={(id) =>
+        navigate(`/${gameType}/${mode}/game/${id}/rounds`, {
+          replace: true,
+          state: location.state,
+        })
+      }
+    />
+  )
 
   // "Fullscreen" family (Geoguessr/Dateguessr/Who'sThatPerson) owns the whole viewport itself -
   // MapPicker/TimelineRuler/AssetPhoto are fixed full-screen components that don't belong inside
@@ -86,6 +105,7 @@ export function RoundsPage() {
       // catalog.ts's roundsComponent is lazy-loaded - this Suspense covers its chunk download.
       <Suspense fallback={<LoadingScreen />}>
         <RoundsComponent game={state.game} onBack={onBack} />
+        {playerPicker}
       </Suspense>
     )
   }
@@ -100,6 +120,7 @@ export function RoundsPage() {
       <Suspense fallback={null}>
         <RoundsComponent game={state.game} />
       </Suspense>
+      {playerPicker}
     </RoundsShell>
   )
 }

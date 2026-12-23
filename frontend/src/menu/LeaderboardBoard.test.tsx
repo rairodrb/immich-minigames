@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react"
+import { MemoryRouter } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
 
 import { LeaderboardBoard } from "./LeaderboardBoard"
@@ -46,5 +47,21 @@ describe("LeaderboardBoard", () => {
     expect(screen.getByText("leaderboard.empty")).toBeInTheDocument()
     rerender(<LeaderboardBoard entries={[{ ...entries(1)[0]!, username: null }]} />)
     expect(screen.getByText("common.deletedAccount")).toBeInTheDocument()
+  })
+
+  it("links to a game only where there is one to look at", () => {
+    const [first, second] = entries(2) as [BoardEntry, BoardEntry]
+    render(
+      <MemoryRouter>
+        <LeaderboardBoard
+          entries={[
+            { ...first, game_id: "g1" },
+            { ...second, game_id: null },
+          ]}
+          gameHref={(id) => `/x/${id}`}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/x/g1"])
   })
 })

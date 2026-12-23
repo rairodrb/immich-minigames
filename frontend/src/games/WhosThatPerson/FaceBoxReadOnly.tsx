@@ -13,7 +13,7 @@ interface FaceBoxReadOnlyProps {
 // Read-only counterpart to IncognitoPhoto.tsx's internal FaceBox, for the rounds review -
 // same box geometry (faceBoxMath.ts), but none of that
 // component's popover/anchor/tap logic, which this doesn't need at all: just one of two static
-// end-states, chosen by the "Tu respuesta"/"Real" toggle.
+// end-states, chosen by the "Answer"/"Real" toggle.
 export function FaceBoxReadOnly({ face, mode, growthFactor }: FaceBoxReadOnlyProps) {
   const yourAnswer = mode === "yourAnswer"
   // "Real" mirrors FaceBox's own revealed border coloring; "Tu respuesta" is the covered/unrevealed

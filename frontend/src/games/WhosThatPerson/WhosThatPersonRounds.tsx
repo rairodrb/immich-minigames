@@ -25,7 +25,7 @@ function isWhosThatPersonRound(round: RoundOut): round is WhosThatPersonRoundOut
 }
 
 // Steps through an already-finished Who'sThatPerson game's rounds, one at a time - mirrors
-// GeoguessrRounds.tsx/DateguessrRounds.tsx's own "fullscreen" shape, plus the "Tu respuesta"/"Real"
+// GeoguessrRounds.tsx/DateguessrRounds.tsx's own "fullscreen" shape, plus the "Answer"/"Real"
 // toggle FaceBoxReadOnly.tsx renders.
 export function WhosThatPersonRounds({ game, onBack }: RoundsComponentProps) {
   const { t } = useTranslation()

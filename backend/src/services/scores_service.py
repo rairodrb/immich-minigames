@@ -67,13 +67,17 @@ class DailyLeaderboardEntry:
 
     `streak` is None for any date other than today: a streak is only ever shown for the current
     day's leaderboard (the UI hides the badge on past dates), so computing it for a past date would
-    be scanning history for a number nobody displays."""
+    be scanning history for a number nobody displays.
+
+    `game_id` is that account's game, to look at how they played it (GamesService.get_game) - None
+    unless whoever is asking finished the same challenge."""
 
     rank: int
     username: str | None  # None for a deleted account
     skin_person_id: UUID | None
     best_score: int
     streak: int | None
+    game_id: UUID | None = None
 
 
 class ScoresService:
@@ -104,7 +108,13 @@ class ScoresService:
         ]
 
     def get_daily_leaderboard(
-        self, game_type: str, mode: str, challenge_date: date, today: date | None = None
+        self,
+        game_type: str,
+        mode: str,
+        challenge_date: date,
+        today: date | None = None,
+        *,
+        viewer_id: UUID | None = None,
     ) -> list[DailyLeaderboardEntry]:
         """Top 15 accounts by score for *one specific day's* challenge, not a
         rolling window like get_leaderboard's all/weekly/daily - a date with no challenge for this
@@ -120,12 +130,13 @@ class ScoresService:
             return []
 
         rows = self._repository.daily_leaderboard_rows(challenge_id)
-        user_ids = [user_id for user_id, _, _, _ in rows]
+        user_ids = [user_id for user_id, *_ in rows]
         streaks = (
             self._repository.daily_streaks(game_type, mode, challenge_date, user_ids)
             if challenge_date == (today or clock.today())
             else {}
         )
+        can_watch = viewer_id is not None and self._repository.has_finished_challenge(challenge_id, viewer_id)
         return [
             DailyLeaderboardEntry(
                 rank=rank,
@@ -136,8 +147,9 @@ class ScoresService:
                 # daily_streaks always has an entry >= 1 for its user_id, but the dict is empty
                 # altogether when the streak wasn't computed (past date).
                 streak=streaks.get(user_id),
+                game_id=game_id if can_watch else None,
             )
-            for rank, (user_id, username, skin_person_id, score) in enumerate(rows, start=1)
+            for rank, (user_id, username, skin_person_id, score, game_id) in enumerate(rows, start=1)
         ]
 
     def get_daily_answer(

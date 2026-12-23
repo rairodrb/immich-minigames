@@ -81,6 +81,9 @@
     "streak_other": "{{count}}-day streak",
     "streakPending": "Play a daily today to keep it",
     "leaderboard": {
+      "viewGame": "View game",
+      "viewGameOf": "View {{name}}'s game",
+      "gamesLocked": "Finish this daily to see how everyone else played it.",
       "answerPerson": "Person of the day",
       "answerAlbum": "Album of the day",
       "previousDay": "Previous day",
@@ -149,7 +152,8 @@
     "viewRounds": "View game",
     "rounds": {
       "title": "Game",
-      "notFound": "This game doesn't exist or isn't yours.",
+      "notFound": "This game doesn't exist or you can't see it.",
+      "playerPicker": "{{name}}'s game. Choose another player",
       "optionsMenu": "Options"
     },
     "finished": {
@@ -297,7 +301,7 @@
       "correctCount": "{{correct}}/{{total}} correct"
     },
     "rounds": {
-      "yourAnswer": "Your answer",
+      "yourAnswer": "Answer",
       "real": "Real"
     }
   },
@@ -320,7 +324,7 @@
     },
     "rounds": {
       "banner": "The number on each card shows the order it was drawn in.",
-      "bannerLoss": "The card that ended the run is shown in red: where you placed it vs. where it actually belonged.",
+      "bannerLoss": "The card that ended the run is shown in red: where it was placed vs. where it actually belonged.",
       "startBadge": "Start",
       "orderBadge": "#{{count}}"
     }

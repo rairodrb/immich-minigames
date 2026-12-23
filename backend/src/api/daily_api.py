@@ -67,6 +67,6 @@ def get_daily_leaderboard(
     # Defaults to today; a date with no challenge for this (game_type, mode) just reads empty.
     today = clock.today()
     challenge_date = date_ or today
-    entries = scores_service.get_daily_leaderboard(game_type, mode, challenge_date)
+    entries = scores_service.get_daily_leaderboard(game_type, mode, challenge_date, viewer_id=user.id)
     answer = scores_service.get_daily_answer(game_type, mode, challenge_date, user.id)
     return DailyLeaderboardOut.from_entries(challenge_date, today, entries, answer)

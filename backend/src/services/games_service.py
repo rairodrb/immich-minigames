@@ -48,9 +48,20 @@ class GamesService:
 
     def get_game(self, game_id: UUID, user: UserModel) -> BaseGame:
         """A game to show, not to play - no row lock, no reports query (see GameFactory.from_row's
-        for_play). Playing one goes through load_for_play instead."""
-        game_row = _owned(self._repository.get(game_id), game_id, user)
+        for_play). Playing one goes through load_for_play instead. Also shows someone else's
+        finished daily, to a user who has finished that same challenge: there's nothing left in it
+        to spoil."""
+        game_row = self._repository.get(game_id)
+        if game_row is None or not self._can_watch(game_row, user):
+            game_row = _owned(game_row, game_id, user)
         return self._factory.from_row(game_row, for_play=False)
+
+    def _can_watch(self, game_row: GameModel, user: UserModel) -> bool:
+        return (
+            game_row.finished
+            and game_row.daily_challenge_id is not None
+            and self._repository.has_finished_challenge(game_row.daily_challenge_id, user.id)
+        )
 
     def get_current_game(self, game_type: str, mode: str, user_id: UUID) -> BaseGame | None:
         """Idle-screen "Continuar" lookup."""

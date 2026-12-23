@@ -132,15 +132,14 @@ class GameRepository:
         ).scalar_one()
 
     def daily_leaderboard_rows(self, challenge_id: UUID) -> Sequence[Row]:
-        best_score = func.max(GameModel.score).label("best_score")
+        # One row per account without grouping: a challenge only takes one game per player.
         stmt = (
-            select(UserModel.id, public_username, UserModel.skin_person_id, best_score)
+            select(UserModel.id, public_username, UserModel.skin_person_id, GameModel.score, GameModel.id)
             .select_from(GameModel)
             .join(UserModel, UserModel.id == GameModel.user_id)
             .where(GameModel.daily_challenge_id == challenge_id, GameModel.finished.is_(True))
-            .group_by(UserModel.id, UserModel.username, UserModel.skin_person_id)
             # Ties broken by username so rank and the top-15 cut are stable between requests.
-            .order_by(best_score.desc(), func.lower(UserModel.username))
+            .order_by(GameModel.score.desc(), func.lower(UserModel.username))
             .limit(15)
         )
         return self._session.execute(stmt).all()

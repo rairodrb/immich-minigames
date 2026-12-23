@@ -102,4 +102,19 @@ describe("useRoundStepper", () => {
     expect(result.current!.index).toBe(1)
     expect(result.current!.round.id).toBe("r2")
   })
+
+  it("keeps its place when the game is swapped, or takes the last round of a shorter one", () => {
+    const long = game([round("a1", true), round("a2", true), round("a3", true)])
+    const { result, rerender } = renderHook(({ g }) => useRoundStepper(g, isRound, isAnswered), {
+      initialProps: { g: long },
+    })
+    act(() => result.current!.next())
+    act(() => result.current!.next())
+
+    rerender({ g: game([round("b1", true), round("b2", true)]) })
+    expect(result.current!.round.id).toBe("b2")
+
+    act(() => result.current!.prev())
+    expect(result.current!.round.id).toBe("b1")
+  })
 })

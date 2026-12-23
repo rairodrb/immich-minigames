@@ -1214,6 +1214,8 @@ export interface components {
     DailyLeaderboardEntryOut: {
       /** Best Score */
       best_score: number
+      /** Game Id */
+      game_id: string | null
       /** Rank */
       rank: number
       /** Skin Person Id */

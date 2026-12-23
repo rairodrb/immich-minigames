@@ -17,7 +17,7 @@ from games.more_or_less import GAME_TYPE as MORE_OR_LESS_TYPE
 from games.more_or_less import MODE_PERSON_ASSETS
 from persistence.daily import DailyConfigModel
 from persistence.games import GameModel
-from services.errors import DailyAlreadyPlayedError, DailyNotEnabledError, UnsupportedGameError
+from services.errors import DailyAlreadyPlayedError, DailyNotEnabledError, GameOwnershipError, UnsupportedGameError
 
 _date_counter = itertools.count()
 _BASE_DATE = date(2030, 1, 1)
@@ -261,3 +261,63 @@ class TestGetDailyStatus:
         statuses = daily_games_service.get_daily_status(user.id, d)
 
         assert not any(s.game_type == GUESSR_TYPE for s in statuses)
+
+
+class TestWatchingSomeoneElsesDaily:
+    @pytest.fixture
+    def played(self, daily_games_service, daily_settings_service, auth_service):
+        """Two accounts with an unfinished game each of the same daily."""
+        daily_settings_service.update_settings(IMMICHDLE_TYPE, MODE_PERSON, enabled=True)
+        day = _next_date()
+        alice, bob = _register_user(auth_service), _register_user(auth_service)
+        games = [
+            daily_games_service.create_daily_game(IMMICHDLE_TYPE, MODE_PERSON, user_id=user.id, today=day)
+            for user in (alice, bob)
+        ]
+        return day, alice, bob, *games
+
+    def _finish(self, db_session, *games):
+        for game in games:
+            db_session.get(GameModel, game.id).finished = True
+        db_session.commit()
+
+    def _watchable_ids(self, scores_service, day, viewer):
+        entries = scores_service.get_daily_leaderboard(IMMICHDLE_TYPE, MODE_PERSON, day, viewer_id=viewer.id)
+        return {entry.game_id for entry in entries}
+
+    def test_allowed_once_both_have_finished(self, played, games_service, scores_service, db_session):
+        day, _, bob, alices_game, bobs_game = played
+        self._finish(db_session, alices_game, bobs_game)
+
+        assert games_service.get_game(alices_game.id, bob).id == alices_game.id
+        assert self._watchable_ids(scores_service, day, bob) == {alices_game.id, bobs_game.id}
+
+    def test_refused_until_the_viewer_finishes_theirs(self, played, games_service, scores_service, db_session):
+        day, _, bob, alices_game, _ = played
+        self._finish(db_session, alices_game)
+
+        with pytest.raises(GameOwnershipError):
+            games_service.get_game(alices_game.id, bob)
+        assert self._watchable_ids(scores_service, day, bob) == {None}
+
+    def test_refused_while_the_other_game_is_unfinished(self, played, games_service, db_session):
+        _, _, bob, alices_game, bobs_game = played
+        self._finish(db_session, bobs_game)
+
+        with pytest.raises(GameOwnershipError):
+            games_service.get_game(alices_game.id, bob)
+
+    def test_a_normal_game_stays_private(self, played, games_service, db_session):
+        _, alice, bob, alices_game, bobs_game = played
+        normal_game = games_service.create_game(IMMICHDLE_TYPE, MODE_PERSON, alice.id)
+        self._finish(db_session, alices_game, bobs_game, normal_game)
+
+        with pytest.raises(GameOwnershipError):
+            games_service.get_game(normal_game.id, bob)
+
+    def test_watching_never_allows_playing(self, played, games_service, db_session):
+        _, _, bob, alices_game, bobs_game = played
+        self._finish(db_session, alices_game, bobs_game)
+
+        with pytest.raises(GameOwnershipError):
+            games_service.load_for_play(alices_game.id, bob)

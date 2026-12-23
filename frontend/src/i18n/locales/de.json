@@ -81,6 +81,9 @@
     "streak_other": "{{count}}-Tage-Serie",
     "streakPending": "Spiele heute ein Daily, um sie zu halten",
     "leaderboard": {
+      "viewGame": "Spiel ansehen",
+      "viewGameOf": "Spiel von {{name}} ansehen",
+      "gamesLocked": "Beende dieses Tagesspiel, um zu sehen, wie die anderen es gespielt haben.",
       "answerPerson": "Person des Tages",
       "answerAlbum": "Album des Tages",
       "previousDay": "Vorheriger Tag",
@@ -149,7 +152,8 @@
     "viewRounds": "Spiel anzeigen",
     "rounds": {
       "title": "Spiel",
-      "notFound": "Dieses Spiel existiert nicht oder gehört nicht dir.",
+      "notFound": "Dieses Spiel existiert nicht oder du kannst es nicht ansehen.",
+      "playerPicker": "Spiel von {{name}}. Anderen Spieler wählen",
       "optionsMenu": "Optionen"
     },
     "finished": {
@@ -297,7 +301,7 @@
       "correctCount": "{{correct}}/{{total}} richtig"
     },
     "rounds": {
-      "yourAnswer": "Deine Antwort",
+      "yourAnswer": "Antwort",
       "real": "Real"
     }
   },
@@ -320,7 +324,7 @@
     },
     "rounds": {
       "banner": "Die Nummer auf jeder Karte gibt die Reihenfolge an, in der sie gezogen wurde.",
-      "bannerLoss": "Die Karte, die das Spiel beendet hat, wird rot angezeigt: Wo du sie platziert hast und wo sie tatsächlich sein sollte.",
+      "bannerLoss": "Die Karte, die das Spiel beendet hat, wird rot angezeigt: wo sie platziert wurde und wo sie tatsächlich hingehört.",
       "startBadge": "Start",
       "orderBadge": "#{{count}}"
     }

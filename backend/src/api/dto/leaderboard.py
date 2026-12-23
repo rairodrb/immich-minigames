@@ -34,6 +34,9 @@ class LeaderboardOut(BaseModel):
 class DailyLeaderboardEntryOut(LeaderboardEntryOut):
     # None on any date other than today - see ScoresService.DailyLeaderboardEntry.
     streak: int | None
+    # GET /games/{game_id} shows how they played - None until the account asking has finished this
+    # daily too.
+    game_id: UUID | None
 
 
 class DailyAnswerOut(BaseModel):

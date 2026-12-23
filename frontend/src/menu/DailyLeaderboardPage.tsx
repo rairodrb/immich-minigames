@@ -119,7 +119,15 @@ export function DailyLeaderboardPage() {
       ) : (
         <>
           {board.answer && <DailyAnswer answer={board.answer} />}
-          <LeaderboardBoard entries={board.entries} />
+          <LeaderboardBoard
+            entries={board.entries}
+            gameHref={(gameId) => `/${gameType}/${mode}/game/${gameId}/rounds`}
+          />
+          {board.entries.length > 0 && board.entries.every((entry) => entry.game_id === null) && (
+            <p className="mt-3 px-3 text-center text-xs text-muted">
+              {t("daily.leaderboard.gamesLocked")}
+            </p>
+          )}
         </>
       )}
     </LeaderboardLayout>
