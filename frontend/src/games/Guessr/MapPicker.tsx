@@ -197,7 +197,9 @@ export function MapPicker({
     const attribution = new AttributionControl({ compact: true })
     map.addControl(attribution, "bottom-right")
     return () => {
-      map.removeControl(attribution)
+      // On unmount or a theme change the map's own cleanup runs first, and map.remove() has already
+      // removed its controls - removing one again throws, which took down the whole screen.
+      if (mapRef.current === map) map.removeControl(attribution)
     }
   }, [expanded, resolved])
 
