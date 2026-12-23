@@ -47,6 +47,9 @@
   },
   "daily": {
     "title": "Täglich",
+    "streak_one": "{{count}}-Tage-Serie",
+    "streak_other": "{{count}}-Tage-Serie",
+    "streakPending": "Spiele heute ein Daily, um sie zu halten",
     "leaderboard": {
       "previousDay": "Vorheriger Tag",
       "nextDay": "Nächster Tag",

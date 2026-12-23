@@ -45,6 +45,7 @@ class TestGetDailyStatus:
         body = response.json()
         assert "resets_at" in body
         assert "server_now" in body
+        assert isinstance(body["streak"], int)
         assert any(m["game_type"] == GEOGUESSR_TYPE and m["mode"] == MODE_DISTANCE_BETWEEN_GUESS for m in body["modes"])
 
 

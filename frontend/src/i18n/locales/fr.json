@@ -47,6 +47,9 @@
   },
   "daily": {
     "title": "Quotidien",
+    "streak_one": "Série de {{count}} jour",
+    "streak_other": "Série de {{count}} jours",
+    "streakPending": "Jouez un daily aujourd'hui pour la garder",
     "leaderboard": {
       "previousDay": "Jour précédent",
       "nextDay": "Jour suivant",

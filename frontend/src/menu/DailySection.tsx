@@ -14,6 +14,7 @@ import { Spinner } from "../games/shared/Spinner"
 import { isCollapsed, setCollapsed } from "./collapsedSections"
 import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
 import { DailyCountdown } from "./DailyCountdown"
+import { DailyStreakBadge } from "./DailyStreakBadge"
 import { ModeCard } from "./ModeCard"
 import { ChevronDownIcon, ShareIcon } from "../games/shared/icons"
 
@@ -141,6 +142,10 @@ export function DailySection() {
           serverNow={status.server_now}
           receivedAt={status.received_at}
           onExpire={refresh}
+        />
+        <DailyStreakBadge
+          streak={status.streak}
+          playedToday={status.modes.some((m) => m.status === "finished")}
         />
         {allFinished && (
           <button

@@ -38,6 +38,7 @@ function status(modes: DailyModeStatusOut[]): DailyStatusOut {
     resets_at: "2026-08-24T00:00:00Z",
     server_now: "2026-08-23T10:00:00Z",
     modes,
+    streak: 0,
     received_at: 0,
   }
 }

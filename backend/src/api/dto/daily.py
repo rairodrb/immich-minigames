@@ -29,11 +29,17 @@ class DailyStatusOut(BaseModel):
     resets_at: datetime
     server_now: datetime
     modes: list[DailyModeStatusOut]
+    # Consecutive days with at least one daily finished, in any mode. Still counts yesterday's streak
+    # while today has none finished yet; 0 when there is no streak alive.
+    streak: int
 
     @classmethod
     def from_statuses(
-        cls, resets_at: datetime, server_now: datetime, statuses: list[DailyModeStatus]
+        cls, resets_at: datetime, server_now: datetime, statuses: list[DailyModeStatus], streak: int
     ) -> "DailyStatusOut":
         return cls(
-            resets_at=resets_at, server_now=server_now, modes=[DailyModeStatusOut.model_validate(s) for s in statuses]
+            resets_at=resets_at,
+            server_now=server_now,
+            modes=[DailyModeStatusOut.model_validate(s) for s in statuses],
+            streak=streak,
         )

@@ -38,7 +38,9 @@ def get_daily_status(
     now = clock.now()
     today = now.date()
     statuses = daily_games_service.get_daily_status(user.id, today)
-    return DailyStatusOut.from_statuses(_resets_at(today), now, statuses)
+    return DailyStatusOut.from_statuses(
+        _resets_at(today), now, statuses, daily_games_service.get_overall_streak(user.id, today)
+    )
 
 
 @router.post("/{game_type}/{mode}/games", response_model=GameOut, status_code=201)

@@ -1124,6 +1124,8 @@ export interface components {
        * Format: date-time
        */
       server_now: string
+      /** Streak */
+      streak: number
     }
     /** DateguessrPlayRoundIn */
     DateguessrPlayRoundIn: {

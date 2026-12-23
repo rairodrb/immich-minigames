@@ -334,6 +334,8 @@ export function useGameSession({
       if (!base) return undefined
       return {
         ...base,
+        // The day's first finished daily is the one that extends the streak.
+        streak: base.modes.some((m) => m.status === "finished") ? base.streak : base.streak + 1,
         modes: base.modes.map((m) =>
           m.game_type === gameType && m.mode === mode
             ? { ...m, status: "finished", game_id: gameId, score }

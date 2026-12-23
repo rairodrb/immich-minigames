@@ -120,3 +120,39 @@ class TestDailyStreaksByMode:
         user = _register_user(auth_service)
         streaks = game_repository.daily_streaks_by_mode([user.id], date.today())
         assert streaks == {}
+
+
+class TestOverallDailyStreak:
+    def test_is_zero_without_games(self, game_repository, auth_service):
+        user = _register_user(auth_service)
+        assert game_repository.overall_daily_streak(user.id, date.today()) == 0
+
+    def test_counts_days_across_different_modes(self, db_session, game_repository, auth_service):
+        user = _register_user(auth_service)
+        game_type = _unique_game_type()
+        today = date.today()
+        _finished_daily_game(db_session, user.id, today, game_type, mode=_MODE)
+        _finished_daily_game(db_session, user.id, today, game_type, mode=_OTHER_MODE)
+        _finished_daily_game(db_session, user.id, today - timedelta(days=1), game_type, mode=_OTHER_MODE)
+        _finished_daily_game(db_session, user.id, today - timedelta(days=2), game_type, mode=_MODE)
+
+        assert game_repository.overall_daily_streak(user.id, today) == 3
+
+    def test_stays_alive_until_today_ends(self, db_session, game_repository, auth_service):
+        user = _register_user(auth_service)
+        game_type = _unique_game_type()
+        today = date.today()
+        _finished_daily_game(db_session, user.id, today - timedelta(days=1), game_type)
+        _finished_daily_game(db_session, user.id, today - timedelta(days=2), game_type)
+
+        assert game_repository.overall_daily_streak(user.id, today) == 2
+        assert game_repository.overall_daily_streak(user.id, today + timedelta(days=1)) == 0
+
+    def test_a_skipped_day_breaks_it(self, db_session, game_repository, auth_service):
+        user = _register_user(auth_service)
+        game_type = _unique_game_type()
+        today = date.today()
+        _finished_daily_game(db_session, user.id, today, game_type)
+        _finished_daily_game(db_session, user.id, today - timedelta(days=2), game_type)
+
+        assert game_repository.overall_daily_streak(user.id, today) == 1
