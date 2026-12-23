@@ -31,7 +31,7 @@ jobs:
           DB_APP_PASSWORD: smoke
           DB_DATABASE_NAME: smoke
           IMMICH_API_KEY: smoke
-          JWT_SECRET: smoke
+          JWT_SECRET: smoke-smoke-smoke-smoke-smoke-smoke
       - run: git diff --exit-code src/api/types/schema.d.ts
 
   smoke-backend:
@@ -54,7 +54,7 @@ jobs:
           DB_APP_PASSWORD: smoke
           DB_DATABASE_NAME: smoke
           IMMICH_API_KEY: smoke
-          JWT_SECRET: smoke
+          JWT_SECRET: smoke-smoke-smoke-smoke-smoke-smoke
 
   build-and-push:
     needs: [test-frontend, smoke-backend]
