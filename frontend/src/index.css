@@ -127,16 +127,17 @@ body {
 @custom-variant short-wide (@media (max-height: 700px) and (min-aspect-ratio: 4/3));
 
 /*
- * The player asked their OS for less motion: every animation and transition finishes almost at
- * once. 1ms rather than 0 so animationend/transitionend still fire (the game flow waits on some of
- * them). Exempt: spinners (a frozen one reads as "stuck") and anything marked
- * data-essential-motion, whose movement *is* the information - Trivium's countdown bar. Motion
- * driven from JS checks the same preference itself (src/motion.ts).
+ * The player wants less motion, by their own setting or their OS's (src/motion.ts puts the class on
+ * <html>): every animation and transition finishes almost at once. 1ms rather than 0 so
+ * animationend/transitionend still fire (the game flow waits on some of them). Exempt: spinners (a
+ * frozen one reads as "stuck") and anything marked data-essential-motion, whose movement *is* the
+ * information - Trivium's time bar.
  */
-@media (prefers-reduced-motion: reduce) {
-  *:not(.animate-spin, [data-essential-motion]),
-  *::before,
-  *::after {
+.reduce-motion {
+  &,
+  & *:not(.animate-spin, [data-essential-motion]),
+  & *::before,
+  & *::after {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;

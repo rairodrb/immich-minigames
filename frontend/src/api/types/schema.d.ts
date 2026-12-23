@@ -1256,6 +1256,8 @@ export interface components {
        * @enum {string}
        */
       status: "not_played" | "in_progress" | "finished"
+      /** Streak */
+      streak: number
     }
     /** DailyReminderNotificationOut */
     DailyReminderNotificationOut: {
@@ -1304,8 +1306,6 @@ export interface components {
        * Format: date-time
        */
       server_now: string
-      /** Streak */
-      streak: number
     }
     /** DateguessrPlayRoundIn */
     DateguessrPlayRoundIn: {

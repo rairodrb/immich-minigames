@@ -8,7 +8,7 @@
   },
   "notifications": {
     "title": "Notifications",
-    "empty": "No notifications yet. You can turn them on in Settings.",
+    "empty": "No notifications yet.",
     "new": "New",
     "unread_one": "{{count}} unread",
     "unread_other": "{{count}} unread",
@@ -47,12 +47,18 @@
       "dark": "Dark",
       "system": "System"
     },
+    "motion": "Motion",
+    "motionOptions": {
+      "full": "Full",
+      "reduce": "Reduced",
+      "system": "System"
+    },
     "notifications": {
-      "title": "Notifications",
+      "title": "Push notifications",
       "unsupported": "Requires the app to be served over HTTPS",
       "noPushManager": "Add the app to your home screen to enable notifications",
       "denied": "You've blocked notifications for this app - re-enable them from your browser settings",
-      "enablePush": "Push notifications",
+      "enablePush": "Turn on for this device",
       "activationError": "Couldn't activate notifications - try again",
       "deactivationError": "Couldn't fully turn off notifications on this device - try again",
       "loadError": "Couldn't load your notification settings.",
@@ -79,7 +85,7 @@
     "title": "Daily",
     "streak_one": "{{count}}-day streak",
     "streak_other": "{{count}}-day streak",
-    "streakPending": "Play a daily today to keep it",
+    "streakPending": "Play it today to keep it",
     "leaderboard": {
       "viewGame": "View game",
       "viewGameOf": "View {{name}}'s game",
@@ -363,7 +369,7 @@
     "rounds": {
       "answeredIn": "Answered in {{seconds, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}s"
     },
-    "timeLeft": "Time left: {{seconds}} s"
+    "answerTime": "Time to answer: {{seconds}} s"
   },
   "auth": {
     "fields": {

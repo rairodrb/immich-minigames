@@ -81,7 +81,14 @@ function fitToBounds(map: MapLibreMap, pin: LatLng, actual: LatLng) {
     ABSOLUTE_MAX_ZOOM,
     MIN_PIN_SEPARATION_PX,
   )
-  map.fitBounds(bounds, { padding: 48, maxZoom, duration: prefersReducedMotion() ? 0 : 600 })
+  map.fitBounds(bounds, {
+    padding: 48,
+    maxZoom,
+    duration: prefersReducedMotion() ? 0 : 600,
+    // MapLibre would otherwise drop the animation on its own whenever the OS asks for less motion,
+    // even if the player chose full motion here.
+    essential: true,
+  })
 }
 
 function removeRevealLine(map: MapLibreMap) {

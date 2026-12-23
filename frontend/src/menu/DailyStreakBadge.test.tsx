@@ -14,11 +14,13 @@ describe("DailyStreakBadge", () => {
 
   it("only asks to play today while today's daily is pending", () => {
     const { rerender } = render(<DailyStreakBadge streak={4} playedToday={false} />)
-    expect(screen.getByText("🔥4")).toBeInTheDocument()
+    expect(screen.getByText("4")).toBeInTheDocument()
+    expect(screen.getByText("🔥")).toHaveClass("grayscale")
     expect(screen.getByText(/daily\.streakPending/)).toBeInTheDocument()
 
     rerender(<DailyStreakBadge streak={5} playedToday />)
-    expect(screen.getByText("🔥5")).toBeInTheDocument()
+    expect(screen.getByText("5")).toBeInTheDocument()
+    expect(screen.getByText("🔥")).not.toHaveClass("grayscale")
     expect(screen.queryByText(/daily\.streakPending/)).toBeNull()
   })
 })

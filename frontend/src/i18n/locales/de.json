@@ -8,7 +8,7 @@
   },
   "notifications": {
     "title": "Mitteilungen",
-    "empty": "Noch keine Mitteilungen. Du kannst sie in den Einstellungen aktivieren.",
+    "empty": "Noch keine Mitteilungen.",
     "new": "Neu",
     "unread_one": "{{count}} ungelesen",
     "unread_other": "{{count}} ungelesen",
@@ -47,12 +47,18 @@
       "dark": "Dunkel",
       "system": "System"
     },
+    "motion": "Bewegung",
+    "motionOptions": {
+      "full": "Normal",
+      "reduce": "Reduziert",
+      "system": "System"
+    },
     "notifications": {
-      "title": "Benachrichtigungen",
+      "title": "Push-Benachrichtigungen",
       "unsupported": "Erfordert, dass die App über HTTPS bereitgestellt wird",
       "noPushManager": "Füge die App deinem Startbildschirm hinzu, um Benachrichtigungen zu aktivieren",
       "denied": "Du hast Benachrichtigungen für diese App blockiert - aktiviere sie erneut in deinen Browsereinstellungen",
-      "enablePush": "Push-Benachrichtigungen",
+      "enablePush": "Auf diesem Gerät aktivieren",
       "activationError": "Benachrichtigungen konnten nicht aktiviert werden - versuche es erneut",
       "deactivationError": "Die Benachrichtigungen auf diesem Gerät konnten nicht vollständig deaktiviert werden - versuchen Sie es erneut",
       "loadError": "Ihre Benachrichtigungseinstellungen konnten nicht geladen werden.",
@@ -79,7 +85,7 @@
     "title": "Täglich",
     "streak_one": "{{count}}-Tage-Serie",
     "streak_other": "{{count}}-Tage-Serie",
-    "streakPending": "Spiele heute ein Daily, um sie zu halten",
+    "streakPending": "Spiele es heute, um sie zu halten",
     "leaderboard": {
       "viewGame": "Spiel ansehen",
       "viewGameOf": "Spiel von {{name}} ansehen",
@@ -363,7 +369,7 @@
     "rounds": {
       "answeredIn": "Beantwortet in {{seconds, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}s"
     },
-    "timeLeft": "Verbleibende Zeit: {{seconds}} s"
+    "answerTime": "Antwortzeit: {{seconds}} s"
   },
   "auth": {
     "fields": {

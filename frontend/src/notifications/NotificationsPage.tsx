@@ -7,6 +7,7 @@ import { apiErrorMessage } from "../api/errors"
 import { listNotifications, markNotificationsRead } from "../api/notifications"
 import { queryKeys, setQueryDataNow } from "../api/queryClient"
 import type { UnreadNotifications } from "../api/types/notifications"
+import { AppHeader } from "../menu/AppHeader"
 import { NotificationCard } from "./NotificationCard"
 
 // Everything this account was notified of lately. Tapping a push lands here, with that
@@ -42,7 +43,8 @@ export function NotificationsPage() {
   }, [targetLoaded, targetId])
 
   return (
-    <div className="min-h-page bg-app-bg pt-[env(safe-area-inset-top)]">
+    <div className="min-h-page bg-app-bg">
+      <AppHeader />
       <main className="mx-auto max-w-3xl px-6 py-8 md:px-10">
         <h1 className="text-2xl font-bold text-ink">{t("notifications.title")}</h1>
         {notifications ? (

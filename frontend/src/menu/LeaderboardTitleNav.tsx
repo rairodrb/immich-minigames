@@ -9,8 +9,7 @@ import type { LeaderboardNav } from "./leaderboardNav"
 // menu/DailyLeaderboardPage.tsx: the top one walks game categories ("Daily" plus every game), the
 // bottom one walks that category's modes. Both wrap around - see menu/leaderboardNav.ts.
 //
-// Navigations `replace` instead of pushing: cycling isn't a trail worth walking back through, and
-// the page's own BackButton (which targets whatever board is on screen now) is the way out.
+// Navigations `replace` instead of pushing: cycling isn't a trail worth walking back through.
 export function LeaderboardTitleNav({
   nav,
   gameTitle,

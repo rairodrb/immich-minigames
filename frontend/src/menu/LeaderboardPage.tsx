@@ -10,7 +10,6 @@ import { LeaderboardBoard } from "./LeaderboardBoard"
 import { LeaderboardLayout } from "./LeaderboardLayout"
 import { LeaderboardError, LeaderboardSkeleton } from "./LeaderboardStates"
 import { useLeaderboardNav } from "./leaderboardNav"
-import { useGoBack } from "../useGoBack"
 
 type LoadState =
   | { status: "loading" }
@@ -23,7 +22,6 @@ type LoadState =
 export function LeaderboardPage() {
   const { t } = useTranslation()
   const { gameType, mode } = useParams<{ gameType: string; mode: string }>()
-  const goBack = useGoBack(`/${gameType}/${mode}`)
   const [window_, setWindow] = useState<LeaderboardWindow>("all")
   const [state, setState] = useState<LoadState>({ status: "loading" })
   // Bumped by the error state's retry, re-running the fetch below for the same board.
@@ -60,7 +58,6 @@ export function LeaderboardPage() {
 
   return (
     <LeaderboardLayout
-      onBack={goBack}
       nav={nav}
       gameTitle={t(game.gameTitleKey)}
       modeTitle={t(catalogMode.modeTitleKey)}

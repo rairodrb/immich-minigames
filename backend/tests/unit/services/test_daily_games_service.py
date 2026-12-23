@@ -263,6 +263,31 @@ class TestGetDailyStatus:
         assert not any(s.game_type == GUESSR_TYPE for s in statuses)
 
 
+class TestGetStreaks:
+    def test_each_mode_has_its_own_and_todays_pending_one_is_still_alive(
+        self, games_service, daily_games_service, daily_settings_service, auth_service
+    ):
+        daily_settings_service.update_settings(IMMICHDLE_TYPE, MODE_PERSON, enabled=True)
+        daily_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, enabled=True)
+        user = _register_user(auth_service)
+        first_day = _next_date()
+
+        def play(day):
+            game = daily_games_service.create_daily_game(IMMICHDLE_TYPE, MODE_PERSON, user_id=user.id, today=day)
+            games_service.play_round(game.id, user, game.current_round.id, game.target.id)
+
+        def streaks(day):
+            return daily_games_service.get_streaks(user.id, daily_games_service.get_daily_status(user.id, day), day)
+
+        play(first_day)
+        second_day = first_day + timedelta(days=1)
+        assert streaks(second_day) == {(IMMICHDLE_TYPE, MODE_PERSON): 1, (GUESSR_TYPE, MODE_GEOGUESSR): 0}
+
+        play(second_day)
+        assert streaks(second_day)[IMMICHDLE_TYPE, MODE_PERSON] == 2
+        assert streaks(second_day + timedelta(days=2))[IMMICHDLE_TYPE, MODE_PERSON] == 0
+
+
 class TestWatchingSomeoneElsesDaily:
     @pytest.fixture
     def played(self, daily_games_service, daily_settings_service, auth_service):

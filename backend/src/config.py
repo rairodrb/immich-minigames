@@ -106,7 +106,8 @@ class Settings(BaseSettings):
     initial_invite_token: str | None = None
 
     # Web Push (RFC 8291/8292). All three unset (the default) turns the feature off entirely -
-    # GET /config reports push_public_key: null and the frontend hides the notifications section.
+    # GET /config reports push_public_key: null and the frontend hides the push settings
+    # (the Notifications page works regardless).
     # Generate a pair with `uv run python -m scripts.generate_vapid_keys`. Rotating the private key
     # invalidates every existing subscription, same as JWT_SECRET with sessions.
     vapid_public_key: str | None = None

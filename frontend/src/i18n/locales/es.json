@@ -8,7 +8,7 @@
   },
   "notifications": {
     "title": "Notificaciones",
-    "empty": "Todavía no tienes notificaciones. Puedes activarlas en Ajustes.",
+    "empty": "Todavía no tienes notificaciones.",
     "new": "Nueva",
     "unread_one": "{{count}} sin leer",
     "unread_other": "{{count}} sin leer",
@@ -47,12 +47,18 @@
       "dark": "Oscuro",
       "system": "Sistema"
     },
+    "motion": "Movimiento",
+    "motionOptions": {
+      "full": "No reducir",
+      "reduce": "Reducir",
+      "system": "Sistema"
+    },
     "notifications": {
-      "title": "Notificaciones",
+      "title": "Notificaciones push",
       "unsupported": "Requiere que la app se sirva por HTTPS",
       "noPushManager": "Agrega la app a tu pantalla de inicio para activar las notificaciones",
       "denied": "Bloqueaste las notificaciones de esta app - reactívalas desde los ajustes de tu navegador",
-      "enablePush": "Notificaciones push",
+      "enablePush": "Activar en este dispositivo",
       "activationError": "No se pudieron activar las notificaciones - intenta de nuevo",
       "deactivationError": "No se pudieron desactivar del todo las notificaciones en este dispositivo - intenta de nuevo",
       "loadError": "No se pudieron cargar tus ajustes de notificaciones.",
@@ -79,7 +85,7 @@
     "title": "Diario",
     "streak_one": "Racha de {{count}} día",
     "streak_other": "Racha de {{count}} días",
-    "streakPending": "Juega un daily hoy para mantenerla",
+    "streakPending": "Juégalo hoy para mantenerla",
     "leaderboard": {
       "viewGame": "Ver partida",
       "viewGameOf": "Ver la partida de {{name}}",
@@ -363,7 +369,7 @@
     "rounds": {
       "answeredIn": "Respondido en {{seconds, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}s"
     },
-    "timeLeft": "Tiempo restante: {{seconds}} s"
+    "answerTime": "Tiempo para responder: {{seconds}} s"
   },
   "auth": {
     "fields": {

@@ -72,6 +72,7 @@ function modeStatus(overrides: Partial<DailyModeStatusOut> = {}): DailyModeStatu
     status: "not_played",
     game_id: null,
     score: null,
+    streak: 0,
     ...overrides,
   }
 }
@@ -81,7 +82,6 @@ function dailyStatus(modes: DailyModeStatusOut[]): DailyStatusOut {
     resets_at: "2026-08-14T00:00:00Z",
     server_now: "2026-08-13T10:00:00Z",
     modes,
-    streak: 0,
     received_at: 0,
   }
 }

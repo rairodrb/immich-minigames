@@ -205,27 +205,6 @@ class GameRepository:
 
         return _streaks_by_key((((user_id, game_type, mode), day) for user_id, game_type, mode, day in rows), as_of)
 
-    def overall_daily_streak(self, user_id: UUID, today: date) -> int:
-        """How many consecutive days `user_id` finished at least one daily, whichever the mode - the
-        main menu's badge. Counts through yesterday while today has none finished yet: the streak is
-        still alive until the day ends, it just hasn't grown."""
-        days = (
-            self._session.execute(
-                select(DailyChallengeModel.challenge_date)
-                .join(GameModel, GameModel.daily_challenge_id == DailyChallengeModel.id)
-                .where(
-                    GameModel.finished.is_(True),
-                    GameModel.user_id == user_id,
-                    DailyChallengeModel.challenge_date <= today,
-                )
-                .distinct()
-            )
-            .scalars()
-            .all()
-        )
-        as_of = today if today in days else today - timedelta(days=1)
-        return _streaks_by_key(((user_id, day) for day in days), as_of).get(user_id, 0)
-
     def has_played_challenge(self, challenge_id: UUID, user_id: UUID) -> bool:
         return (
             self._session.execute(

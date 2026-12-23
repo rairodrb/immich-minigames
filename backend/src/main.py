@@ -44,9 +44,8 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
     finally:
         session.close()
     # Unlike the embedding job runner below (only ever started on-demand, from an admin route),
-    # this one is a real schedule, not tied to any request - it has to start itself. A no-op if
-    # push isn't configured (NotificationRunner.start()'s own check) rather than a scheduler
-    # ticking forever with nothing it could ever send.
+    # this one is a real schedule, not tied to any request - it has to start itself. It runs
+    # even with push not configured: the Notifications page is filled either way.
     get_notification_runner().start()
     # Builds each day's daily challenges in the background, so the first player of the day doesn't
     # pay for it inside their own request (see services/daily/pregen.py).

@@ -11,7 +11,6 @@ import { DailyAnswer } from "./DailyAnswer"
 import { LeaderboardBoard } from "./LeaderboardBoard"
 import { LeaderboardLayout } from "./LeaderboardLayout"
 import { LeaderboardError, LeaderboardSkeleton } from "./LeaderboardStates"
-import { useGoBack } from "../useGoBack"
 import { formatIsoDate } from "../format"
 
 function toLocalIso(d: Date): string {
@@ -34,7 +33,6 @@ function shiftDate(iso: string, days: number): string {
 export function DailyLeaderboardPage() {
   const { t, i18n } = useTranslation()
   const { gameType, mode } = useParams<{ gameType: string; mode: string }>()
-  const goBack = useGoBack(`/daily/${gameType}/${mode}`)
   const [searchParams, setSearchParams] = useSearchParams()
   // No ?date means "today" - and only the server knows which day that is (its daily reset follows
   // its own zone, not the browser's), so the request leaves it out and the response says which day
@@ -93,7 +91,6 @@ export function DailyLeaderboardPage() {
 
   return (
     <LeaderboardLayout
-      onBack={goBack}
       nav={nav}
       gameTitle={t(game.gameTitleKey)}
       modeTitle={t(catalogMode.modeTitleKey)}

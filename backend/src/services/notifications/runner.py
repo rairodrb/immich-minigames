@@ -1,7 +1,8 @@
 """The scheduler thread: ticks every 60s, decides (via schedule.py, on already-fetched data) what
-to send this minute, and sends it (via NotificationService.send_to_user). Mirrors
+to notify this minute, adds it to each account's Notifications page, and pushes it (via
+NotificationService.send_to_user) to those who turned that push on. Mirrors
 services/embedding_jobs.py's thread/event shape, with one real difference from that precedent:
-this one starts unconditionally at boot (main.py's lifespan) whenever push is configured at all,
+this one starts unconditionally at boot (main.py's lifespan), push configured or not,
 rather than waiting for something to trigger it - a schedule not tied to any request.
 
 Multi-process safety: pg_try_advisory_lock (non-blocking - a tick that can't get the lock just
@@ -27,6 +28,7 @@ is the better failure than a repeated one.
 
 import logging
 import threading
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -40,13 +42,12 @@ from persistence.games_repository import GameRepository
 from persistence.notifications import (
     NotificationDeliveryModel,
     NotificationModel,
-    NotificationPreferencesModel,
-    PushSubscriptionModel,
 )
+from persistence.users import UserModel
 from services.daily.settings import DailySettingsService
 from services.daily.status import get_daily_status
 from services.immich import ImmichService
-from services.notifications import NotificationService, content, messages, schedule
+from services.notifications import NotificationPreferences, NotificationService, content, messages, schedule
 from services.reports_service import ReportsService
 
 logger = logging.getLogger(__name__)
@@ -73,19 +74,12 @@ def _seconds_until_midnight(now: datetime) -> int:
     return max(0, int((tomorrow - now).total_seconds()))
 
 
-def _candidate_user_ids(session: Session, preference_flag, only_user_id: UUID | None) -> list[UUID]:
-    """Users with the given notification_preferences flag on AND at least one subscribed device -
-    a preference with zero devices, or a device whose owner never touched preferences (still
-    False by default), has nothing to receive anyway. `only_user_id` narrows it to that one user
-    (a test tick, see run_tick)."""
-    stmt = (
-        select(NotificationPreferencesModel.user_id)
-        .join(PushSubscriptionModel, PushSubscriptionModel.user_id == NotificationPreferencesModel.user_id)
-        .where(preference_flag.is_(True))
-        .distinct()
-    )
+def _recipient_ids(session: Session, only_user_id: UUID | None) -> list[UUID]:
+    """Every account: each one's Notifications page gets everything, whether or not it wants pushes
+    too. `only_user_id` narrows it to that one user (a test tick, see run_tick)."""
+    stmt = select(UserModel.id).where(UserModel.deleted_at.is_(None))
     if only_user_id is not None:
-        stmt = stmt.where(NotificationPreferencesModel.user_id == only_user_id)
+        stmt = stmt.where(UserModel.id == only_user_id)
     return list(session.scalars(stmt))
 
 
@@ -154,7 +148,7 @@ def _process_daily(
         return
 
     today = now.date()
-    user_ids = _candidate_user_ids(session, NotificationPreferencesModel.daily_reminders, only_user_id)
+    user_ids = _recipient_ids(session, only_user_id)
     if not user_ids:
         return
 
@@ -189,6 +183,8 @@ def _process_daily(
                 continue
 
             preferences = notification_service.get_preferences(user_id)
+            if not (notification_service.push_enabled and preferences.daily_reminders):
+                continue
             if decision.kind == "daily_available":
                 message = messages.daily_available(preferences.language)
             elif decision.variant == "streak_at_risk":
@@ -213,25 +209,24 @@ def _process_installation_wide(
     notification_service: NotificationService,
     now: datetime,
     kind: str,
-    preference_flag,
+    wants_push: Callable[[NotificationPreferences], bool],
     build_message,
     details: dict,
     only_user_id: UUID | None,
 ) -> None:
     """Shared shape for birthdays and album_anniversary - both compute one piece of content ONCE
-    (not per user, unlike the daily reminder) and fan the same message out to every candidate
+    (not per user, unlike the daily reminder) and fan the same message out to every
     user, in their own language."""
     today = now.date()
-    user_ids = _candidate_user_ids(session, preference_flag, only_user_id)
-    if not user_ids:
-        return
     ttl = _seconds_until_midnight(now)
-    for user_id in user_ids:
+    for user_id in _recipient_ids(session, only_user_id):
         try:
             url = _record_delivery(session, user_id, kind, today, details, test_run=only_user_id is not None)
             if url is None:
                 continue
             preferences = notification_service.get_preferences(user_id)
+            if not (notification_service.push_enabled and wants_push(preferences)):
+                continue
             message = build_message(preferences.language)
             notification_service.send_to_user(
                 user_id, title=message.title, body=message.body, url=url, tag=kind, ttl=ttl
@@ -286,7 +281,7 @@ def run_tick(
                 notification_service,
                 now,
                 "birthdays",
-                NotificationPreferencesModel.birthdays,
+                lambda preferences: preferences.birthdays,
                 lambda language: messages.birthdays(language, entries),
                 {"people": [{"person_id": str(e.person_id), "name": e.name, "age": e.age} for e in entries]},
                 only_user_id,
@@ -300,7 +295,7 @@ def run_tick(
                 notification_service,
                 now,
                 "album_anniversary",
-                NotificationPreferencesModel.album_anniversary,
+                lambda preferences: preferences.album_anniversary,
                 lambda language: messages.album_anniversary(language, album_entries),
                 {
                     "albums": [
@@ -356,9 +351,8 @@ class NotificationRunner:
         self._stop_event = threading.Event()
 
     def start(self) -> None:
-        """No-op if already running, and if push isn't configured at all - starting a thread that
-        would just fail every send is worse than not starting one (see PushNotConfiguredError)."""
-        if self._thread is not None or not self._settings.push_enabled:
+        """No-op if already running."""
+        if self._thread is not None:
             return
         self._stop_event.clear()
         self._thread = threading.Thread(target=self._loop, daemon=True, name="notification-scheduler")

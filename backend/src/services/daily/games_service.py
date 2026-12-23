@@ -5,7 +5,7 @@ into a specific player's played GameModel row, via the same persistence/games_re
 services/game_factory.py glue services/games_service.py uses for live games.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy.exc import IntegrityError
@@ -65,5 +65,12 @@ class DailyGamesService:
     def get_daily_status(self, user_id: UUID, today: date | None = None) -> list[DailyModeStatus]:
         return get_daily_status(self._repository, self._daily_settings_service, user_id, today)
 
-    def get_overall_streak(self, user_id: UUID, today: date) -> int:
-        return self._repository.overall_daily_streak(user_id, today)
+    def get_streaks(self, user_id: UUID, statuses: list[DailyModeStatus], today: date) -> dict[tuple[str, str], int]:
+        """Consecutive days each listed mode has been finished - the menu's badges. Counts through
+        yesterday while today's is still pending: that streak is alive until the day ends, it just
+        hasn't grown."""
+        through_yesterday = self._repository.daily_streaks_by_mode([user_id], today - timedelta(days=1))
+        return {
+            (s.game_type, s.mode): through_yesterday.get((user_id, s.game_type, s.mode), 0) + (s.status == "finished")
+            for s in statuses
+        }

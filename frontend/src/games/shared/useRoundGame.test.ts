@@ -434,9 +434,15 @@ describe("finishing a game", () => {
       resets_at: "",
       server_now: "",
       received_at: 0,
-      streak: 2,
       modes: [
-        { game_type: GAME_TYPE, mode: MODE, status: "not_played", game_id: null, score: null },
+        {
+          game_type: GAME_TYPE,
+          mode: MODE,
+          status: "not_played",
+          game_id: null,
+          score: null,
+          streak: 2,
+        },
       ],
     })
     env.createDailyGame.mockResolvedValue(gameOut([round("r1")]))
@@ -451,8 +457,7 @@ describe("finishing a game", () => {
     await env.act(() => result.current.submitGuess({ slot: 0 }))
 
     expect(env.queryClient.getQueryData<{ modes: unknown[] }>(["daily-status"])!.modes).toEqual([
-      expect.objectContaining({ status: "finished", game_id: "g1", score: 9 }),
+      expect.objectContaining({ status: "finished", game_id: "g1", score: 9, streak: 3 }),
     ])
-    expect(env.queryClient.getQueryData<{ streak: number }>(["daily-status"])!.streak).toBe(3)
   })
 })

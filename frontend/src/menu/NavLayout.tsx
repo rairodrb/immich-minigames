@@ -4,7 +4,6 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, Outlet, useLocation } from "react-router-dom"
 
-import { usePushConfigured } from "../api/config"
 import { getDailyStatus } from "../api/daily"
 import { personThumbnailUrl } from "../api/games"
 import { getUnreadNotifications } from "../api/notifications"
@@ -61,11 +60,9 @@ export function NavLayout() {
     queryKey: queryKeys.dailyStatus,
     queryFn: getDailyStatus,
   })
-  const pushConfigured = usePushConfigured()
   const { data: unread } = useQuery({
     queryKey: queryKeys.unreadNotifications,
     queryFn: getUnreadNotifications,
-    enabled: pushConfigured,
     // They arrive while the app sits in the background, so coming back to it is when to look.
     refetchOnWindowFocus: true,
   })
@@ -83,17 +80,12 @@ export function NavLayout() {
     label: t("leaderboard.title"),
     icon: <TrophyIcon size={ICON_SIZE} strokeWidth={2} />,
   }
-  // No entry on a server that can't send any.
-  const notifications: NavItem[] = pushConfigured
-    ? [
-        {
-          section: "notifications",
-          to: "/notifications",
-          label: t("notifications.title"),
-          icon: <NotificationsIcon unread={unread?.count ?? 0} />,
-        },
-      ]
-    : []
+  const notifications: NavItem = {
+    section: "notifications",
+    to: "/notifications",
+    label: t("notifications.title"),
+    icon: <NotificationsIcon unread={unread?.count ?? 0} />,
+  }
   const profile: NavItem = {
     section: "profile",
     to: "/profile",
@@ -120,7 +112,7 @@ export function NavLayout() {
             {t("appHeader.title")}
           </span>
         </Link>
-        {[games, leaderboard, ...notifications, profile].map((item) => (
+        {[games, leaderboard, notifications, profile].map((item) => (
           <Link
             key={item.section}
             to={item.to}
@@ -145,7 +137,7 @@ export function NavLayout() {
         aria-label={t("nav.label")}
         className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        {[leaderboard, games, ...notifications, profile].map((item) => (
+        {[leaderboard, games, notifications, profile].map((item) => (
           <Link
             key={item.section}
             to={item.to}

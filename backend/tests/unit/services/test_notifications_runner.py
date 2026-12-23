@@ -117,6 +117,7 @@ class TestHistory:
         """Runs the birthdays slot with one known birthday, returning the URL each user's push got."""
         entry = BirthdayEntry(person_id=uuid.uuid4(), name="Ana", age=30)
         urls = {}
+        monkeypatch.setattr(NotificationService, "push_enabled", True)
         monkeypatch.setattr("services.notifications.runner.content.todays_birthdays", lambda *_: [entry])
         monkeypatch.setattr(
             NotificationService, "send_to_user", lambda _self, user_id, *, url, **_: urls.update({user_id: url})
@@ -141,6 +142,23 @@ class TestHistory:
         assert urls[user.id] == f"/notifications#{row.id}"
         assert user.id not in repeated
 
+    def test_without_the_push_turned_on_it_is_still_kept(self, monkeypatch, db_session, auth_service, immich_service):
+        user = _register_user(auth_service)
+
+        _, urls = self._tick(monkeypatch, db_session, immich_service)
+
+        assert [row.kind for row in self._history(db_session, user)] == ["birthdays"]
+        assert user.id not in urls
+
+    def test_a_deleted_account_gets_nothing(self, monkeypatch, db_session, auth_service, immich_service):
+        user = _register_user(auth_service)
+        user.deleted_at = datetime.now(UTC)
+        db_session.commit()
+
+        self._tick(monkeypatch, db_session, immich_service)
+
+        assert self._history(db_session, user) == []
+
     def test_a_test_run_is_not_kept(self, monkeypatch, db_session, auth_service, immich_service):
         user = self._subscribed_user(db_session, auth_service)
 
@@ -157,7 +175,9 @@ class TestHistory:
 
         self._tick(monkeypatch, db_session, immich_service)
 
-        assert [row.created_at.month for row in self._history(db_session, user)] == [12]
+        assert [row.created_at.month for row in self._history(db_session, user) if row.kind == "daily_available"] == [
+            12
+        ]
 
     def test_streaks_at_risk_lists_every_one_longest_first(self):
         streaks = {("a", "x"): 2, ("b", "x"): 0, ("c", "x"): 7, ("d", "x"): 9}

@@ -143,10 +143,6 @@ export function DailySection() {
           receivedAt={status.received_at}
           onExpire={refresh}
         />
-        <DailyStreakBadge
-          streak={status.streak}
-          playedToday={status.modes.some((m) => m.status === "finished")}
-        />
         {allFinished && (
           <button
             type="button"
@@ -193,6 +189,12 @@ export function DailySection() {
                   title={`${t(catalogGame.gameTitleKey)} - ${t(catalogMode.modeTitleKey)}`}
                   coverUrl={catalogMode.coverUrl}
                   subtitle={subtitleFor(modeStatus)}
+                  badge={
+                    <DailyStreakBadge
+                      streak={modeStatus.streak}
+                      playedToday={modeStatus.status === "finished"}
+                    />
+                  }
                   onClick={() => navigate(`/daily/${modeStatus.game_type}/${modeStatus.mode}`)}
                 />
               )

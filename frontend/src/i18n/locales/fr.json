@@ -8,7 +8,7 @@
   },
   "notifications": {
     "title": "Notifications",
-    "empty": "Aucune notification pour l'instant. Vous pouvez les activer dans les Paramètres.",
+    "empty": "Aucune notification pour l'instant.",
     "new": "Nouvelle",
     "unread_one": "{{count}} non lue",
     "unread_other": "{{count}} non lues",
@@ -47,12 +47,18 @@
       "dark": "Sombre",
       "system": "Système"
     },
+    "motion": "Animations",
+    "motionOptions": {
+      "full": "Normales",
+      "reduce": "Réduites",
+      "system": "Système"
+    },
     "notifications": {
-      "title": "Notifications",
+      "title": "Notifications push",
       "unsupported": "Nécessite que l'application soit servie en HTTPS",
       "noPushManager": "Ajoutez l'application à votre écran d'accueil pour activer les notifications",
       "denied": "Vous avez bloqué les notifications pour cette application - réactivez-les depuis les paramètres de votre navigateur",
-      "enablePush": "Notifications push",
+      "enablePush": "Activer sur cet appareil",
       "activationError": "Impossible d'activer les notifications - réessayez",
       "deactivationError": "Impossible de désactiver complètement les notifications sur cet appareil - réessayez",
       "loadError": "Impossible de charger vos paramètres de notification.",
@@ -79,7 +85,7 @@
     "title": "Quotidien",
     "streak_one": "Série de {{count}} jour",
     "streak_other": "Série de {{count}} jours",
-    "streakPending": "Jouez un daily aujourd'hui pour la garder",
+    "streakPending": "Jouez-y aujourd'hui pour la garder",
     "leaderboard": {
       "viewGame": "Voir la partie",
       "viewGameOf": "Voir la partie de {{name}}",
@@ -363,7 +369,7 @@
     "rounds": {
       "answeredIn": "Répondu en {{seconds, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}s"
     },
-    "timeLeft": "Temps restant : {{seconds}} s"
+    "answerTime": "Temps pour répondre : {{seconds}} s"
   },
   "auth": {
     "fields": {

@@ -6,11 +6,10 @@ import { apiErrorMessage } from "../api/errors"
 import type { User } from "../api/types/auth"
 import { Button } from "../games/shared/Button"
 import { PersonSearchInput } from "../games/shared/PersonSearchInput"
-import { AuthCard } from "./AuthCard"
+import { SubPageLayout } from "../menu/SubPageLayout"
 import { AuthField } from "./AuthField"
 import { ProfileAvatar, ProfileAvatarPlaceholder } from "./ProfileAvatar"
 import { useAuth } from "./useAuth"
-import { useGoBack } from "../useGoBack"
 
 // Edit form - reached from ProfilePage's "Edit profile" button, separate from
 // the read-only profile view so that page can stay a plain "here's your account" display.
@@ -18,7 +17,6 @@ import { useGoBack } from "../useGoBack"
 // endpoint to change it - would need re-verification this app doesn't have yet).
 export function EditProfilePage() {
   const { t } = useTranslation()
-  const goBack = useGoBack("/profile")
   const { user, updateProfile, updateSkin } = useAuth()
   const [username, setUsername] = useState("")
   const [fullName, setFullName] = useState("")
@@ -77,66 +75,68 @@ export function EditProfilePage() {
   }
 
   return (
-    <AuthCard title={t("auth.profile.edit")} backLabel={t("common.back")} onBack={goBack}>
-      <div className="mb-6 flex items-center justify-center gap-3">
-        {user.skin_person_id ? (
-          <ProfileAvatar key={user.skin_person_id} personId={user.skin_person_id} />
-        ) : (
-          <ProfileAvatarPlaceholder />
-        )}
-        {user.skin_person_id && (
-          <Button
-            type="button"
-            variant="secondary"
-            className="px-4 py-2.5"
-            onClick={() => applySkin(null)}
-            disabled={busy}
-          >
-            {t("auth.profile.skin.clear")}
-          </Button>
-        )}
-      </div>
-
-      <form onSubmit={handleSave} className="flex flex-col gap-4">
-        <AuthField
-          name="fullName"
-          type="text"
-          label={t("auth.fields.fullName")}
-          autoComplete="name"
-          required
-          value={fullName}
-          onChange={(e) => {
-            setFullName(e.target.value)
-            setSaved(false)
-          }}
-        />
-        <AuthField
-          name="username"
-          type="text"
-          label={t("auth.fields.username")}
-          autoComplete="username"
-          minLength={3}
-          maxLength={32}
-          pattern="^[a-zA-Z0-9_\-]+$"
-          required
-          value={username}
-          onChange={(e) => {
-            setUsername(e.target.value)
-            setSaved(false)
-          }}
-        />
-        <div className="flex flex-col gap-1.5">
-          <p className="text-sm font-semibold text-body">{t("auth.fields.person")}</p>
-          <PersonSearchInput excludeIds={excludeIds} onSelect={applySkin} disabled={busy} />
+    <SubPageLayout parent="/profile" title={t("auth.profile.edit")}>
+      <div className="mx-auto mt-6 max-w-sm">
+        <div className="mb-6 flex items-center justify-center gap-3">
+          {user.skin_person_id ? (
+            <ProfileAvatar key={user.skin_person_id} personId={user.skin_person_id} />
+          ) : (
+            <ProfileAvatarPlaceholder />
+          )}
+          {user.skin_person_id && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="px-4 py-2.5"
+              onClick={() => applySkin(null)}
+              disabled={busy}
+            >
+              {t("auth.profile.skin.clear")}
+            </Button>
+          )}
         </div>
-        {error && <p className="text-sm font-semibold text-rose-600">{error}</p>}
-        {saved && !error && (
-          <p className="text-sm font-semibold text-emerald-600">{t("auth.profile.saved")}</p>
-        )}
-        <Button type="submit" variant="primary" className="w-full py-2.5" disabled={busy}>
-          {t("auth.profile.save")}
-        </Button>
-      </form>
-    </AuthCard>
+
+        <form onSubmit={handleSave} className="flex flex-col gap-4">
+          <AuthField
+            name="fullName"
+            type="text"
+            label={t("auth.fields.fullName")}
+            autoComplete="name"
+            required
+            value={fullName}
+            onChange={(e) => {
+              setFullName(e.target.value)
+              setSaved(false)
+            }}
+          />
+          <AuthField
+            name="username"
+            type="text"
+            label={t("auth.fields.username")}
+            autoComplete="username"
+            minLength={3}
+            maxLength={32}
+            pattern="^[a-zA-Z0-9_\-]+$"
+            required
+            value={username}
+            onChange={(e) => {
+              setUsername(e.target.value)
+              setSaved(false)
+            }}
+          />
+          <div className="flex flex-col gap-1.5">
+            <p className="text-sm font-semibold text-body">{t("auth.fields.person")}</p>
+            <PersonSearchInput excludeIds={excludeIds} onSelect={applySkin} disabled={busy} />
+          </div>
+          {error && <p className="text-sm font-semibold text-rose-600">{error}</p>}
+          {saved && !error && (
+            <p className="text-sm font-semibold text-emerald-600">{t("auth.profile.saved")}</p>
+          )}
+          <Button type="submit" variant="primary" className="w-full py-2.5" disabled={busy}>
+            {t("auth.profile.save")}
+          </Button>
+        </form>
+      </div>
+    </SubPageLayout>
   )
 }

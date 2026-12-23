@@ -41,11 +41,8 @@ function Row({ entry, gameHref }: { entry: BoardEntry; gameHref: string | null }
       <span title={name} className="min-w-0 flex-1 truncate font-semibold text-ink">
         {name}
       </span>
-      {isMe && (
-        <span className="flex-none rounded-full bg-primary px-2 py-1 text-xs leading-none font-bold text-on-primary">
-          {t("leaderboard.you")}
-        </span>
-      )}
+      {/* The row's tint is what shows it on screen. */}
+      {isMe && <span className="sr-only">{t("leaderboard.you")}</span>}
       {typeof entry.streak === "number" && <StreakBadge streak={entry.streak} />}
       <span className="flex-none text-right font-mono font-bold text-ink">
         {new Intl.NumberFormat(i18n.language).format(entry.best_score)}

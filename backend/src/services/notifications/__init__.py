@@ -63,6 +63,10 @@ class NotificationService:
         self._session = session
         self._settings = settings
 
+    @property
+    def push_enabled(self) -> bool:
+        return self._settings.push_enabled
+
     def get_preferences(self, user_id: UUID) -> NotificationPreferences:
         """No row yet just means "every default" - the row itself is created lazily, on the first
         PUT (update_preferences), not here."""

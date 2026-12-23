@@ -43,8 +43,8 @@ class TestGetDailyStatus:
         body = response.json()
         assert "resets_at" in body
         assert "server_now" in body
-        assert isinstance(body["streak"], int)
-        assert any(m["game_type"] == GUESSR_TYPE and m["mode"] == MODE_GEOGUESSR for m in body["modes"])
+        [geo] = [m for m in body["modes"] if m["game_type"] == GUESSR_TYPE and m["mode"] == MODE_GEOGUESSR]
+        assert geo["streak"] == 0
 
 
 class TestCreateDailyGame:
