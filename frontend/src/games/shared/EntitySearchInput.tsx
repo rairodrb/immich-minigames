@@ -262,6 +262,14 @@ export function EntitySearchInput<T extends { id: string; name: string }>({
         role="combobox"
         aria-expanded={open && results.length > 0}
         aria-controls={listboxId}
+        aria-autocomplete="list"
+        // Focus stays in the input while the arrows move through the options; this tells
+        // assistive tech which one is current.
+        aria-activedescendant={
+          open && selectedIndex >= 0 && selectedIndex < results.length
+            ? `${listboxId}-${selectedIndex}`
+            : undefined
+        }
         className="w-full rounded-full border border-line-soft bg-surface py-3 pr-11 pl-11 text-base font-semibold text-ink shadow-card outline-none placeholder:text-faint focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
       />
       {pending && (
@@ -309,6 +317,7 @@ export function EntitySearchInput<T extends { id: string; name: string }>({
                 <button
                   key={entry.id}
                   type="button"
+                  id={`${listboxId}-${index}`}
                   data-index={index}
                   // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
                   role="option"

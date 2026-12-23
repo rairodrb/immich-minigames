@@ -1,8 +1,8 @@
 import { AxiosError, AxiosHeaders } from "axios"
 import type { AxiosResponse } from "axios"
 import i18n from "i18next"
-import { beforeAll, describe, expect, it } from "vitest"
-import { apiErrorMessage, apiErrorStatus } from "./errors"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { apiErrorMessage, apiErrorStatus, failureKind } from "./errors"
 
 // A bare i18next instance with just the keys under test, standing in for the app's real setup
 // (i18n/index.ts), which also reads localStorage and lazy-loads every bundle.
@@ -109,5 +109,25 @@ describe("apiErrorStatus", () => {
   it("returns undefined for things that are not axios errors", () => {
     expect(apiErrorStatus(new Error("boom"))).toBeUndefined()
     expect(apiErrorStatus(null)).toBeUndefined()
+  })
+})
+
+describe("failureKind", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("says offline whenever the device reports no connection, whatever the error", () => {
+    vi.stubGlobal("navigator", { onLine: false })
+    expect(failureKind(axiosErrorWith(500, {}))).toBe("offline")
+  })
+
+  it("tells an unreachable server, a rate limit and a server error apart", () => {
+    vi.stubGlobal("navigator", { onLine: true })
+    const noResponse = new AxiosError("Network Error", "ERR_NETWORK")
+    expect(failureKind(noResponse)).toBe("unreachable")
+    expect(failureKind(axiosErrorWith(429, {}))).toBe("rate_limited")
+    expect(failureKind(axiosErrorWith(500, {}))).toBe("server")
+    expect(failureKind(new Error("boom"))).toBe("server")
   })
 })

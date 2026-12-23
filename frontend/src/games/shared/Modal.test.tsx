@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest"
+import { StrictMode } from "react"
 import type { ReactNode } from "react"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 
 import { Modal, ModalTitle } from "./Modal"
 
@@ -137,5 +138,34 @@ describe("Modal", () => {
     screen.getByRole("button", { name: "Inside" }).focus()
     rerender(<Harness open={false} />)
     expect(document.activeElement).toBe(opener)
+  })
+
+  it("survives StrictMode's effect remount, whose close event arrives late", async () => {
+    // Browsers dispatch `close` in a later task, so the remount's showModal() runs before the
+    // close() from the first cleanup reports in. jsdom has neither method: mimic the browser.
+    const proto = HTMLDialogElement.prototype as Partial<HTMLDialogElement>
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute("open", "")
+    }
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute("open")
+      setTimeout(() => this.dispatchEvent(new Event("close")))
+    }
+    try {
+      const onClose = vi.fn()
+      render(
+        <StrictMode>
+          <Modal onClose={onClose}>
+            <ModalTitle>Title</ModalTitle>
+          </Modal>
+        </StrictMode>,
+      )
+      await act(() => new Promise((resolve) => setTimeout(resolve)))
+      expect(onClose).not.toHaveBeenCalled()
+      expect(screen.getByRole("dialog", { name: "Title" })).toHaveAttribute("open")
+    } finally {
+      delete proto.showModal
+      delete proto.close
+    }
   })
 })

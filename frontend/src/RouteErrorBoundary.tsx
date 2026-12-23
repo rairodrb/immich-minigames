@@ -39,15 +39,7 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
   }
 
   render() {
-    if (this.state.error !== null) {
-      return (
-        <ErrorScreen
-          onRetry={() => window.location.reload()}
-          onBack={() => window.location.assign("/")}
-          busy={false}
-        />
-      )
-    }
+    if (this.state.error !== null) return <RootRouteError />
     return this.props.children
   }
 }
@@ -55,4 +47,16 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
 export function RouteErrorBoundary({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   return <Boundary resetKey={pathname}>{children}</Boundary>
+}
+
+// Also the router's errorElement for the root layout itself (whatever this boundary, rendered
+// inside it, can't catch).
+export function RootRouteError() {
+  return (
+    <ErrorScreen
+      onRetry={() => window.location.reload()}
+      onBack={() => window.location.assign("/")}
+      busy={false}
+    />
+  )
 }

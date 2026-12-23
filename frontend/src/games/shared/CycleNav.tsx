@@ -23,8 +23,9 @@ export function CycleNav({
   prevDisabled?: boolean
   nextDisabled?: boolean
 }) {
+  // The ::before stretches the tap area to ~44px around the small glyph without changing its look.
   const arrowClass =
-    "flex-none rounded-full px-2 py-1 text-xl leading-none text-ink transition-colors hover:bg-hover-tint disabled:opacity-30 disabled:hover:bg-transparent"
+    "relative flex-none rounded-full px-2 py-1 text-xl leading-none text-ink transition-colors before:absolute before:-inset-2.5 before:content-[''] hover:bg-hover-tint disabled:opacity-30 disabled:hover:bg-transparent"
 
   return (
     <div className="flex w-full items-center justify-between gap-1">

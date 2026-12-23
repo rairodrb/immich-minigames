@@ -32,12 +32,17 @@
       "albumAnniversary": "Album anniversaries",
       "sendTest": "Send test notification",
       "testError": "Couldn't send the test notification"
+    },
+    "install": {
+      "title": "App",
+      "button": "Install the app",
+      "hint": "Adds it to your home screen or desktop, to open it like any other app."
     }
   },
   "mainMenu": {
     "modesCount_one": "{{count}} mode",
     "modesCount_other": "{{count}} modes",
-    "bestScore": "Best: {{score}}",
+    "bestScore": "Best: {{score, number}}",
     "notPlayed": "Not played yet"
   },
   "daily": {
@@ -57,16 +62,18 @@
       "buildError": "Couldn't put your results together - try again",
       "header": "{{game}} - {{date}}",
       "allHeader": "Daily results - {{date}}",
-      "moreOrLess": "📈 Streak: {{score}} 📉",
-      "roundLine": "{{color}} {{points}} pts ({{detail}})",
-      "total": "Total: {{score}} pts",
+      "moreOrLess": "📈 Streak: {{score, number}} 📉",
+      "roundLine": "{{color}} {{points, number}} pts ({{detail}})",
+      "total": "Total: {{score, number}} pts",
       "immichdleWon": "🟩 Guessed in {{attempts}} tries",
       "immichdleLost": "🟥 Not guessed",
       "whosThatPerson": "🧑‍🧑‍🧒‍🧒 {{correct}}/{{total}} people",
-      "km": "{{value}}km",
+      "km": "{{value, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}km",
       "days": "{{count}} days",
       "timeline": "🃏 {{count}} cards",
-      "trivium": "🧠 {{count}} questions"
+      "trivium": "🧠 {{count}} questions",
+      "kmUnknown": "?km",
+      "date": "{{date, datetime(dateStyle: medium; timeZone: UTC)}}"
     }
   },
   "leaderboard": {
@@ -92,7 +99,7 @@
     "newGameCta": "New game",
     "confirmGuess": "Confirm guess",
     "roundOf": "Round {{current}} of {{total}}",
-    "points": "+{{score}} pts",
+    "points": "+{{score, number}} pts",
     "playAgain": "Play again",
     "leaderboards": "Leaderboards",
     "previousPhoto": "Previous photo",
@@ -109,7 +116,8 @@
     },
     "finished": {
       "title": "Game over",
-      "finalScore": "Final score: {{score}}"
+      "finalScore": "Final score: {{score, number}}",
+      "newRecord": "New record!"
     },
     "tips": {
       "dismiss": "Hide tip",
@@ -123,7 +131,8 @@
     },
     "error": {
       "message": "Something went wrong talking to the server.",
-      "retry": "Retry"
+      "retry": "Retry",
+      "offline": "You're offline. Game progress is saved on the server, so you can pick up where you left off once you're back online."
     },
     "connectionError": {
       "message": "Couldn't reach the server. Check your connection and try again."
@@ -136,7 +145,9 @@
       "cancel": "Cancel"
     },
     "save": "Save changes",
-    "saved": "Changes saved"
+    "saved": "Changes saved",
+    "bestScore": "Your best: {{score, number}}",
+    "offlineBanner": "Offline"
   },
   "moreOrLess": {
     "title": "More or Less",
@@ -170,7 +181,7 @@
       "description": "Guess where each photo was taken. Score decays with distance from the real spot."
     },
     "result": {
-      "distance": "{{distance}} km away"
+      "distance": "{{distance, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}} km away"
     }
   },
   "dateguessr": {
@@ -186,7 +197,9 @@
     "result": {
       "daysOff_one": "{{count}} day off",
       "daysOff_other": "{{count}} days off"
-    }
+    },
+    "rulerLabel": "Date ruler. Arrow keys move one day (Shift: one year), Page Up/Down one month, + and - zoom.",
+    "noDateSelected": "No date picked"
   },
   "immichdle": {
     "title": "Immichdle",
@@ -255,7 +268,7 @@
     },
     "photoViewer": "Photo",
     "confirmSlot": "Confirm position",
-    "selectSlotAria": "Select insertion point",
+    "selectSlotAria": "Insertion point {{position}} of {{total}}",
     "result": {
       "correct": "Correct!",
       "wrong": "Wrong spot"
@@ -296,8 +309,9 @@
       "timeout": "Time's up!"
     },
     "rounds": {
-      "answeredIn": "Answered in {{seconds}}s"
-    }
+      "answeredIn": "Answered in {{seconds, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}s"
+    },
+    "timeLeft": "Time left: {{seconds}} s"
   },
   "auth": {
     "fields": {
@@ -305,7 +319,10 @@
       "username": "Username",
       "fullName": "Full name",
       "password": "Password",
-      "person": "Person"
+      "person": "Person",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "confirmPassword": "Confirm password"
     },
     "login": {
       "title": "Log in",
@@ -349,14 +366,15 @@
         "title": "Recent games",
         "loading": "Loading games...",
         "empty": "You haven't finished any games yet.",
-        "score": "{{score}} pts",
+        "score": "{{score, number}} pts",
         "finished": "Finished",
         "abandoned": "Abandoned",
         "daily": "Daily"
       }
     },
     "error": {
-      "generic": "Something went wrong. Please try again."
+      "generic": "Something went wrong. Please try again.",
+      "passwordMismatch": "The passwords don't match."
     }
   },
   "admin": {

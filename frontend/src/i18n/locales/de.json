@@ -32,12 +32,17 @@
       "albumAnniversary": "Album-Jahrestage",
       "sendTest": "Testbenachrichtigung senden",
       "testError": "Die Testbenachrichtigung konnte nicht gesendet werden"
+    },
+    "install": {
+      "title": "App",
+      "button": "App installieren",
+      "hint": "Fügt sie deinem Startbildschirm oder Desktop hinzu, damit du sie wie jede andere App öffnen kannst."
     }
   },
   "mainMenu": {
     "modesCount_one": "{{count}} Modus",
     "modesCount_other": "{{count}} Modi",
-    "bestScore": "Beste: {{score}}",
+    "bestScore": "Beste: {{score, number}}",
     "notPlayed": "Noch nicht gespielt"
   },
   "daily": {
@@ -57,16 +62,18 @@
       "buildError": "Die Zusammenfassung konnte nicht erstellt werden - versuchen Sie es erneut",
       "header": "{{game}} - {{date}}",
       "allHeader": "Tägliche Ergebnisse - {{date}}",
-      "moreOrLess": "📈 Serie: {{score}} 📉",
-      "roundLine": "{{color}} {{points}} Punkte ({{detail}})",
-      "total": "Gesamt: {{score}} Punkte",
+      "moreOrLess": "📈 Serie: {{score, number}} 📉",
+      "roundLine": "{{color}} {{points, number}} Punkte ({{detail}})",
+      "total": "Gesamt: {{score, number}} Punkte",
       "immichdleWon": "🟩 In {{attempts}} Versuchen erraten",
       "immichdleLost": "🟥 Nicht erraten",
       "whosThatPerson": "🧑‍🧑‍🧒‍🧒 {{correct}}/{{total}} Personen",
-      "km": "{{value}}km",
+      "km": "{{value, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}km",
       "days": "{{count}} Tage",
       "timeline": "🃏 {{count}} Karten",
-      "trivium": "🧠 {{count}} Fragen"
+      "trivium": "🧠 {{count}} Fragen",
+      "kmUnknown": "?km",
+      "date": "{{date, datetime(dateStyle: medium; timeZone: UTC)}}"
     }
   },
   "leaderboard": {
@@ -92,7 +99,7 @@
     "newGameCta": "Neues Spiel",
     "confirmGuess": "Antwort bestätigen",
     "roundOf": "Runde {{current}} von {{total}}",
-    "points": "+{{score}} Punkte",
+    "points": "+{{score, number}} Punkte",
     "playAgain": "Erneut spielen",
     "leaderboards": "Ranglisten",
     "previousPhoto": "Vorheriges Foto",
@@ -109,7 +116,8 @@
     },
     "finished": {
       "title": "Spielende",
-      "finalScore": "Endergebnis: {{score}}"
+      "finalScore": "Endergebnis: {{score, number}}",
+      "newRecord": "Neuer Rekord!"
     },
     "tips": {
       "dismiss": "Tipp ausblenden",
@@ -123,7 +131,8 @@
     },
     "error": {
       "message": "Etwas ist beim Kontakt mit dem Server schiefgelaufen.",
-      "retry": "Erneut versuchen"
+      "retry": "Erneut versuchen",
+      "offline": "Du bist offline. Der Spielstand ist auf dem Server gespeichert, du kannst weitermachen, sobald du wieder online bist."
     },
     "connectionError": {
       "message": "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
@@ -136,7 +145,9 @@
       "cancel": "Abbrechen"
     },
     "save": "Änderungen speichern",
-    "saved": "Änderungen gespeichert"
+    "saved": "Änderungen gespeichert",
+    "bestScore": "Dein Bestwert: {{score, number}}",
+    "offlineBanner": "Offline"
   },
   "moreOrLess": {
     "title": "Mehr oder Weniger",
@@ -170,7 +181,7 @@
       "description": "Erraten Sie, wo jedes Foto aufgenommen wurde. Die Punktzahl nimmt mit der Entfernung vom echten Ort ab."
     },
     "result": {
-      "distance": "{{distance}} km entfernt"
+      "distance": "{{distance, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}} km entfernt"
     }
   },
   "dateguessr": {
@@ -186,7 +197,9 @@
     "result": {
       "daysOff_one": "{{count}} Tag Unterschied",
       "daysOff_other": "{{count}} Tage Unterschied"
-    }
+    },
+    "rulerLabel": "Datumsleiste. Pfeiltasten bewegen um einen Tag (Umschalt: ein Jahr), Bild auf/ab um einen Monat, + und - zoomen.",
+    "noDateSelected": "Kein Datum gewählt"
   },
   "immichdle": {
     "title": "Immichdle",
@@ -255,7 +268,7 @@
     },
     "photoViewer": "Foto",
     "confirmSlot": "Position bestätigen",
-    "selectSlotAria": "Einfügepunkt auswählen",
+    "selectSlotAria": "Einfügepunkt {{position}} von {{total}}",
     "result": {
       "correct": "Richtig!",
       "wrong": "Falsche Position"
@@ -296,8 +309,9 @@
       "timeout": "Zeit abgelaufen!"
     },
     "rounds": {
-      "answeredIn": "Beantwortet in {{seconds}}s"
-    }
+      "answeredIn": "Beantwortet in {{seconds, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}s"
+    },
+    "timeLeft": "Verbleibende Zeit: {{seconds}} s"
   },
   "auth": {
     "fields": {
@@ -305,7 +319,10 @@
       "username": "Benutzername",
       "fullName": "Vollständiger Name",
       "password": "Passwort",
-      "person": "Person"
+      "person": "Person",
+      "showPassword": "Passwort anzeigen",
+      "hidePassword": "Passwort verbergen",
+      "confirmPassword": "Passwort bestätigen"
     },
     "login": {
       "title": "Anmelden",
@@ -349,14 +366,15 @@
         "title": "Letzte Spiele",
         "loading": "Spiele werden geladen...",
         "empty": "Du hast noch keine Spiele beendet.",
-        "score": "{{score}} Punkte",
+        "score": "{{score, number}} Punkte",
         "finished": "Beendet",
         "abandoned": "Abgebrochen",
         "daily": "Täglich"
       }
     },
     "error": {
-      "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
+      "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "passwordMismatch": "Die Passwörter stimmen nicht überein."
     }
   },
   "admin": {

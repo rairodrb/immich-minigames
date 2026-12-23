@@ -9,10 +9,12 @@ import { AuthCard } from "./AuthCard"
 import { AuthField } from "./AuthField"
 import { loginRedirectTarget } from "./loginRedirect"
 import { useAuth } from "./useAuth"
+import { useGoBack } from "../useGoBack"
 
 export function LoginPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const goBack = useGoBack("/")
   const location = useLocation()
   const { user, loading, login } = useAuth()
   const [email, setEmail] = useState("")
@@ -42,7 +44,7 @@ export function LoginPage() {
     <AuthCard
       title={t("auth.login.title")}
       backLabel={t("common.back")}
-      onBack={() => navigate("/")}
+      onBack={goBack}
       footer={
         <>
           {t("auth.login.noAccount")}{" "}

@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom"
 
 import { useAuth } from "./useAuth"
 import type { LoginRedirectState } from "./loginRedirect"
+import { LoadingScreen } from "../games/shared/LoadingScreen"
 
 // The single centralized route guard, replacing every page's own
 // `if (!loading && !user) return <Navigate to="/login" replace />` (see App.tsx, a layout route
@@ -13,7 +14,7 @@ export function RequireAuth() {
   const { user, loading } = useAuth()
   const location = useLocation()
 
-  if (loading) return null
+  if (loading) return <LoadingScreen />
   if (!user) {
     const state: LoginRedirectState = { from: location }
     return <Navigate to="/login" replace state={state} />

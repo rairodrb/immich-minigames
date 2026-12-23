@@ -63,7 +63,7 @@ export function DateguessrRounds({ game, onBack }: RoundsComponentProps) {
       <BackButton label={t("common.back")} onClick={() => onBack?.()} />
       <RoundStepper current={index + 1} total={total} onPrev={prev} onNext={next} />
 
-      <div className="fixed top-[18px] right-[18px] z-30 md:top-7 md:right-10">
+      <div className="fixed edge-top edge-right z-30">
         {currentAssetId && (
           <EntryOptionsMenu>
             <ImmichLink kind="asset" id={currentAssetId} />
@@ -86,7 +86,7 @@ export function DateguessrRounds({ game, onBack }: RoundsComponentProps) {
 
       {round.days_off !== null && round.score_delta !== null && (
         <RevealResultCard
-          positionClassName={`${ABOVE_RULER_BOTTOM_CLASS} left-[18px] md:left-10`}
+          positionClassName={`${ABOVE_RULER_BOTTOM_CLASS} edge-left`}
           scoreDelta={round.score_delta}
           subtitle={t("dateguessr.result.daysOff", { count: round.days_off })}
         />

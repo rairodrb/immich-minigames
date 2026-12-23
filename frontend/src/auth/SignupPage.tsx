@@ -9,15 +9,18 @@ import { AuthCard } from "./AuthCard"
 import { AuthField } from "./AuthField"
 import { useLinkSecret } from "./linkSecret"
 import { useAuth } from "./useAuth"
+import { useGoBack } from "../useGoBack"
 
 export function SignupPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const goBack = useGoBack("/")
   const { user, loading, register } = useAuth()
   const [email, setEmail] = useState("")
   const [username, setUsername] = useState("")
   const [fullName, setFullName] = useState("")
   const [password, setPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
   // Pre-filled from the admin-generated link's #invite= (see admin/AdminInvitesSection.tsx) -
   // still editable, so a code shared out-of-band (not via the link itself) can be pasted in
   // directly too.
@@ -29,6 +32,10 @@ export function SignupPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (password !== confirmPassword) {
+      setError(t("auth.error.passwordMismatch"))
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -39,7 +46,7 @@ export function SignupPage() {
         password,
         invite_code: inviteCode || undefined,
       })
-      navigate("/")
+      navigate("/", { replace: true })
     } catch (err) {
       setError(apiErrorMessage(err) ?? t("auth.error.generic"))
     } finally {
@@ -51,7 +58,7 @@ export function SignupPage() {
     <AuthCard
       title={t("auth.signup.title")}
       backLabel={t("common.back")}
-      onBack={() => navigate("/")}
+      onBack={goBack}
       footer={
         <>
           {t("auth.signup.hasAccount")}{" "}
@@ -101,6 +108,17 @@ export function SignupPage() {
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+        />
+        <AuthField
+          name="confirmPassword"
+          type="password"
+          label={t("auth.fields.confirmPassword")}
+          autoComplete="new-password"
+          required
+          value={confirmPassword}
+          onChange={(e) => {
+            setConfirmPassword(e.target.value)
+          }}
         />
         <AuthField
           name="inviteCode"

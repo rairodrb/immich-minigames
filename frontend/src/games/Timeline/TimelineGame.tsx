@@ -36,10 +36,15 @@ const TRANSITION_END_FALLBACK_MARGIN_MS = 150
 // TimelineTrack.tsx's own py-3 (12px top+bottom) and a couple px of rounding safety - not a
 // round Tailwind step, to avoid leaving visible empty space below the cards. Resize together when
 // the card size changes.
-const TRACK_HEIGHT_CLASS = "h-[186px] md:h-[202px]"
-const TRACK_BOTTOM_CLASS = "bottom-[186px] md:bottom-[202px]"
+// Each also adds the device's bottom safe area (the iPhone home indicator; 0 elsewhere), taken up
+// by the track's own bottom padding so the cards stay above it.
+const TRACK_HEIGHT_CLASS =
+  "h-[calc(186px_+_env(safe-area-inset-bottom))] md:h-[calc(202px_+_env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]"
+const TRACK_BOTTOM_CLASS =
+  "bottom-[calc(186px_+_env(safe-area-inset-bottom))] md:bottom-[calc(202px_+_env(safe-area-inset-bottom))]"
 // Track height + a breathing gap - for the confirm button / reveal card floating just above it.
-const ABOVE_TRACK_BOTTOM_CLASS = "bottom-[198px] md:bottom-[218px]"
+const ABOVE_TRACK_BOTTOM_CLASS =
+  "bottom-[calc(198px_+_env(safe-area-inset-bottom))] md:bottom-[calc(218px_+_env(safe-area-inset-bottom))]"
 
 // Ring shown once the card has "become a card" (see its render site below) and the guess is
 // known - no ring while it's still just a plain photo, and none while correct/wrong isn't known
@@ -81,6 +86,8 @@ export function TimelineGame({ daily = false }: GameComponentProps) {
     resumeGame,
     submitGuess,
     backToIdle,
+    newRecord,
+    failure,
   } = useRoundGame<TimelineRoundOut, number>({
     gameType: GAME_TYPE,
     mode: MODE,
@@ -169,7 +176,16 @@ export function TimelineGame({ daily = false }: GameComponentProps) {
   if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
       <SessionScreens
-        session={{ screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle }}
+        session={{
+          screen,
+          busy,
+          hasCurrentGame,
+          startGame,
+          resumeGame,
+          backToIdle,
+          newRecord,
+          failure,
+        }}
         daily={daily}
         description={t("timeline.start.description")}
         score={game?.score ?? 0}
@@ -252,7 +268,7 @@ export function TimelineGame({ daily = false }: GameComponentProps) {
 
       {/* Stays mounted while the guess is submitting, so its spinner shows; gone once revealed. */}
       {phase !== "revealed" && (
-        <div className={`fixed ${ABOVE_TRACK_BOTTOM_CLASS} left-[18px] z-30 md:left-10`}>
+        <div className={`fixed ${ABOVE_TRACK_BOTTOM_CLASS} edge-left z-30`}>
           <Button
             variant="primary"
             className="px-6 py-3 shadow-card"
@@ -267,7 +283,7 @@ export function TimelineGame({ daily = false }: GameComponentProps) {
 
       {revealed && round.score_delta !== null && (
         <RevealResultCard
-          positionClassName={`${ABOVE_TRACK_BOTTOM_CLASS} left-[18px] md:left-10`}
+          positionClassName={`${ABOVE_TRACK_BOTTOM_CLASS} edge-left`}
           scoreDelta={round.score_delta}
           subtitle={t(round.correct ? "timeline.result.correct" : "timeline.result.wrong")}
         />

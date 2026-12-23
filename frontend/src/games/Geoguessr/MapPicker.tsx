@@ -7,6 +7,7 @@ import "maplibre-gl/dist/maplibre-gl.css"
 import { useTheme } from "../../theme/useTheme"
 import { antimeridianSafeLngLats, effectiveMaxZoom } from "./mapCameraMath"
 import { REVEAL_ACTUAL_COLOR, buildGeoguessrMapStyle, guessMarkerColor } from "./mapStyle"
+import { prefersReducedMotion } from "../../motion"
 
 // Matches Tailwind's `md:` breakpoint - distinguishes desktop/mobile behavior at interaction time
 // rather than via separate components.
@@ -76,13 +77,17 @@ function fitToBounds(map: MapLibreMap, pin: LatLng, actual: LatLng) {
     ABSOLUTE_MAX_ZOOM,
     MIN_PIN_SEPARATION_PX,
   )
-  map.fitBounds(bounds, { padding: 48, maxZoom, duration: 600 })
+  map.fitBounds(bounds, { padding: 48, maxZoom, duration: prefersReducedMotion() ? 0 : 600 })
 }
 
 function removeRevealLine(map: MapLibreMap) {
   if (map.getLayer(REVEAL_LINE_SOURCE_ID)) map.removeLayer(REVEAL_LINE_SOURCE_ID)
   if (map.getSource(REVEAL_LINE_SOURCE_ID)) map.removeSource(REVEAL_LINE_SOURCE_ID)
 }
+
+// The whole-world framing every round starts from.
+const INITIAL_CENTER: [number, number] = [0, 20]
+const INITIAL_ZOOM = 1.2
 
 export function MapPicker({
   pin,
@@ -97,6 +102,8 @@ export function MapPicker({
   const mapRef = useRef<MapLibreMap | null>(null)
   const guessMarkerRef = useRef<Marker | null>(null)
   const actualMarkerRef = useRef<Marker | null>(null)
+  // Whether the last render showed a reveal, so its clearing (the next round) can be told apart.
+  const hadActualRef = useRef(false)
 
   const [internalExpanded, setInternalExpanded] = useState(false)
   const expanded = forceExpanded || internalExpanded
@@ -122,8 +129,8 @@ export function MapPicker({
     const map = new MapLibreMap({
       container: mapContainerRef.current,
       style: buildGeoguessrMapStyle(resolved),
-      center: [0, 20],
-      zoom: 1.2,
+      center: INITIAL_CENTER,
+      zoom: INITIAL_ZOOM,
       // Not the built-in one: it would sit on the collapsed corner map too, where its link made
       // the map hard to tap to expand on mobile. Added only while expanded - see the effect below.
       attributionControl: false,
@@ -210,8 +217,12 @@ export function MapPicker({
       actualMarkerRef.current?.remove()
       actualMarkerRef.current = null
       removeRevealLine(map)
+      // A new round starts from the whole world again, not zoomed in on the last answer.
+      if (hadActualRef.current) map.jumpTo({ center: INITIAL_CENTER, zoom: INITIAL_ZOOM })
+      hadActualRef.current = false
       return
     }
+    hadActualRef.current = true
     if (!actualMarkerRef.current) {
       actualMarkerRef.current = new Marker({ color: REVEAL_ACTUAL_COLOR })
     }
@@ -288,7 +299,7 @@ export function MapPicker({
       onMouseLeave={handleMouseLeave}
       onClick={handleContainerClick}
       onTransitionEnd={handleTransitionEnd}
-      className={`fixed bottom-[18px] right-[18px] z-20 overflow-hidden rounded-2xl border border-line bg-map-bg shadow-card transition-[width,height] duration-300 ease-out md:right-10 md:bottom-7 ${
+      className={`fixed edge-bottom edge-right z-20 overflow-hidden rounded-2xl border border-line bg-map-bg shadow-card transition-[width,height] duration-300 ease-out ${
         expanded ? "h-[70vh] w-[92vw] md:h-[65vh] md:w-[520px]" : "h-32 w-32 md:h-40 md:w-40"
       }`}
     >

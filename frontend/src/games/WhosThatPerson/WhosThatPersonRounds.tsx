@@ -76,7 +76,7 @@ export function WhosThatPersonRounds({ game, onBack }: RoundsComponentProps) {
         <SegmentedControl options={modeOptions} value={mode} onChange={setMode} />
       </div>
 
-      <div className="fixed top-[18px] right-[18px] z-30 md:top-7 md:right-10">
+      <div className="fixed edge-top edge-right z-30">
         <EntryOptionsMenu>
           <ImmichLink kind="asset" id={round.asset_id} />
           <ReportMenuItem kind="asset" id={round.asset_id} />
@@ -85,7 +85,7 @@ export function WhosThatPersonRounds({ game, onBack }: RoundsComponentProps) {
 
       {round.score_delta !== null && (
         <RevealResultCard
-          positionClassName="bottom-[18px] left-[18px] md:bottom-7 md:left-10"
+          positionClassName="edge-bottom edge-left"
           scoreDelta={round.score_delta}
           subtitle={t("whosThatPerson.result.correctCount", {
             correct: correctCount,

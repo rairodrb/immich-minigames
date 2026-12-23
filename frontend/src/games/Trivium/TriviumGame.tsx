@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useReducer } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate, useParams } from "react-router-dom"
+import { useParams } from "react-router-dom"
 
 import { assetThumbnailUrl, personThumbnailUrl, playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
@@ -26,6 +26,7 @@ import type { TriviumOptionState } from "./TriviumOption"
 import { TriviumOption } from "./TriviumOption"
 import { TriviumTimerBar } from "./TriviumTimerBar"
 import { INITIAL_TRIVIUM_REVEAL, triviumRevealReducer } from "./triviumRevealReducer"
+import { useGoBack } from "../../useGoBack"
 
 const GAME_TYPE = GameType.Trivium
 
@@ -45,8 +46,7 @@ function isTriviumRound(round: RoundOut): round is TriviumRoundOut {
 
 export function TriviumGame({ daily = false }: GameComponentProps) {
   const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
-  const backToMenu = () => navigate("/")
+  const backToMenu = useGoBack("/")
 
   // GameRoute only renders this component for a mode that resolved in the catalog; the Birthday
   // fallback is just a defensive default (same convention as MoreOrLess's modeConfigFor).
@@ -79,6 +79,8 @@ export function TriviumGame({ daily = false }: GameComponentProps) {
     resumeGame,
     submitGuess,
     backToIdle,
+    newRecord,
+    failure,
   } = useRoundGame<TriviumRoundOut, TriviumPlayRoundIn>({
     gameType: GAME_TYPE,
     mode,
@@ -202,7 +204,16 @@ export function TriviumGame({ daily = false }: GameComponentProps) {
   if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
       <SessionScreens
-        session={{ screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle }}
+        session={{
+          screen,
+          busy,
+          hasCurrentGame,
+          startGame,
+          resumeGame,
+          backToIdle,
+          newRecord,
+          failure,
+        }}
         daily={daily}
         description={t("trivium.start.description")}
         score={game?.score ?? 0}
@@ -267,7 +278,7 @@ export function TriviumGame({ daily = false }: GameComponentProps) {
               Timeline use. */}
           {revealed && round.score_delta !== null && (
             <RevealResultCard
-              positionClassName="top-[70px] right-[18px] md:top-24 md:right-10"
+              positionClassName="top-[calc(70px_+_env(safe-area-inset-top))] edge-right md:top-[calc(6rem_+_env(safe-area-inset-top))]"
               scoreDelta={round.score_delta}
               subtitle={t(resultKey)}
             />

@@ -50,6 +50,8 @@ export function WhosThatPersonGame({ daily = false }: GameComponentProps) {
     resumeGame,
     submitGuess,
     backToIdle,
+    newRecord,
+    failure,
   } = useRoundGame<WhosThatPersonRoundOut, Record<string, string>>({
     gameType: GAME_TYPE,
     mode: MODE,
@@ -70,7 +72,16 @@ export function WhosThatPersonGame({ daily = false }: GameComponentProps) {
   if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
       <SessionScreens
-        session={{ screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle }}
+        session={{
+          screen,
+          busy,
+          hasCurrentGame,
+          startGame,
+          resumeGame,
+          backToIdle,
+          newRecord,
+          failure,
+        }}
         daily={daily}
         description={t("whosThatPerson.start.description")}
         score={game?.score ?? 0}
@@ -115,7 +126,7 @@ export function WhosThatPersonGame({ daily = false }: GameComponentProps) {
 
       {/* Stays mounted while the guess is submitting, so its spinner shows; gone once revealed. */}
       {phase !== "revealed" && (
-        <div className="fixed bottom-[18px] left-[18px] z-30 md:bottom-7 md:left-10">
+        <div className="fixed edge-bottom edge-left z-30">
           <Button
             variant="primary"
             className="px-6 py-3 shadow-card"
@@ -130,7 +141,7 @@ export function WhosThatPersonGame({ daily = false }: GameComponentProps) {
 
       {revealed && round.score_delta !== null && (
         <RevealResultCard
-          positionClassName="bottom-[18px] left-[18px] md:bottom-7 md:left-10"
+          positionClassName="edge-bottom edge-left"
           scoreDelta={round.score_delta}
           subtitle={t("whosThatPerson.result.correctCount", {
             correct: correctCount,

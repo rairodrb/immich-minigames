@@ -9,6 +9,7 @@ import { Button } from "../games/shared/Button"
 import { AuthCard } from "./AuthCard"
 import { AuthField } from "./AuthField"
 import { useLinkSecret } from "./linkSecret"
+import { useGoBack } from "../useGoBack"
 
 // Public page (unlike ChangePasswordPage.tsx, no auth guard: the whole point is
 // a locked-out user with no session) reached via the admin-generated /reset-password#token=...
@@ -18,13 +19,19 @@ import { useLinkSecret } from "./linkSecret"
 export function ResetPasswordPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const goBack = useGoBack("/login")
   const [token, setToken] = useLinkSecret("token")
   const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (newPassword !== confirmPassword) {
+      setError(t("auth.error.passwordMismatch"))
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -40,11 +47,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <AuthCard
-      title={t("auth.resetPassword.title")}
-      backLabel={t("common.back")}
-      onBack={() => navigate("/login")}
-    >
+    <AuthCard title={t("auth.resetPassword.title")} backLabel={t("common.back")} onBack={goBack}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <AuthField
           name="token"
@@ -64,6 +67,17 @@ export function ResetPasswordPage() {
           required
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
+        />
+        <AuthField
+          name="confirmPassword"
+          type="password"
+          label={t("auth.fields.confirmPassword")}
+          autoComplete="new-password"
+          required
+          value={confirmPassword}
+          onChange={(e) => {
+            setConfirmPassword(e.target.value)
+          }}
         />
         {error && <p className="text-sm font-semibold text-rose-600">{error}</p>}
         <Button type="submit" variant="primary" className="mt-2 w-full py-2.5" disabled={busy}>

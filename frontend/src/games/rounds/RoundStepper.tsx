@@ -18,7 +18,7 @@ const ARROW_BUTTON_CLASS =
 export function RoundStepper({ current, total, onPrev, onNext }: RoundStepperProps) {
   const { t } = useTranslation()
   return (
-    <div className="fixed top-[18px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 md:top-7">
+    <div className="fixed edge-top left-1/2 z-30 flex -translate-x-1/2 items-center gap-2">
       <button
         onClick={onPrev}
         disabled={current <= 1}

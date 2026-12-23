@@ -3,10 +3,12 @@ import { createRoot } from "react-dom/client"
 import "./index.css"
 import { i18nReady } from "./i18n"
 import { installPreloadErrorReload } from "./preloadErrorReload"
+import { captureInstallPrompt } from "./pwa/installPrompt"
 import { registerServiceWorker } from "./pwa/register"
 import App from "./App.tsx"
 
 registerServiceWorker()
+captureInstallPrompt()
 installPreloadErrorReload()
 
 function render() {

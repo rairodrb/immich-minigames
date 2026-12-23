@@ -65,8 +65,12 @@ export function Modal({
       requestClose()
     }
     // Some browsers force-close a dialog on a repeated Escape without user activation, ignoring
-    // the cancelled `cancel` above - keep React in step when that happens.
+    // the cancelled `cancel` above - keep React in step when that happens. `close` is dispatched
+    // in a later task, so one fired by a previous cleanup's close() can land after this effect
+    // reopened the dialog (StrictMode remounts every effect in dev) - a dialog that is open
+    // again was not closed.
     function handleClose() {
+      if (dialog?.open) return
       requestClose()
     }
     dialog.addEventListener("cancel", handleCancel)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Navigate, useNavigate, useParams } from "react-router-dom"
+import { Navigate, useParams } from "react-router-dom"
 
 import { getLeaderboard, personThumbnailUrl } from "../api/games"
 import type { LeaderboardEntryOut, LeaderboardWindow } from "../api/types/leaderboard"
@@ -12,6 +12,7 @@ import { SegmentedControl } from "../games/shared/SegmentedControl"
 import { LeaderboardError, LeaderboardSkeleton } from "./LeaderboardStates"
 import { LeaderboardTitleNav } from "./LeaderboardTitleNav"
 import { useLeaderboardNav } from "./leaderboardNav"
+import { useGoBack } from "../useGoBack"
 
 type LoadState =
   | { status: "loading" }
@@ -23,8 +24,8 @@ type LoadState =
 // walks every board in the app from here, daily ones included - see menu/leaderboardNav.ts.
 export function LeaderboardPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const { gameType, mode } = useParams<{ gameType: string; mode: string }>()
+  const goBack = useGoBack(`/${gameType}/${mode}`)
   const { user } = useAuth()
   const [window_, setWindow] = useState<LeaderboardWindow>("all")
   const [state, setState] = useState<LoadState>({ status: "loading" })
@@ -61,8 +62,8 @@ export function LeaderboardPage() {
   ]
 
   return (
-    <div className="flex min-h-screen flex-col items-center gap-6 bg-app-bg px-6 py-10">
-      <BackButton label={t("common.back")} onClick={() => navigate(`/${gameType}/${mode}`)} />
+    <div className="flex min-h-dvh flex-col items-center gap-6 bg-app-bg px-6 py-10">
+      <BackButton label={t("common.back")} onClick={goBack} />
 
       <div className="mt-14 w-full max-w-xs md:mt-0">
         <h1 className="text-center text-3xl font-bold text-ink">{t("leaderboard.title")}</h1>

@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react"
 import type { FormEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate } from "react-router-dom"
 
 import { apiErrorMessage } from "../api/errors"
 import type { User } from "../api/types/auth"
@@ -11,6 +10,7 @@ import { AuthCard } from "./AuthCard"
 import { AuthField } from "./AuthField"
 import { ProfileAvatar, ProfileAvatarPlaceholder } from "./ProfileAvatar"
 import { useAuth } from "./useAuth"
+import { useGoBack } from "../useGoBack"
 
 // Edit form - reached from ProfilePage's "Edit profile" button, separate from
 // the read-only profile view so that page can stay a plain "here's your account" display.
@@ -18,7 +18,7 @@ import { useAuth } from "./useAuth"
 // endpoint to change it - would need re-verification this app doesn't have yet).
 export function EditProfilePage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const goBack = useGoBack("/profile")
   const { user, updateProfile, updateSkin } = useAuth()
   const [username, setUsername] = useState("")
   const [fullName, setFullName] = useState("")
@@ -77,11 +77,7 @@ export function EditProfilePage() {
   }
 
   return (
-    <AuthCard
-      title={t("auth.profile.edit")}
-      backLabel={t("common.back")}
-      onBack={() => navigate("/profile")}
-    >
+    <AuthCard title={t("auth.profile.edit")} backLabel={t("common.back")} onBack={goBack}>
       <div className="mb-6 flex items-center justify-center gap-3">
         {user.skin_person_id ? (
           <ProfileAvatar key={user.skin_person_id} personId={user.skin_person_id} />

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
 
 import { setNotificationLanguage } from "../api/notifications"
+import { Button } from "../games/shared/Button"
 import { SegmentedControl } from "../games/shared/SegmentedControl"
 import { SUPPORTED_LANGUAGES, asLanguage, setLanguage } from "../i18n"
 import type { Language } from "../i18n"
@@ -11,6 +12,8 @@ import type { ThemePreference } from "../theme/themeContext"
 import { useTheme } from "../theme/useTheme"
 import { NotificationsCard } from "./NotificationsCard"
 import { ChevronLeftIcon } from "../games/shared/icons"
+import { useInstallPrompt } from "../pwa/installPrompt"
+import { useGoBack } from "../useGoBack"
 
 // Language names are NOT run through i18next on purpose - a language's own display name
 // shouldn't change depending on which language is currently active (same reason browsers/OSes
@@ -74,6 +77,22 @@ function ThemeSelector() {
   )
 }
 
+// Only where the browser offers installing (Chromium, not yet installed) - elsewhere the card isn't
+// there at all.
+function InstallCard() {
+  const { t } = useTranslation()
+  const { canInstall, install } = useInstallPrompt()
+  if (!canInstall) return null
+  return (
+    <SettingCard label={t("settings.install.title")}>
+      <p className="mb-3 text-sm text-body">{t("settings.install.hint")}</p>
+      <Button variant="primary" className="w-full py-2.5" onClick={() => void install()}>
+        {t("settings.install.button")}
+      </Button>
+    </SettingCard>
+  )
+}
+
 export function SettingCard({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="mt-4 rounded-2xl border border-line bg-surface p-5">
@@ -88,13 +107,19 @@ export function SettingCard({ label, children }: { label: string; children: Reac
 // admin/AdminPage.tsx (sticky header + back link, max-w-3xl main) so it reads as a peer page.
 export function SettingsPage() {
   const { t } = useTranslation()
+  const goBack = useGoBack("/")
 
   return (
-    <div className="min-h-screen bg-app-bg">
+    <div className="min-h-dvh bg-app-bg">
       <header className="sticky top-0 z-10 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center px-6 md:px-10">
           <Link
             to="/"
+            // Steps back instead of pushing "/" again, but keeps the real href (open in new tab).
+            onClick={(e) => {
+              e.preventDefault()
+              goBack()
+            }}
             className="flex items-center gap-2 rounded-full py-2 pr-3 pl-2 text-sm font-semibold text-body transition-colors hover:bg-hover-tint"
           >
             <ChevronLeftIcon className="block shrink-0" />
@@ -114,6 +139,7 @@ export function SettingsPage() {
           <ThemeSelector />
         </SettingCard>
         <NotificationsCard />
+        <InstallCard />
       </main>
     </div>
   )

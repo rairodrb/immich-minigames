@@ -34,3 +34,17 @@ export function apiErrorMessage(err: unknown): string | undefined {
 export function apiErrorStatus(err: unknown): number | undefined {
   return axios.isAxiosError(err) ? err.response?.status : undefined
 }
+
+// Why a request failed, as far as the player is concerned: the device is offline, the server
+// couldn't be reached, it asked us to slow down, or it answered with an error. Picks which message
+// an error screen shows.
+export type FailureKind = "offline" | "unreachable" | "rate_limited" | "server"
+
+export function failureKind(err: unknown): FailureKind {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return "offline"
+  if (axios.isAxiosError(err)) {
+    if (!err.response) return "unreachable"
+    if (err.response.status === 429) return "rate_limited"
+  }
+  return "server"
+}

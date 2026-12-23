@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { prefersReducedMotion } from "../../motion"
 
 /**
  * Animates from 0 to `target` over `durationMs` using an ease-out curve. `target === null` holds
@@ -12,12 +13,13 @@ export function useCountUp(target: number | null, durationMs: number) {
 
   useEffect(() => {
     if (target === null) return
+    const reduceMotion = prefersReducedMotion()
     const start = performance.now()
     let raf = 0
 
     function tick(now: number) {
       const elapsed = now - start
-      const t = Math.min(1, elapsed / durationMs)
+      const t = reduceMotion ? 1 : Math.min(1, elapsed / durationMs)
       const eased = 1 - (1 - t) ** 3
       setState({ target, value: Math.round(eased * (target as number)), done: t >= 1 })
       if (t < 1) raf = requestAnimationFrame(tick)

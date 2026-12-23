@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 
 import type { TimelineCardSize, TimelineCardVariant } from "./TimelineCard"
 import { TimelineCard } from "./TimelineCard"
+import { prefersReducedMotion } from "../../motion"
 
 // The strip is a plain scrollable list, NOT a proportional timeline ruler: fixed card width and
 // fixed gap between every pair of cards, no matter how far
@@ -87,7 +88,11 @@ export function TimelineTrack({
   const scrollToFocus = useEffectEvent(() => {
     if (!focusTarget) return
     const el = elementsRef.current.get(`${focusTarget.kind}-${focusTarget.index}`)
-    el?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" })
+    el?.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      inline: "center",
+      block: "nearest",
+    })
   })
   // focusToken is the re-run trigger: the same target can be focused twice in a row.
   useEffect(() => {
@@ -122,7 +127,11 @@ export function TimelineTrack({
             >
               <button
                 type="button"
-                aria-label={t("timeline.selectSlotAria")}
+                aria-label={t("timeline.selectSlotAria", {
+                  position: gapIndex + 1,
+                  total: cards.length + 1,
+                })}
+                aria-pressed={selectable ? selectedSlot === gapIndex : undefined}
                 disabled={!selectable}
                 onClick={() => onSelectSlot(gapIndex)}
                 className="flex h-full w-full items-center justify-center disabled:cursor-default"

@@ -71,7 +71,7 @@ export function EntryOptionsMenu({ children, triggerClassName = "" }: EntryOptio
         onClick={() => setOpen((o) => !o)}
         aria-label={t("common.rounds.optionsMenu")}
         aria-expanded={open}
-        className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-hover-tint ${triggerClassName || "text-muted hover:text-body"}`}
+        className={`relative flex h-8 w-8 items-center justify-center rounded-full transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:bg-hover-tint ${triggerClassName || "text-muted hover:text-body"}`}
       >
         <MoreIcon />
       </button>

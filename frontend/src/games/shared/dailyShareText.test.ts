@@ -174,15 +174,16 @@ describe("buildDailyShareBody", () => {
   })
 
   it("shows a question mark for an unknown distance instead of null or undefined", () => {
-    const { t, optsFor } = makeT()
+    const { t, calls } = makeT()
     buildDailyShareBody(t, game(GameType.Geoguessr, [geoRound(1000, null)]))
-    expect(optsFor("daily.share.km")).toEqual({ value: "?" })
+    expect(calls.map((c) => c.key)).toContain("daily.share.kmUnknown")
+    expect(calls.map((c) => c.key)).not.toContain("daily.share.km")
   })
 
-  it("shows one decimal for a known distance", () => {
+  it("hands a known distance over as a number, for the translation to round and localize", () => {
     const { t, optsFor } = makeT()
     buildDailyShareBody(t, game(GameType.Geoguessr, [geoRound(1000, 12.36)]))
-    expect(optsFor("daily.share.km")).toEqual({ value: "12.4" })
+    expect(optsFor("daily.share.km")).toEqual({ value: 12.36 })
   })
 
   it("shows a question mark for unknown days off", () => {
@@ -289,7 +290,11 @@ describe("buildDailyShareMessage", () => {
   it("passes the game and mode titles and the challenge date to the header", () => {
     const { t, optsFor } = makeT()
     buildDailyShareMessage(t, gamesByType[GameType.MoreOrLess], "Geo", "Arcade", "link")
-    expect(optsFor("daily.share.header")).toEqual({ game: "Geo - Arcade", date: "2026-08-13" })
+    expect(optsFor("daily.share.date")).toEqual({ date: new Date("2026-08-13") })
+    expect(optsFor("daily.share.header")).toEqual({
+      game: "Geo - Arcade",
+      date: 'daily.share.date:{"date":"2026-08-13T00:00:00.000Z"}',
+    })
   })
 
   it("uses an empty date rather than the word null for a non-daily game", () => {
@@ -345,6 +350,6 @@ describe("buildDailyShareAllMessage", () => {
       ],
       "link",
     )
-    expect(optsFor("daily.share.allHeader")).toEqual({ date: "2026-01-02" })
+    expect(optsFor("daily.share.date")).toEqual({ date: new Date("2026-01-02") })
   })
 })

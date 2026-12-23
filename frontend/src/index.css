@@ -91,6 +91,9 @@
  */
 html {
   background: linear-gradient(var(--color-surface) 50%, var(--color-app-bg) 50%);
+  /* No pull-to-refresh mid-game (a stray downward swipe on a map or ruler would reload the page);
+   * the rubber-band bounce the gradient above is for still happens. */
+  overscroll-behavior-y: contain;
 }
 
 body {
@@ -116,6 +119,68 @@ body {
  * min-width so that a short portrait phone, which is tall for its width, never matches.
  */
 @custom-variant short-wide (@media (max-height: 700px) and (min-aspect-ratio: 4/3));
+
+/*
+ * The player asked their OS for less motion: every animation and transition finishes almost at
+ * once. 1ms rather than 0 so animationend/transitionend still fire (the game flow waits on some of
+ * them). Exempt: spinners (a frozen one reads as "stuck") and anything marked
+ * data-essential-motion, whose movement *is* the information - Trivium's countdown bar. Motion
+ * driven from JS checks the same preference itself (src/motion.ts).
+ */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin, [data-essential-motion]),
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Keyboard focus ring for every control. :focus-visible only (not :focus), so a mouse click or a tap
+ * never shows it. Text fields opt out with outline-none and mark focus with their border instead.
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * How far the floating game controls (back button, score, confirm, map...) sit from the screen
+ * edge: 18px on phones, 28px (top/bottom) and 40px (sides) from `md:` up - plus the device's safe
+ * area, so on an iPhone they clear the notch and the home indicator. The insets are 0 everywhere
+ * else, which leaves the plain distances.
+ */
+@utility edge-top {
+  top: calc(18px + env(safe-area-inset-top));
+  @media (width >= 48rem) {
+    top: calc(1.75rem + env(safe-area-inset-top));
+  }
+}
+@utility edge-bottom {
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  @media (width >= 48rem) {
+    bottom: calc(1.75rem + env(safe-area-inset-bottom));
+  }
+}
+@utility edge-left {
+  left: calc(18px + env(safe-area-inset-left));
+  @media (width >= 48rem) {
+    left: calc(2.5rem + env(safe-area-inset-left));
+  }
+}
+@utility edge-right {
+  right: calc(18px + env(safe-area-inset-right));
+  @media (width >= 48rem) {
+    right: calc(2.5rem + env(safe-area-inset-right));
+  }
+}
 
 /*
  * Immichdle's guess-reveal sequence (games/Immichdle/AnimatedGuessRow.tsx) - the project's first
@@ -178,8 +243,13 @@ body {
   from {
     transform: scaleX(1);
   }
+  /* Turns from the app's indigo to danger red over the last stretch, as time runs short. */
+  75% {
+    background-color: var(--color-primary);
+  }
   to {
     transform: scaleX(0);
+    background-color: var(--color-danger);
   }
 }
 

@@ -23,7 +23,7 @@ export function TipBadge({ tipKey }: { tipKey: string }) {
         type="button"
         aria-label={t("common.tips.dismiss")}
         onClick={() => setDismissed(true)}
-        className="-mr-1 mt-0.5 shrink-0 rounded-full p-1 text-badge-label opacity-60 transition hover:bg-badge-bg-hover hover:opacity-100"
+        className="relative -mr-1 mt-0.5 shrink-0 rounded-full p-1 text-badge-label before:absolute before:-inset-2.5 before:content-[''] opacity-60 transition hover:bg-badge-bg-hover hover:opacity-100"
       >
         <CloseIcon size={16} strokeWidth={2.5} />
       </button>

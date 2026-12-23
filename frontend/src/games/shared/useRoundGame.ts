@@ -175,6 +175,9 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
     backToIdle,
     markDailyFinished,
     markRecordBeaten,
+    newRecord,
+    failure,
+    fail,
     isCurrent,
     guarded,
   } = useGameSession({ gameType, mode, daily, applyGame, hydrateFinishedDaily })
@@ -202,8 +205,8 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
           markDailyFinished(game.id, result.score)
           markRecordBeaten(result.score)
         }
-      } catch {
-        if (isCurrent(token)) setScreen("error")
+      } catch (err) {
+        if (isCurrent(token)) fail(err)
       } finally {
         if (isCurrent(token)) setBusy(false)
       }
@@ -242,5 +245,7 @@ export function useRoundGame<TRound extends RoundOut, TGuess>({
     resumeGame,
     submitGuess,
     backToIdle,
+    newRecord,
+    failure,
   }
 }

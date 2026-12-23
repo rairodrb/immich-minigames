@@ -25,7 +25,7 @@ export function MainMenu() {
   )
 
   return (
-    <div className="min-h-screen bg-app-bg">
+    <div className="min-h-dvh bg-app-bg">
       <AppHeader />
       <div className="flex flex-col gap-10 px-6 py-8 md:px-10 md:py-10">
         <DailySection />

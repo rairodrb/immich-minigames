@@ -72,7 +72,7 @@ export function GeoguessrRounds({ game, onBack }: RoundsComponentProps) {
       <BackButton label={t("common.back")} onClick={() => onBack?.()} />
       <RoundStepper current={index + 1} total={total} onPrev={prev} onNext={next} />
 
-      <div className="fixed top-[18px] right-[18px] z-30 md:top-7 md:right-10">
+      <div className="fixed edge-top edge-right z-30">
         {currentAssetId && (
           <EntryOptionsMenu>
             <ImmichLink kind="asset" id={currentAssetId} />
@@ -90,9 +90,9 @@ export function GeoguessrRounds({ game, onBack }: RoundsComponentProps) {
 
       {round.distance_km !== null && round.score_delta !== null && (
         <RevealResultCard
-          positionClassName="bottom-[18px] left-[18px] md:bottom-7 md:left-10"
+          positionClassName="edge-bottom edge-left"
           scoreDelta={round.score_delta}
-          subtitle={t("geoguessr.result.distance", { distance: round.distance_km.toFixed(1) })}
+          subtitle={t("geoguessr.result.distance", { distance: round.distance_km })}
         />
       )}
     </div>

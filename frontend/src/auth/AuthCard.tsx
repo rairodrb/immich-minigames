@@ -19,7 +19,7 @@ export function AuthCard({
   footer?: ReactNode
 }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-app-bg px-6 py-10">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-app-bg px-6 py-10">
       <BackButton label={backLabel} onClick={onBack} />
       <div className="w-full max-w-sm rounded-3xl border border-line bg-surface p-8 shadow-card">
         <h1 className="mb-6 text-center text-2xl font-bold text-ink">{title}</h1>

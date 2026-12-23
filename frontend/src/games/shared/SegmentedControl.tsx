@@ -5,8 +5,9 @@
 // `size` defaults to the original compact "sm" (leaderboard toggle, still 100% of existing
 // callers); "lg" is settings/SettingsPage.tsx's theme picker, sized to a touch-friendly ~44px
 // target per segment instead of the compact chrome-adjacent toggle look.
+// "sm" keeps its compact look; its ::before stretches each segment's tap area to 44px tall.
 const sizeClass = {
-  sm: "px-2 py-1 text-xs",
+  sm: "relative px-2 py-1 text-xs before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-['']",
   lg: "h-11 px-4 text-[15px]",
 }
 

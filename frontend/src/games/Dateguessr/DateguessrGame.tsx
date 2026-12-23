@@ -53,6 +53,8 @@ export function DateguessrGame({ daily = false }: GameComponentProps) {
     resumeGame,
     submitGuess,
     backToIdle,
+    newRecord,
+    failure,
   } = useRoundGame<DateguessrRoundOut, string>({
     gameType: GAME_TYPE,
     mode: MODE,
@@ -69,7 +71,16 @@ export function DateguessrGame({ daily = false }: GameComponentProps) {
   if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
       <SessionScreens
-        session={{ screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle }}
+        session={{
+          screen,
+          busy,
+          hasCurrentGame,
+          startGame,
+          resumeGame,
+          backToIdle,
+          newRecord,
+          failure,
+        }}
         daily={daily}
         description={t("dateguessr.start.description")}
         score={game?.score ?? 0}
@@ -110,7 +121,7 @@ export function DateguessrGame({ daily = false }: GameComponentProps) {
 
       {/* Stays mounted while the guess is submitting, so its spinner shows; gone once revealed. */}
       {phase !== "revealed" && (
-        <div className={`fixed ${ABOVE_RULER_BOTTOM_CLASS} left-[18px] z-30 md:left-10`}>
+        <div className={`fixed ${ABOVE_RULER_BOTTOM_CLASS} edge-left z-30`}>
           <Button
             variant="primary"
             className="px-6 py-3 shadow-card flex items-center justify-center gap-2"
@@ -126,7 +137,7 @@ export function DateguessrGame({ daily = false }: GameComponentProps) {
 
       {revealed && round.days_off !== null && round.score_delta !== null && (
         <RevealResultCard
-          positionClassName={`${ABOVE_RULER_BOTTOM_CLASS} left-[18px] md:left-10`}
+          positionClassName={`${ABOVE_RULER_BOTTOM_CLASS} edge-left`}
           scoreDelta={round.score_delta}
           subtitle={t("dateguessr.result.daysOff", { count: round.days_off })}
         />

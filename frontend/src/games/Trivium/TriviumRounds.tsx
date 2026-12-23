@@ -101,7 +101,7 @@ export function TriviumRounds({ game, onBack }: RoundsComponentProps) {
   // meaningful "how fast" figure.
   const detail =
     round.guess !== null && round.elapsed_ms !== null
-      ? t("trivium.rounds.answeredIn", { seconds: (round.elapsed_ms / 1000).toFixed(1) })
+      ? t("trivium.rounds.answeredIn", { seconds: round.elapsed_ms / 1000 })
       : undefined
 
   const entity = entityFor(round)
@@ -127,7 +127,7 @@ export function TriviumRounds({ game, onBack }: RoundsComponentProps) {
             // EntryOptionsMenu's popover (internally z-40) below RevealResultCard's z-30 once open:
             // elsewhere the two never overlap (opposite corners), but here they're both top-right and
             // close together, so the trap was actually visible.
-            <div className="fixed top-[18px] right-[18px] z-40 md:top-7 md:right-10">
+            <div className="fixed edge-top edge-right z-40">
               <EntryOptionsMenu>
                 <ImmichLink kind={entity.kind} id={entity.id} />
                 <ReportMenuItem kind={entity.kind} id={entity.id} />
@@ -136,7 +136,7 @@ export function TriviumRounds({ game, onBack }: RoundsComponentProps) {
           )}
           {round.score_delta !== null && (
             <RevealResultCard
-              positionClassName="top-[70px] right-[18px] md:top-24 md:right-10"
+              positionClassName="top-[calc(70px_+_env(safe-area-inset-top))] edge-right md:top-[calc(6rem_+_env(safe-area-inset-top))]"
               scoreDelta={round.score_delta}
               subtitle={t(resultKey)}
               detail={detail}

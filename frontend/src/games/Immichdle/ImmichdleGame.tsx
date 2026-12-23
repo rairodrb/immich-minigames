@@ -171,8 +171,11 @@ function ImmichdleModeGame<TRound extends ImmichdleRoundOut | AlbumdleRoundOut, 
     startGame,
     resumeGame,
     backToIdle,
+    newRecord,
+    failure,
     markDailyFinished,
     markRecordBeaten,
+    fail,
     isCurrent,
     guarded,
   } = useGameSession({
@@ -220,8 +223,8 @@ function ImmichdleModeGame<TRound extends ImmichdleRoundOut | AlbumdleRoundOut, 
         // watcher effect below advances the screen once it reports done.
         setAnimatingRoundId(answeredRound.id)
         setRowAnimationDone(false)
-      } catch {
-        if (isCurrent(token)) setScreen("error")
+      } catch (err) {
+        if (isCurrent(token)) fail(err)
       } finally {
         if (isCurrent(token)) setBusy(false)
       }
@@ -239,7 +242,16 @@ function ImmichdleModeGame<TRound extends ImmichdleRoundOut | AlbumdleRoundOut, 
   if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
       <SessionScreens
-        session={{ screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle }}
+        session={{
+          screen,
+          busy,
+          hasCurrentGame,
+          startGame,
+          resumeGame,
+          backToIdle,
+          newRecord,
+          failure,
+        }}
         daily={daily}
         description={t(config.descriptionKey)}
         score={game?.score ?? 0}

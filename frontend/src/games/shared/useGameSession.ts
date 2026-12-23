@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query"
 import { useCallback, useEffect, useEffectEvent, useReducer, useRef, useState } from "react"
 
 import { createDailyGame, getDailyStatus } from "../../api/daily"
-import { apiErrorStatus } from "../../api/errors"
+import { apiErrorStatus, failureKind } from "../../api/errors"
+import type { FailureKind } from "../../api/errors"
 import { createGame, getCurrentGame, getGame } from "../../api/games"
 import { queryClient, queryKeys, setQueryDataNow } from "../../api/queryClient"
 import type { GameOut } from "../../api/types/common"
@@ -100,6 +101,12 @@ export function useGameSession({
     dispatch({ type: "hasCurrentGame", value })
   }, [])
   const [busy, setBusy] = useState(false)
+  // Whether the game that just finished beat this mode's previous personal best - shown on the
+  // finished screen. Reset whenever a game starts or resumes.
+  const [newRecord, setNewRecord] = useState(false)
+  // What sent the session to the error screen, for its message - null for a failure that wasn't a
+  // request (an unexpected response shape).
+  const [failure, setFailure] = useState<FailureKind | null>(null)
   // The daily game's id, known from GET /daily's status before the player has done
   // anything - resumeGame() reads this instead of calling getCurrentGame (which never returns a
   // daily game).
@@ -155,9 +162,9 @@ export function useGameSession({
     dailyGameIdRef.current = dailyModeGameId
 
     if (dailyModeStatusValue === "finished" && dailyModeGameId) {
-      // hasCurrentGame stays null (not false) until this resolves - every game component's own
-      // `if (daily && hasCurrentGame === null) return <blank>` guard is what's keeping the screen
-      // blank right now, and setting it false early would release that guard while screen is still
+      // hasCurrentGame stays null (not false) until this resolves - SessionScreens' loading state
+      // for `daily && hasCurrentGame === null` is what's on screen right now, and setting it false
+      // early would release that guard while screen is still
       // "idle", showing a stutter of the idle/play screen before the fetch below flips to
       // "finished". Setting it together with the screen transition (both branches below) means the
       // guard only lifts once there's something real to show.
@@ -167,8 +174,9 @@ export function useGameSession({
           if (cancelled) return
           setScreen(hydrateFinishedDailyEvent(g) ? "finished" : "error", false)
         })
-        .catch(() => {
+        .catch((err: unknown) => {
           if (cancelled) return
+          setFailure(failureKind(err))
           setScreen("error", false)
         })
       return () => {
@@ -214,7 +222,15 @@ export function useGameSession({
     notifyDailyFinished?.()
   }, [screen, notifyDailyFinished])
 
+  // A request failed: the error screen, saying why.
+  function fail(err: unknown) {
+    setFailure(failureKind(err))
+    setScreen("error")
+  }
+
   async function startGame() {
+    setNewRecord(false)
+    setFailure(null)
     await guarded(startInFlightRef, async (token) => {
       setBusy(true)
       try {
@@ -242,7 +258,7 @@ export function useGameSession({
           }
           return
         }
-        setScreen("error")
+        fail(err)
       } finally {
         if (isCurrent(token)) setBusy(false)
       }
@@ -252,6 +268,8 @@ export function useGameSession({
   // "Continuar" button's action: picks the player's existing unfinished game back up
   // instead of creating a new one.
   async function resumeGame() {
+    setNewRecord(false)
+    setFailure(null)
     await guarded(startInFlightRef, async (token) => {
       setBusy(true)
       try {
@@ -276,8 +294,8 @@ export function useGameSession({
           return
         }
         setScreen(applyGame(g) ? "playing" : "error")
-      } catch {
-        if (isCurrent(token)) setScreen("error")
+      } catch (err) {
+        if (isCurrent(token)) fail(err)
       } finally {
         if (isCurrent(token)) setBusy(false)
       }
@@ -289,6 +307,7 @@ export function useGameSession({
     // Back to "unknown" so the idle check runs again with the play buttons disabled, instead of
     // offering whatever it found last time (e.g. "Start" for a game that's now in progress).
     setScreen("idle", null)
+    setFailure(null)
     // The idle effect above only re-derives from the daily-status query, it doesn't itself fetch -
     // without this explicit revalidation, returning to idle would keep showing whatever
     // "daily-status" last resolved to instead of re-checking (e.g. after a finished/in-progress
@@ -339,6 +358,8 @@ export function useGameSession({
     if (!prev) return
     const existing = prev.records.find((r) => r.game_type === gameType && r.mode === mode)
     if (existing && existing.best_score >= score) return
+    // A first-ever score isn't "beating" anything - only a previous best counts.
+    if (existing) setNewRecord(true)
     setQueryDataNow<GameRecordsOut>(queryKeys.gameRecords, (p) => {
       const base = p ?? prev
       return {
@@ -362,6 +383,9 @@ export function useGameSession({
     backToIdle,
     markDailyFinished,
     markRecordBeaten,
+    newRecord,
+    failure,
+    fail,
     isCurrent,
     guarded,
   }

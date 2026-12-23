@@ -32,12 +32,17 @@
       "albumAnniversary": "Aniversarios de álbumes",
       "sendTest": "Enviar notificación de prueba",
       "testError": "No se pudo enviar la notificación de prueba"
+    },
+    "install": {
+      "title": "Aplicación",
+      "button": "Instalar la aplicación",
+      "hint": "La agrega a tu pantalla de inicio o escritorio, para abrirla como cualquier otra app."
     }
   },
   "mainMenu": {
     "modesCount_one": "{{count}} modo",
     "modesCount_other": "{{count}} modos",
-    "bestScore": "Mejor: {{score}}",
+    "bestScore": "Mejor: {{score, number}}",
     "notPlayed": "Sin jugar"
   },
   "daily": {
@@ -57,16 +62,18 @@
       "buildError": "No se pudo preparar el resumen - intenta de nuevo",
       "header": "{{game}} - {{date}}",
       "allHeader": "Resultados diarios - {{date}}",
-      "moreOrLess": "📈 racha: {{score}} 📉",
-      "roundLine": "{{color}} {{points}} pts ({{detail}})",
-      "total": "Total: {{score}} pts",
+      "moreOrLess": "📈 racha: {{score, number}} 📉",
+      "roundLine": "{{color}} {{points, number}} pts ({{detail}})",
+      "total": "Total: {{score, number}} pts",
       "immichdleWon": "🟩 adivinado en {{attempts}} intentos",
       "immichdleLost": "🟥 No fue adivinado",
       "whosThatPerson": "🧑‍🧑‍🧒‍🧒 {{correct}}/{{total}} personas",
-      "km": "{{value}}km",
+      "km": "{{value, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}km",
       "days": "{{count}} días",
       "timeline": "🃏 {{count}} cartas",
-      "trivium": "🧠 {{count}} preguntas"
+      "trivium": "🧠 {{count}} preguntas",
+      "kmUnknown": "?km",
+      "date": "{{date, datetime(dateStyle: medium; timeZone: UTC)}}"
     }
   },
   "leaderboard": {
@@ -92,7 +99,7 @@
     "newGameCta": "Nuevo juego",
     "confirmGuess": "Confirmar respuesta",
     "roundOf": "Ronda {{current}} de {{total}}",
-    "points": "+{{score}} pts",
+    "points": "+{{score, number}} pts",
     "playAgain": "Jugar de nuevo",
     "leaderboards": "Clasificación",
     "previousPhoto": "Foto anterior",
@@ -109,7 +116,8 @@
     },
     "finished": {
       "title": "Juego terminado",
-      "finalScore": "Puntaje final: {{score}}"
+      "finalScore": "Puntaje final: {{score, number}}",
+      "newRecord": "¡Nuevo récord!"
     },
     "tips": {
       "dismiss": "Ocultar consejo",
@@ -123,7 +131,8 @@
     },
     "error": {
       "message": "Algo salió mal al hablar con el servidor.",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "offline": "Estás sin conexión. El progreso queda guardado en el servidor, así que puedes seguir donde quedaste cuando vuelvas a tener conexión."
     },
     "connectionError": {
       "message": "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo."
@@ -136,7 +145,9 @@
       "cancel": "Cancelar"
     },
     "save": "Guardar cambios",
-    "saved": "Cambios guardados"
+    "saved": "Cambios guardados",
+    "bestScore": "Tu mejor puntaje: {{score, number}}",
+    "offlineBanner": "Sin conexión"
   },
   "moreOrLess": {
     "title": "More or Less",
@@ -170,7 +181,7 @@
       "description": "Adivina dónde se tomó cada foto. El puntaje baja según la distancia al lugar real."
     },
     "result": {
-      "distance": "A {{distance}} km"
+      "distance": "A {{distance, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}} km"
     }
   },
   "dateguessr": {
@@ -186,7 +197,9 @@
     "result": {
       "daysOff_one": "{{count}} día de diferencia",
       "daysOff_other": "{{count}} días de diferencia"
-    }
+    },
+    "rulerLabel": "Regla de fechas. Las flechas mueven un día (Shift: un año), Re Pág/Av Pág un mes, + y - hacen zoom.",
+    "noDateSelected": "Sin fecha elegida"
   },
   "immichdle": {
     "title": "Immichdle",
@@ -255,7 +268,7 @@
     },
     "photoViewer": "Foto",
     "confirmSlot": "Confirmar posición",
-    "selectSlotAria": "Elegir punto de inserción",
+    "selectSlotAria": "Punto de inserción {{position}} de {{total}}",
     "result": {
       "correct": "¡Correcto!",
       "wrong": "Lugar equivocado"
@@ -296,8 +309,9 @@
       "timeout": "¡Se acabó el tiempo!"
     },
     "rounds": {
-      "answeredIn": "Respondido en {{seconds}}s"
-    }
+      "answeredIn": "Respondido en {{seconds, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}s"
+    },
+    "timeLeft": "Tiempo restante: {{seconds}} s"
   },
   "auth": {
     "fields": {
@@ -305,7 +319,10 @@
       "username": "Nombre de usuario",
       "fullName": "Nombre completo",
       "password": "Contraseña",
-      "person": "Persona"
+      "person": "Persona",
+      "showPassword": "Mostrar contraseña",
+      "hidePassword": "Ocultar contraseña",
+      "confirmPassword": "Confirmar contraseña"
     },
     "login": {
       "title": "Iniciar sesión",
@@ -349,14 +366,15 @@
         "title": "Juegos recientes",
         "loading": "Cargando juegos...",
         "empty": "Aún no has terminado ninguna partida.",
-        "score": "{{score}} pts",
+        "score": "{{score, number}} pts",
         "finished": "Terminado",
         "abandoned": "Abandonado",
         "daily": "Diario"
       }
     },
     "error": {
-      "generic": "Algo salió mal. Intenta de nuevo."
+      "generic": "Algo salió mal. Intenta de nuevo.",
+      "passwordMismatch": "Las contraseñas no coinciden."
     }
   },
   "admin": {

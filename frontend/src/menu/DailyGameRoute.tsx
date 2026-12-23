@@ -4,6 +4,7 @@ import { Navigate, useParams } from "react-router-dom"
 import { findCatalogMode } from "../games/catalog"
 import { DailyFinishedContext } from "../games/shared/dailyFinishedContext"
 import { DailyFollowUpModal } from "./DailyFollowUpModal"
+import { LoadingScreen } from "../games/shared/LoadingScreen"
 
 // How long the finished screen (score + tip) is left alone before the follow-up modal covers it.
 const FOLLOW_UP_DELAY_MS = 1500
@@ -43,7 +44,7 @@ export function DailyGameRoute() {
   return (
     <DailyFinishedContext.Provider value={handleFinished}>
       {/* catalog.ts's component is lazy-loaded - this Suspense covers its chunk download. */}
-      <Suspense fallback={<div className="min-h-dvh bg-app-bg" />}>
+      <Suspense fallback={<LoadingScreen />}>
         <Component
           // Two modes of the same game share one component (MoreOrLess's two, Immichdle's two), so
           // jumping between dailies from the follow-up modal would otherwise keep the previous

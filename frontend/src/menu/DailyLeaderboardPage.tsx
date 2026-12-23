@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { Navigate, useParams, useSearchParams } from "react-router-dom"
 
 import { getDailyLeaderboard } from "../api/daily"
 import { personThumbnailUrl } from "../api/games"
@@ -13,6 +13,8 @@ import { PersonAvatar } from "../games/shared/PersonAvatar"
 import { DAILY_CATEGORY, useLeaderboardNav } from "./leaderboardNav"
 import { LeaderboardError, LeaderboardSkeleton } from "./LeaderboardStates"
 import { LeaderboardTitleNav } from "./LeaderboardTitleNav"
+import { useGoBack } from "../useGoBack"
+import { formatIsoDate } from "../format"
 
 function toLocalIso(d: Date): string {
   const year = d.getFullYear()
@@ -33,9 +35,9 @@ function shiftDate(iso: string, days: number): string {
 // specific day's challenge, not a rolling window. Its right arrow disables once past today, since
 // there's nothing to navigate to yet; the two header rings above it wrap around instead.
 export function DailyLeaderboardPage() {
-  const { t } = useTranslation()
-  const navigate = useNavigate()
+  const { t, i18n } = useTranslation()
   const { gameType, mode } = useParams<{ gameType: string; mode: string }>()
+  const goBack = useGoBack(`/daily/${gameType}/${mode}`)
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   // No ?date means "today" - and only the server knows which day that is (its daily reset follows
@@ -95,8 +97,8 @@ export function DailyLeaderboardPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center gap-6 bg-app-bg px-6 py-10">
-      <BackButton label={t("common.back")} onClick={() => navigate(`/daily/${gameType}/${mode}`)} />
+    <div className="flex min-h-dvh flex-col items-center gap-6 bg-app-bg px-6 py-10">
+      <BackButton label={t("common.back")} onClick={goBack} />
 
       <div className="mt-14 w-full max-w-xs md:mt-0">
         <h1 className="text-center text-3xl font-bold text-ink">{t("leaderboard.title")}</h1>
@@ -116,7 +118,9 @@ export function DailyLeaderboardPage() {
           prevDisabled={!date}
           nextDisabled={isToday || !board}
         >
-          <span className="font-mono text-sm font-semibold text-ink">{date ?? "\u00a0"}</span>
+          <span className="font-mono text-sm font-semibold text-ink">
+            {date ? formatIsoDate(date, i18n.language) : "\u00a0"}
+          </span>
         </CycleNav>
       </div>
 

@@ -8,6 +8,7 @@ import { AuthCard } from "./AuthCard"
 import { ProfileAvatar, ProfileAvatarPlaceholder } from "./ProfileAvatar"
 import { RecentGamesModal } from "./RecentGamesModal"
 import { useAuth } from "./useAuth"
+import { useGoBack } from "../useGoBack"
 
 // Read-only account view - actual editing (username/full name/skin) lives on its own page,
 // reached via "Edit profile" (see EditProfilePage.tsx), so this one stays a plain "here's your
@@ -15,6 +16,7 @@ import { useAuth } from "./useAuth"
 export function ProfilePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const goBack = useGoBack("/")
   const { user, logout, logoutEverywhere } = useAuth()
   const [busy, setBusy] = useState(false)
   // Which logout button is in flight, for its spinner.
@@ -33,7 +35,7 @@ export function ProfilePage() {
     setLogoutError(null)
     try {
       await (everywhere ? logoutEverywhere() : logout())
-      navigate("/")
+      navigate("/", { replace: true })
     } catch (cause) {
       // The session cookie is httpOnly, so a logout the server never confirmed can't be finished
       // client-side - the player is still logged in and has to know it.
@@ -45,11 +47,7 @@ export function ProfilePage() {
   }
 
   return (
-    <AuthCard
-      title={t("auth.profile.title")}
-      backLabel={t("common.back")}
-      onBack={() => navigate("/")}
-    >
+    <AuthCard title={t("auth.profile.title")} backLabel={t("common.back")} onBack={goBack}>
       <div className="mb-6 flex justify-center">
         {user.skin_person_id ? (
           <ProfileAvatar key={user.skin_person_id} personId={user.skin_person_id} />

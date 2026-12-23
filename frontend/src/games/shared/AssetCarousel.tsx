@@ -57,7 +57,7 @@ export function AssetCarousel({
             onClick={goPrev}
             disabled={isFirst}
             aria-label={t("common.previousPhoto")}
-            className="absolute top-1/2 left-[18px] z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-surface text-body shadow-card transition-colors hover:bg-hover-tint disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-surface md:left-10"
+            className="absolute top-1/2 edge-left z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-surface text-body shadow-card transition-colors hover:bg-hover-tint disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-surface"
           >
             <ChevronLeftIcon />
           </button>
@@ -65,7 +65,7 @@ export function AssetCarousel({
             onClick={goNext}
             disabled={isLast}
             aria-label={t("common.nextPhoto")}
-            className="absolute top-1/2 right-[18px] z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-surface text-body shadow-card transition-colors hover:bg-hover-tint disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-surface md:right-10"
+            className="absolute top-1/2 edge-right z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-surface text-body shadow-card transition-colors hover:bg-hover-tint disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-surface"
           >
             <ChevronRightIcon />
           </button>

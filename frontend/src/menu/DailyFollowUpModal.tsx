@@ -102,7 +102,7 @@ export function DailyFollowUpModal({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={() => {
                 onClose()
-                navigate(`/daily/${modeStatus.game_type}/${modeStatus.mode}`)
+                navigate(`/daily/${modeStatus.game_type}/${modeStatus.mode}`, { replace: true })
               }}
               className="flex w-full items-center gap-3 rounded-xl border border-line-soft p-3 text-left transition-colors hover:bg-hover-tint"
             >

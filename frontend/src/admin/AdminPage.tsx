@@ -9,6 +9,7 @@ import { AdminUsersSection } from "./AdminUsersSection"
 import { AdminWorkersSection } from "./AdminWorkersSection"
 import { SettingAccordion } from "./SettingAccordion"
 import { ChevronLeftIcon } from "../games/shared/icons"
+import { useGoBack } from "../useGoBack"
 
 // Visual reference: the user's own Immich instance's /admin/system-settings (immich-admin-front.png/
 // .htm, plus basic.png where they relabeled one of Immich's own setting cards to show exactly this
@@ -17,6 +18,7 @@ import { ChevronLeftIcon } from "../games/shared/icons"
 // categories are both accordions on this one page, matching what the user asked for directly.
 export function AdminPage() {
   const { t } = useTranslation()
+  const goBack = useGoBack("/")
   const { user } = useAuth()
 
   // No "logged in?" check here - RequireAuth (App.tsx) already guarantees a
@@ -26,11 +28,16 @@ export function AdminPage() {
   if (!user.is_admin) return <Navigate to="/" replace />
 
   return (
-    <div className="min-h-screen bg-app-bg">
+    <div className="min-h-dvh bg-app-bg">
       <header className="sticky top-0 z-10 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center px-6 md:px-10">
           <Link
             to="/"
+            // Steps back instead of pushing "/" again, but keeps the real href (open in new tab).
+            onClick={(e) => {
+              e.preventDefault()
+              goBack()
+            }}
             className="flex items-center gap-2 rounded-full py-2 pr-3 pl-2 text-sm font-semibold text-body transition-colors hover:bg-hover-tint"
           >
             <ChevronLeftIcon className="block shrink-0" />

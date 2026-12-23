@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from "react"
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -12,6 +13,7 @@ import {
 import type { Tick } from "./rulerMath"
 import { dayIndexFromIso, isoFromDayIndex, todayDayIndex } from "./timeMath"
 import { MinusIcon, PlusIcon } from "../shared/icons"
+import { prefersReducedMotion } from "../../motion"
 
 // Zoom is expressed as pixels-per-day, the direct analog of MapPicker.tsx's MapLibre zoom level -
 // same "zoom anchored under the cursor/pinch midpoint" UX principle, implemented by hand here since
@@ -30,6 +32,8 @@ const REVEAL_ANIMATION_MS = 500
 // than a single wheel tick on purpose - a button press is a deliberate, discrete action (not a
 // continuous gesture the player can just keep doing), so it should visibly move the needle.
 const ZOOM_BUTTON_FACTOR = 2.5
+// How close to the ruler's edge a keyboard-moved pick may get before the view recenters on it.
+const KEYBOARD_EDGE_PX = 40
 // Short and snappy - long enough that the jump reads as a move rather than a cut, short enough that
 // mashing the button repeatedly doesn't feel laggy.
 const ZOOM_BUTTON_ANIMATION_MS = 220
@@ -44,14 +48,21 @@ const ACTUAL_MARKER_COLOR = "var(--color-reveal-actual)"
 
 // The ruler is a full-width bar pinned to the bottom of the screen. Its height and the two derived
 // bottom offsets live here together so a height change is a single edit, not a hunt across files.
-const RULER_HEIGHT_CLASS = "h-28 md:h-36"
-// Exactly the ruler's own height (112/144px) - for anything that must stop flush against its top
-// edge, with no gap (the asset photo wrapper: a gap there would show bare `--color-app-bg` through
-// a sliver between the photo and the ruler instead of the photo running right up to it).
-export const RULER_BOTTOM_CLASS = "bottom-28 md:bottom-36"
+// Each also adds the device's bottom safe area (the iPhone home indicator; 0 elsewhere): the bar
+// grows by it, filled by a surface-colored bottom border - a border rather than padding, since the
+// ticks/markers are absolutely positioned against the padding box and would ignore padding.
+const RULER_HEIGHT_CLASS =
+  "h-[calc(7rem_+_env(safe-area-inset-bottom))] md:h-[calc(9rem_+_env(safe-area-inset-bottom))] border-b-[length:env(safe-area-inset-bottom)] border-b-surface"
+// Exactly the ruler's own height (112/144px + safe area) - for anything that must stop flush
+// against its top edge, with no gap (the asset photo wrapper: a gap there would show bare
+// `--color-app-bg` through a sliver between the photo and the ruler instead of the photo running
+// right up to it).
+export const RULER_BOTTOM_CLASS =
+  "bottom-[calc(7rem_+_env(safe-area-inset-bottom))] md:bottom-[calc(9rem_+_env(safe-area-inset-bottom))]"
 // Ruler height + a 12px breathing gap - for floating controls that sit just above the ruler
 // (DateguessrGame's confirm button / result card), which do want visible space between them and it.
-export const ABOVE_RULER_BOTTOM_CLASS = "bottom-[124px] md:bottom-[156px]"
+export const ABOVE_RULER_BOTTOM_CLASS =
+  "bottom-[calc(124px_+_env(safe-area-inset-bottom))] md:bottom-[calc(156px_+_env(safe-area-inset-bottom))]"
 
 interface TimelineRulerProps {
   selected: string | null // ISO date (yyyy-mm-dd)
@@ -76,6 +87,7 @@ export function TimelineRuler({
   showZoomControls = true,
 }: TimelineRulerProps) {
   const { t, i18n } = useTranslation()
+  const reduceMotion = prefersReducedMotion()
   const containerRef = useRef<HTMLDivElement>(null)
 
   const [containerWidth, setContainerWidth] = useState(() =>
@@ -88,6 +100,15 @@ export function TimelineRuler({
     centerDayIndex: todayDayIndex(),
   }))
   const { pxPerDay, centerDayIndex } = viewport
+  // A cleared reveal means a new round: back to the starting zoom around today, rather than
+  // zoomed in on the last answer.
+  const [prevActual, setPrevActual] = useState(actual)
+  if (actual !== prevActual) {
+    setPrevActual(actual)
+    if (actual === null) {
+      setViewport({ pxPerDay: DEFAULT_PX_PER_DAY, centerDayIndex: todayDayIndex() })
+    }
+  }
   // Read by the wheel handler below, which can fire several times between two renders (a trackpad
   // easily does): each event has to build on the previous one's result, not on the render-time
   // value all of them would otherwise share. The handler writes it straight away; every render
@@ -195,7 +216,7 @@ export function TimelineRuler({
 
     cancelRevealAnimation()
     function step(now: number) {
-      const t = clamp((now - startTime) / REVEAL_ANIMATION_MS, 0, 1)
+      const t = reduceMotion ? 1 : clamp((now - startTime) / REVEAL_ANIMATION_MS, 0, 1)
       const eased = easeOutCubic(t)
       setViewport({
         pxPerDay: startPxPerDay + (targetPxPerDay - startPxPerDay) * eased,
@@ -242,7 +263,7 @@ export function TimelineRuler({
 
     cancelZoomAnimation()
     function step(now: number) {
-      const t = clamp((now - startTime) / ZOOM_BUTTON_ANIMATION_MS, 0, 1)
+      const t = reduceMotion ? 1 : clamp((now - startTime) / ZOOM_BUTTON_ANIMATION_MS, 0, 1)
       const eased = easeOutCubic(t)
       setViewport({
         pxPerDay: startPxPerDay + (targetPxPerDay - startPxPerDay) * eased,
@@ -331,12 +352,58 @@ export function TimelineRuler({
   const selectedDayIndex = selected ? dayIndexFromIso(selected) : null
   const actualDayIndex = actual ? dayIndexFromIso(actual) : null
 
+  // Keyboard equivalent of tapping/zooming the ruler (it's a slider to assistive tech): arrows move
+  // the pick a day (Shift: a year), Page Up/Down a month, +/- zoom like the buttons. The view
+  // follows the pick once it would leave the visible strip.
+  function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (disabled) return
+    if (e.key === "+" || e.key === "=") {
+      e.preventDefault()
+      zoomBy(ZOOM_BUTTON_FACTOR)
+      return
+    }
+    if (e.key === "-") {
+      e.preventDefault()
+      zoomBy(1 / ZOOM_BUTTON_FACTOR)
+      return
+    }
+    const step =
+      e.key === "ArrowRight"
+        ? 1
+        : e.key === "ArrowLeft"
+          ? -1
+          : e.key === "PageUp"
+            ? 30
+            : e.key === "PageDown"
+              ? -30
+              : 0
+    if (step === 0) return
+    e.preventDefault()
+    const from = selectedDayIndex ?? Math.round(centerDayIndex)
+    const next = from + (e.shiftKey && Math.abs(step) === 1 ? step * 365 : step)
+    onSelectedChange(isoFromDayIndex(next))
+    const x = dayIndexToX(next)
+    if (x < KEYBOARD_EDGE_PX || x > containerWidth - KEYBOARD_EDGE_PX) {
+      cancelZoomAnimation()
+      setViewport((v) => ({ ...v, centerDayIndex: next }))
+    }
+  }
+
   return (
     <>
       <div
         ref={containerRef}
         {...gesture}
-        className={`fixed bottom-0 left-0 right-0 z-20 ${RULER_HEIGHT_CLASS} touch-none overflow-hidden border-t border-line bg-surface shadow-card select-none`}
+        // A native <input type="range"> can't draw an open-ended, zoomable ruler of dates.
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+        role="slider"
+        tabIndex={disabled ? -1 : 0}
+        aria-label={t("dateguessr.rulerLabel")}
+        aria-valuenow={selectedDayIndex ?? Math.round(centerDayIndex)}
+        aria-valuetext={selectedDateLabel ?? t("dateguessr.noDateSelected")}
+        aria-disabled={disabled || undefined}
+        onKeyDown={handleKeyDown}
+        className={`fixed bottom-0 left-0 right-0 z-20 ${RULER_HEIGHT_CLASS} touch-none overflow-hidden border-t border-line bg-surface shadow-card select-none focus-visible:outline-offset-[-2px]`}
       >
         <div className="relative h-full w-full">
           {selectedDateLabel && (
@@ -413,9 +480,7 @@ export function TimelineRuler({
         // button's own ABOVE_RULER_BOTTOM_CLASS positioning (DateguessrGame.tsx) but on the right
         // instead of the left, and sized like AssetCarousel's arrow buttons (h-11 w-11 - a real
         // touch target, not a scaled-down desktop control).
-        <div
-          className={`fixed ${ABOVE_RULER_BOTTOM_CLASS} right-[18px] z-30 flex gap-2 md:right-10`}
-        >
+        <div className={`fixed ${ABOVE_RULER_BOTTOM_CLASS} edge-right z-30 flex gap-2`}>
           <button
             type="button"
             onClick={() => zoomBy(1 / ZOOM_BUTTON_FACTOR)}

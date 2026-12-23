@@ -109,8 +109,11 @@ export function MoreOrLessGame({ daily = false }: GameComponentProps) {
     startGame,
     resumeGame,
     backToIdle,
+    newRecord,
+    failure,
     markDailyFinished,
     markRecordBeaten,
+    fail,
     isCurrent,
     guarded,
   } = useGameSession({ gameType: GAME_TYPE, mode, daily, applyGame, hydrateFinishedDaily })
@@ -177,8 +180,8 @@ export function MoreOrLessGame({ daily = false }: GameComponentProps) {
               ? { kind: "count", value: result.answered_round.candidate_value as number }
               : { kind: "date", value: result.answered_round.candidate_value as string },
         })
-      } catch {
-        if (isCurrent(token)) setScreen("error")
+      } catch (err) {
+        if (isCurrent(token)) fail(err)
       } finally {
         dispatch({ type: "guessSettled" })
       }
@@ -207,7 +210,16 @@ export function MoreOrLessGame({ daily = false }: GameComponentProps) {
   if (screen !== "playing" || (daily && hasCurrentGame === null)) {
     return (
       <SessionScreens
-        session={{ screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle }}
+        session={{
+          screen,
+          busy,
+          hasCurrentGame,
+          startGame,
+          resumeGame,
+          backToIdle,
+          newRecord,
+          failure,
+        }}
         daily={daily}
         description={t(config.descriptionKey)}
         score={game?.score ?? 0}

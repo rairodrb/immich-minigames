@@ -1,16 +1,22 @@
+import { useQuery } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
 
-import { getGame } from "../../api/games"
+import type { FailureKind } from "../../api/errors"
+import { getGame, getGameRecords } from "../../api/games"
+import { queryKeys } from "../../api/queryClient"
 import { useCatalogEntry } from "../catalog"
 import { BackButton } from "./BackButton"
 import { Button } from "./Button"
 import { buildDailyShareMessage } from "./dailyShareText"
 import { ShareModal } from "./ShareModal"
+import { shareNatively } from "./nativeShare"
 import { TipBadge } from "./TipBadge"
 import { canInstallApp, pickTip } from "./tips"
+import { useGoBack } from "../../useGoBack"
+import { LoadingScreen } from "./LoadingScreen"
 
 // Every game is rendered under /:gameType/:mode (menu/GameRoute.tsx) or /daily/:gameType/:mode
 // (menu/DailyGameRoute.tsx), so these screens read the route directly - for the leaderboard link
@@ -51,8 +57,21 @@ interface IdleScreenProps {
   onContinue?: () => void
   // Daily games have no "Nuevo juego" concept (one attempt only) - hides that secondary action
   // even when hasCurrentGame is true, leaving just "Continuar". Every normal game keeps the
-  // default (true).
+  // default (true). Also shows the player's best score for the mode (a daily score isn't
+  // comparable to normal play, so dailies have none).
   allowNewGame?: boolean
+}
+
+// The player's best score for the route's mode - the same "game-records" query the main menu's
+// badges read, so it's usually already cached. Loading it here also means the cache is there for
+// useGameSession's markRecordBeaten to compare against when this game ends.
+function useBestScore(enabled: boolean): number | undefined {
+  const entry = useCatalogEntry()
+  const { data } = useQuery({ queryKey: queryKeys.gameRecords, queryFn: getGameRecords, enabled })
+  if (!entry) return undefined
+  return data?.records.find(
+    (r) => r.game_type === entry.game.gameType && r.mode === entry.mode.mode,
+  )?.best_score
 }
 
 export function IdleScreen({
@@ -73,6 +92,7 @@ export function IdleScreen({
   const checking = hasCurrentGame === null
   // Which play button started the request `busy` is tracking, so only that one shows the spinner.
   const [clicked, setClicked] = useState<"start" | "continue" | null>(null)
+  const bestScore = useBestScore(allowNewGame)
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-app-bg px-6 text-center">
       <BackButton label={t("common.back")} onClick={onBack} />
@@ -86,6 +106,11 @@ export function IdleScreen({
         </h2>
       </div>
       <p className="max-w-md text-muted">{description}</p>
+      {allowNewGame && bestScore !== undefined && (
+        <p className="rounded-full bg-badge-bg px-4 py-1.5 text-sm font-semibold text-badge-label">
+          {t("common.bestScore", { score: bestScore })}
+        </p>
+      )}
       <div className="flex flex-col items-stretch gap-3">
         {canContinue && (
           <Button
@@ -127,14 +152,25 @@ interface ErrorScreenProps {
   onRetry: () => void
   onBack: () => void
   busy: boolean
+  // Why it failed, when known - picks a more specific message than "something went wrong".
+  failure?: FailureKind | null
 }
 
-export function ErrorScreen({ onRetry, onBack, busy }: ErrorScreenProps) {
+const FAILURE_MESSAGE_KEY: Record<FailureKind, string> = {
+  offline: "common.error.offline",
+  unreachable: "common.connectionError.message",
+  rate_limited: "apiErrors.rate_limited",
+  server: "common.error.message",
+}
+
+export function ErrorScreen({ onRetry, onBack, busy, failure }: ErrorScreenProps) {
   const { t } = useTranslation()
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-app-bg px-6 text-center">
       <BackButton label={t("common.back")} onClick={onBack} />
-      <p className="text-body">{t("common.error.message")}</p>
+      <p className="max-w-md text-body">
+        {t(failure ? FAILURE_MESSAGE_KEY[failure] : "common.error.message")}
+      </p>
       <Button variant="primary" className="px-6 py-3" onClick={onRetry} disabled={busy}>
         {t("common.error.retry")}
       </Button>
@@ -158,6 +194,8 @@ interface FinishedScreenProps {
   gameId?: string
   // A daily: no replay (one attempt only), and a "Compartir" button instead.
   daily?: boolean
+  // This game beat the player's previous best for the mode.
+  newRecord?: boolean
 }
 
 export function FinishedScreen({
@@ -169,6 +207,7 @@ export function FinishedScreen({
   children,
   gameId,
   daily = false,
+  newRecord = false,
 }: FinishedScreenProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -200,7 +239,8 @@ export function FinishedScreen({
       const link = `${window.location.origin}/daily/${gameType}/${mode}`
       const gameTitle = entry ? t(entry.game.gameTitleKey) : ""
       const modeTitle = entry ? t(entry.mode.modeTitleKey) : ""
-      setShareText(buildDailyShareMessage(t, g, gameTitle, modeTitle, link))
+      const text = buildDailyShareMessage(t, g, gameTitle, modeTitle, link)
+      if (!(await shareNatively(text))) setShareText(text)
     } catch {
       setShareError(true)
     } finally {
@@ -214,6 +254,11 @@ export function FinishedScreen({
       <h1 className="text-3xl font-bold text-ink">{title ?? t("common.finished.title")}</h1>
       {children}
       <p className="text-xl text-muted">{t("common.finished.finalScore", { score })}</p>
+      {newRecord && (
+        <p className="rounded-full bg-badge-bg px-4 py-1.5 text-sm font-bold text-badge-value">
+          {t("common.finished.newRecord")}
+        </p>
+      )}
       <div className="flex flex-col items-stretch gap-3">
         {!daily && (
           <Button
@@ -268,6 +313,8 @@ interface SessionState {
   startGame: () => void
   resumeGame: () => void
   backToIdle: () => void
+  newRecord: boolean
+  failure: FailureKind | null
 }
 
 interface SessionScreensProps {
@@ -294,16 +341,16 @@ export function SessionScreens({
   finishedTitle,
   finishedChildren,
 }: SessionScreensProps) {
-  const navigate = useNavigate()
-  const backToMenu = () => navigate("/")
-  const { screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle } = session
+  const backToMenu = useGoBack("/")
+  const { screen, busy, hasCurrentGame, startGame, resumeGame, backToIdle, newRecord, failure } =
+    session
 
   // hasCurrentGame stays null until the daily status check resolves - this avoids a beat of the
   // idle/start screen before the screen flips to "finished".
-  if (daily && hasCurrentGame === null) return <div className="min-h-dvh bg-app-bg" />
+  if (daily && hasCurrentGame === null) return <LoadingScreen />
 
   if (screen === "error")
-    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} />
+    return <ErrorScreen onRetry={backToIdle} onBack={backToMenu} busy={busy} failure={failure} />
 
   if (screen === "finished") {
     return (
@@ -315,6 +362,7 @@ export function SessionScreens({
         title={finishedTitle}
         gameId={gameId}
         daily={daily}
+        newRecord={newRecord}
       >
         {finishedChildren}
       </FinishedScreen>

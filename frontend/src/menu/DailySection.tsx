@@ -9,6 +9,7 @@ import { queryKeys } from "../api/queryClient"
 import type { DailyModeStatusOut } from "../api/types/daily"
 import { findCatalogMode, GAME_CATALOG } from "../games/catalog"
 import { ShareModal } from "../games/shared/ShareModal"
+import { shareNatively } from "../games/shared/nativeShare"
 import { Spinner } from "../games/shared/Spinner"
 import { isCollapsed, setCollapsed } from "./collapsedSections"
 import { buildShareAllText, dailyShareLink } from "./dailyShareAll"
@@ -116,7 +117,8 @@ export function DailySection() {
     setShareBusy(true)
     setShareFailed(false)
     try {
-      setShareText(await buildShareAllText(t, status, dailyShareLink()))
+      const text = await buildShareAllText(t, status, dailyShareLink())
+      if (!(await shareNatively(text))) setShareText(text)
     } catch {
       setShareFailed(true)
     } finally {

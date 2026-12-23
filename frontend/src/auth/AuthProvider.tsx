@@ -24,10 +24,10 @@ import type {
   UpdateProfileIn,
   User,
 } from "../api/types/auth"
-import { AppSplash } from "./AppSplash"
 import { AuthContext } from "./authContext"
 import { ConnectionErrorScreen } from "./ConnectionErrorScreen"
 import { isNoSessionError } from "./sessionError"
+import { LoadingScreen } from "../games/shared/LoadingScreen"
 
 // "unreachable": the startup session check got no usable answer (network down, backend restarting,
 // a 5xx from the proxy) - distinct from "no session", which is a real answer.
@@ -167,7 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }}
     >
       {sessionCheck === "loading" ? (
-        <AppSplash />
+        <LoadingScreen />
       ) : sessionCheck === "unreachable" ? (
         <ConnectionErrorScreen onRetry={retrySessionCheck} />
       ) : (

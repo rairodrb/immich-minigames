@@ -20,6 +20,12 @@ function scoreColor(scoreDelta: number, maxScore: number): string {
   return "🟥"
 }
 
+// The header's day in the reader's locale, or nothing for a game with no challenge date (rather
+// than inventing one).
+function shareDate(t: TFunction, iso: string | null | undefined): string {
+  return iso ? t("daily.share.date", { date: new Date(iso) }) : ""
+}
+
 function assetRoundsBody(
   t: TFunction,
   rounds: (GeoguessrRoundOut | DateguessrRoundOut)[],
@@ -59,10 +65,10 @@ export function buildDailyShareBody(t: TFunction, game: GameOut): string {
       return assetRoundsBody(
         t,
         game.rounds as GeoguessrRoundOut[],
-        (round) =>
-          t("daily.share.km", {
-            value: (round as GeoguessrRoundOut).distance_km?.toFixed(1) ?? "?",
-          }),
+        (round) => {
+          const km = (round as GeoguessrRoundOut).distance_km
+          return km == null ? t("daily.share.kmUnknown") : t("daily.share.km", { value: km })
+        },
         game.score,
       )
 
@@ -113,7 +119,7 @@ export function buildDailyShareMessage(
 ): string {
   const header = t("daily.share.header", {
     game: `${gameTitle} - ${modeTitle}`,
-    date: game.daily_challenge_date ?? "",
+    date: shareDate(t, game.daily_challenge_date),
   })
   return `${header}\n${buildDailyShareBody(t, game)}\n${link}`
 }
@@ -165,8 +171,9 @@ export function buildDailyShareAllMessage(
   entries: { gameTitle: string; modeTitle: string; game: GameOut }[],
   link: string,
 ): string {
-  const date = entries[0]?.game.daily_challenge_date ?? ""
-  const header = t("daily.share.allHeader", { date })
+  const header = t("daily.share.allHeader", {
+    date: shareDate(t, entries[0]?.game.daily_challenge_date),
+  })
   const lines = entries.map(
     ({ gameTitle, modeTitle, game }) =>
       `${gameTitle} - ${modeTitle}: ${buildDailyShareOneLiner(t, game)}`,
