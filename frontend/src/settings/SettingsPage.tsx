@@ -102,15 +102,14 @@ export function SettingCard({ label, children }: { label: string; children: Reac
   )
 }
 
-// Standalone settings page - language/theme controls live here rather than in
-// menu/UserMenu.tsx's popover, which just links to this page. Same page shell as
+// Reached from the profile's gear button (auth/ProfilePage.tsx). Same page shell as
 // admin/AdminPage.tsx (sticky header + back link, max-w-3xl main) so it reads as a peer page.
 export function SettingsPage() {
   const { t } = useTranslation()
   const goBack = useGoBack("/")
 
   return (
-    <div className="min-h-dvh bg-app-bg">
+    <div className="min-h-page bg-app-bg">
       <header className="sticky top-0 z-10 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center px-6 md:px-10">
           <Link

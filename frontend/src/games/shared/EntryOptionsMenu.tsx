@@ -19,8 +19,7 @@ const POPOVER_WIDTH_PX = 192 // w-48
 const POPOVER_GAP_PX = 8
 
 // "..." trigger + popover for a compact row's per-entity actions - "Ver en Immich" and "Reportar".
-// Same open/outside-click/Escape mechanics as menu/UserMenu.tsx's account popover, generalized to
-// arbitrary row content instead of that component's fixed account/language/theme rows.
+// Takes arbitrary row content; open/outside-click/Escape come from useDismissable.
 //
 // The popover itself is positioned as `fixed`, computed from the trigger's own screen position,
 // rather than `absolute` relative to this wrapper - this can open from inside a horizontally-

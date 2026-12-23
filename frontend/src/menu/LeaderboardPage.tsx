@@ -62,7 +62,7 @@ export function LeaderboardPage() {
   ]
 
   return (
-    <div className="flex min-h-dvh flex-col items-center gap-6 bg-app-bg px-6 py-10">
+    <div className="flex min-h-page flex-col items-center gap-6 bg-app-bg px-6 py-10">
       <BackButton label={t("common.back")} onClick={goBack} />
 
       <div className="mt-14 w-full max-w-xs md:mt-0">

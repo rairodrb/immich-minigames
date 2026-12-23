@@ -158,10 +158,37 @@ body {
 }
 
 /*
+ * The space menu/NavLayout.tsx's navigation takes: a bottom bar on phones, an icon rail from `md:`
+ * and a full sidebar from `lg:`. Everything that has to clear it reads these two variables (unset
+ * outside that layout, where games use the whole screen), so a size changes only here. The safe
+ * area is added separately wherever they're used.
+ */
+@utility nav-shell {
+  --nav-left: 0px;
+  --nav-bottom: 4rem;
+  padding-left: calc(var(--nav-left) + env(safe-area-inset-left));
+  padding-bottom: calc(var(--nav-bottom) + env(safe-area-inset-bottom));
+  @media (width >= 48rem) {
+    --nav-left: 5.5rem;
+    --nav-bottom: 0px;
+  }
+  @media (width >= 64rem) {
+    --nav-left: 14rem;
+  }
+}
+/* A page's full height: the viewport, minus the bottom bar when there is one. */
+@utility min-h-page {
+  min-height: 100dvh;
+  .nav-shell & {
+    min-height: calc(100dvh - var(--nav-bottom) - env(safe-area-inset-bottom));
+  }
+}
+
+/*
  * How far the floating game controls (back button, score, confirm, map...) sit from the screen
  * edge: 18px on phones, 28px (top/bottom) and 40px (sides) from `md:` up - plus the device's safe
  * area, so on an iPhone they clear the notch and the home indicator. The insets are 0 everywhere
- * else, which leaves the plain distances.
+ * else, which leaves the plain distances. Inside menu/NavLayout.tsx they also clear its navigation.
  */
 @utility edge-top {
   top: calc(18px + env(safe-area-inset-top));
@@ -170,15 +197,15 @@ body {
   }
 }
 @utility edge-bottom {
-  bottom: calc(18px + env(safe-area-inset-bottom));
+  bottom: calc(18px + env(safe-area-inset-bottom) + var(--nav-bottom, 0px));
   @media (width >= 48rem) {
-    bottom: calc(1.75rem + env(safe-area-inset-bottom));
+    bottom: calc(1.75rem + env(safe-area-inset-bottom) + var(--nav-bottom, 0px));
   }
 }
 @utility edge-left {
-  left: calc(18px + env(safe-area-inset-left));
+  left: calc(18px + env(safe-area-inset-left) + var(--nav-left, 0px));
   @media (width >= 48rem) {
-    left: calc(2.5rem + env(safe-area-inset-left));
+    left: calc(2.5rem + env(safe-area-inset-left) + var(--nav-left, 0px));
   }
 }
 @utility edge-right {

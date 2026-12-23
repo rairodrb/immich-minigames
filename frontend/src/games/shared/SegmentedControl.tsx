@@ -1,6 +1,5 @@
-// Generic 3(ish)-way pill toggle - originally local to menu/UserMenu.tsx (language/theme
-// selectors), extracted here once the leaderboard's daily/weekly/historic toggle
-// (menu/LeaderboardPage.tsx) needed the exact same control.
+// Generic 3(ish)-way pill toggle - the theme selector (settings/SettingsPage.tsx), the
+// leaderboard's daily/weekly/historic toggle (menu/LeaderboardPage.tsx)...
 //
 // `size` defaults to the original compact "sm" (leaderboard toggle, still 100% of existing
 // callers); "lg" is settings/SettingsPage.tsx's theme picker, sized to a touch-friendly ~44px

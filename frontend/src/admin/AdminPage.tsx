@@ -28,7 +28,7 @@ export function AdminPage() {
   if (!user.is_admin) return <Navigate to="/" replace />
 
   return (
-    <div className="min-h-dvh bg-app-bg">
+    <div className="min-h-page bg-app-bg">
       <header className="sticky top-0 z-10 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center px-6 md:px-10">
           <Link

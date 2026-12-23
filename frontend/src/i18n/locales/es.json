@@ -2,10 +2,9 @@
   "appHeader": {
     "title": "immich-minigames"
   },
-  "userMenu": {
-    "trigger": "Menú de cuenta",
-    "settings": "Ajustes",
-    "adminPanel": "Admin"
+  "nav": {
+    "label": "Navegación principal",
+    "games": "Juegos"
   },
   "settings": {
     "title": "Ajustes",
@@ -356,6 +355,7 @@
       "save": "Guardar cambios",
       "saved": "Perfil actualizado",
       "viewGames": "Ver juegos",
+      "adminPanel": "Panel de admin",
       "resetPassword": "Restablecer contraseña",
       "changePassword": {
         "title": "Cambiar contraseña",

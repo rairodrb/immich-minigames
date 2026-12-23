@@ -15,7 +15,7 @@ export function LoadingScreen() {
     return () => clearTimeout(timer)
   }, [])
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-app-bg" aria-busy="true">
+    <div className="flex min-h-page items-center justify-center bg-app-bg" aria-busy="true">
       {showSpinner && <Spinner className="h-10 w-10" />}
     </div>
   )

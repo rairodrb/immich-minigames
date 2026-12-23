@@ -1,7 +1,7 @@
 import { personThumbnailUrl } from "../api/games"
 import { useQueuedThumbnail } from "../games/shared/thumbnailQueue"
 
-// Same thumbnail-queue convention as menu/UserMenu.tsx's SkinAvatar / games/shared/
+// Same thumbnail-queue convention as menu/NavLayout.tsx's SkinIcon / games/shared/
 // PersonAvatar.tsx (retries with backoff instead of giving up on the first error), just sized as
 // a page hero avatar instead of a small circle. Shared by ProfilePage.tsx (read-only) and
 // EditProfilePage.tsx (live preview while picking a skin).

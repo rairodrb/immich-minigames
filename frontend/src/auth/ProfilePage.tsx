@@ -1,9 +1,10 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 
 import { apiErrorMessage } from "../api/errors"
 import { Button } from "../games/shared/Button"
+import { GearIcon } from "../games/shared/icons"
 import { AuthCard } from "./AuthCard"
 import { ProfileAvatar, ProfileAvatarPlaceholder } from "./ProfileAvatar"
 import { RecentGamesModal } from "./RecentGamesModal"
@@ -48,6 +49,14 @@ export function ProfilePage() {
 
   return (
     <AuthCard title={t("auth.profile.title")} backLabel={t("common.back")} onBack={goBack}>
+      <Link
+        to="/settings"
+        aria-label={t("settings.title")}
+        title={t("settings.title")}
+        className="fixed edge-top edge-right z-30 flex h-11 w-11 items-center justify-center rounded-full border border-line-strong bg-surface text-body shadow-card transition-colors hover:bg-hover-tint"
+      >
+        <GearIcon size={20} strokeWidth={2} />
+      </Link>
       <div className="mb-6 flex justify-center">
         {user.skin_person_id ? (
           <ProfileAvatar key={user.skin_person_id} personId={user.skin_person_id} />
@@ -96,6 +105,15 @@ export function ProfilePage() {
       >
         {t("auth.profile.viewGames")}
       </Button>
+      {user.is_admin && (
+        <Button
+          variant="secondary"
+          className="mt-3 w-full py-2.5"
+          onClick={() => navigate("/admin")}
+        >
+          {t("auth.profile.adminPanel")}
+        </Button>
+      )}
       <Button
         variant="secondary"
         className="mt-3 w-full py-2.5"

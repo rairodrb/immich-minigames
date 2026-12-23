@@ -19,6 +19,7 @@ import { GameRoute } from "./menu/GameRoute"
 import { OfflineBanner } from "./games/shared/OfflineBanner"
 import { lazyNamed } from "./lazyNamed"
 import { MainMenu } from "./menu/MainMenu"
+import { NavLayout } from "./menu/NavLayout"
 import { useApplyUpdateOnNavigate } from "./pwa/useApplyUpdateOnNavigate"
 import { RouteErrorBoundary, RootRouteError } from "./RouteErrorBoundary"
 import { ThemeProvider } from "./theme/ThemeProvider"
@@ -72,16 +73,18 @@ const router = createBrowserRouter(
           once logged in, redirects to /login otherwise) rather than wrapping each element
           individually. */}
       <Route element={<RequireAuth />}>
-        <Route path="/" element={<MainMenu />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/profile/edit" element={<EditProfilePage />} />
-        <Route path="/profile/password" element={<ChangePasswordPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/admin" element={<AdminPage />} />
-        <Route path="/admin/reports" element={<AdminReportsPage />} />
-        <Route path="/:gameType/:mode/leaderboard" element={<LeaderboardPage />} />
+        <Route element={<NavLayout />}>
+          <Route path="/" element={<MainMenu />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile/edit" element={<EditProfilePage />} />
+          <Route path="/profile/password" element={<ChangePasswordPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin/reports" element={<AdminReportsPage />} />
+          <Route path="/:gameType/:mode/leaderboard" element={<LeaderboardPage />} />
+          <Route path="/daily/:gameType/:mode/leaderboard" element={<DailyLeaderboardPage />} />
+        </Route>
         <Route path="/:gameType/:mode/game/:gameId/rounds" element={<RoundsPage />} />
-        <Route path="/daily/:gameType/:mode/leaderboard" element={<DailyLeaderboardPage />} />
         <Route path="/daily/:gameType/:mode" element={<DailyGameRoute />} />
         <Route path="/:gameType/:mode" element={<GameRoute />} />
       </Route>

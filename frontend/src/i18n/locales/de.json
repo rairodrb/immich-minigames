@@ -2,10 +2,9 @@
   "appHeader": {
     "title": "immich-minigames"
   },
-  "userMenu": {
-    "trigger": "Kontomenü",
-    "settings": "Einstellungen",
-    "adminPanel": "Admin"
+  "nav": {
+    "label": "Hauptnavigation",
+    "games": "Spiele"
   },
   "settings": {
     "title": "Einstellungen",
@@ -356,6 +355,7 @@
       "save": "Änderungen speichern",
       "saved": "Profil aktualisiert",
       "viewGames": "Spiele anzeigen",
+      "adminPanel": "Admin-Bereich",
       "resetPassword": "Passwort zurücksetzen",
       "changePassword": {
         "title": "Passwort ändern",
