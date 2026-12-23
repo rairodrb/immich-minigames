@@ -23,6 +23,8 @@ export const queryKeys = {
   dailyStatus: ["daily-status"] as const,
   gameRecords: ["game-records"] as const,
   config: ["config"] as const,
+  notifications: ["notifications"] as const,
+  unreadNotifications: ["unread-notifications"] as const,
   adminGameSettings: ["admin", "game-settings"] as const,
   adminDailySettings: ["admin", "daily-settings"] as const,
   adminWorkers: ["admin", "workers"] as const,

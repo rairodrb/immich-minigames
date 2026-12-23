@@ -13,6 +13,7 @@ from observability.audit import audit
 from persistence.invites import InviteModel
 from persistence.notifications import (
     NotificationDeliveryModel,
+    NotificationModel,
     NotificationPreferencesModel,
     PushSubscriptionModel,
 )
@@ -20,7 +21,13 @@ from persistence.users import UserModel
 
 
 def delete_account(session: Session, user: UserModel) -> None:
-    for model in (PushSubscriptionModel, NotificationPreferencesModel, NotificationDeliveryModel, InviteModel):
+    for model in (
+        PushSubscriptionModel,
+        NotificationPreferencesModel,
+        NotificationDeliveryModel,
+        NotificationModel,
+        InviteModel,
+    ):
         session.execute(sa.delete(model).where(model.user_id == user.id))
 
     # Unique, and impossible to register or log in with: both forms reject a ":" (api/dto/auth.py).

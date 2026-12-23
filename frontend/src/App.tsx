@@ -35,6 +35,10 @@ const ChangePasswordPage = lazyNamed(
   "ChangePasswordPage",
 )
 const EditProfilePage = lazyNamed(() => import("./auth/EditProfilePage"), "EditProfilePage")
+const NotificationsPage = lazyNamed(
+  () => import("./notifications/NotificationsPage"),
+  "NotificationsPage",
+)
 const ProfilePage = lazyNamed(() => import("./auth/ProfilePage"), "ProfilePage")
 const RoundsPage = lazyNamed(() => import("./games/rounds/RoundsPage"), "RoundsPage")
 const SettingsPage = lazyNamed(() => import("./settings/SettingsPage"), "SettingsPage")
@@ -75,6 +79,7 @@ const router = createBrowserRouter(
       <Route element={<RequireAuth />}>
         <Route element={<NavLayout />}>
           <Route path="/" element={<MainMenu />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/profile/edit" element={<EditProfilePage />} />
           <Route path="/profile/password" element={<ChangePasswordPage />} />

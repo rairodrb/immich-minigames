@@ -4,11 +4,13 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, Outlet, useLocation } from "react-router-dom"
 
+import { usePushConfigured } from "../api/config"
 import { getDailyStatus } from "../api/daily"
 import { personThumbnailUrl } from "../api/games"
+import { getUnreadNotifications } from "../api/notifications"
 import { queryKeys } from "../api/queryClient"
 import { useAuth } from "../auth/useAuth"
-import { GamepadIcon, TrophyIcon, UserIcon } from "../games/shared/icons"
+import { BellIcon, GamepadIcon, TrophyIcon, UserIcon } from "../games/shared/icons"
 import { LoadingScreen } from "../games/shared/LoadingScreen"
 import { useQueuedThumbnail } from "../games/shared/thumbnailQueue"
 import { defaultLeaderboardHref, navSectionFor } from "./navItems"
@@ -23,6 +25,21 @@ function SkinIcon({ personId }: { personId: string }) {
   return <img src={url} alt="" className="h-6 w-6 rounded-full object-cover" />
 }
 
+function NotificationsIcon({ unread }: { unread: number }) {
+  const { t } = useTranslation()
+  return (
+    <span className="relative flex-none">
+      <BellIcon size={ICON_SIZE} strokeWidth={2} />
+      {unread > 0 && (
+        <span className="absolute -top-1.5 -right-2 min-w-4.5 rounded-full bg-danger px-1 text-center text-[11px] leading-4.5 font-bold text-white">
+          <span aria-hidden="true">{unread > 9 ? "9+" : unread}</span>
+          <span className="sr-only">{t("notifications.unread", { count: unread })}</span>
+        </span>
+      )}
+    </span>
+  )
+}
+
 interface NavItem {
   section: NavSection
   to: string
@@ -35,7 +52,7 @@ interface NavItem {
 // screens) sit outside this layout, since they use the whole screen and float controls at its edges.
 //
 // Its size lives in index.css's nav-shell. Two separate <nav>s because the order differs (Games goes
-// in the middle of the bar, first in the sidebar); only one is ever displayed.
+// towards the middle of the bar, first in the sidebar); only one is ever displayed.
 export function NavLayout() {
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -43,6 +60,14 @@ export function NavLayout() {
   const { data: dailyStatus } = useQuery({
     queryKey: queryKeys.dailyStatus,
     queryFn: getDailyStatus,
+  })
+  const pushConfigured = usePushConfigured()
+  const { data: unread } = useQuery({
+    queryKey: queryKeys.unreadNotifications,
+    queryFn: getUnreadNotifications,
+    enabled: pushConfigured,
+    // They arrive while the app sits in the background, so coming back to it is when to look.
+    refetchOnWindowFocus: true,
   })
   const active = navSectionFor(pathname)
 
@@ -58,6 +83,17 @@ export function NavLayout() {
     label: t("leaderboard.title"),
     icon: <TrophyIcon size={ICON_SIZE} strokeWidth={2} />,
   }
+  // No entry on a server that can't send any.
+  const notifications: NavItem[] = pushConfigured
+    ? [
+        {
+          section: "notifications",
+          to: "/notifications",
+          label: t("notifications.title"),
+          icon: <NotificationsIcon unread={unread?.count ?? 0} />,
+        },
+      ]
+    : []
   const profile: NavItem = {
     section: "profile",
     to: "/profile",
@@ -84,7 +120,7 @@ export function NavLayout() {
             {t("appHeader.title")}
           </span>
         </Link>
-        {[games, leaderboard, profile].map((item) => (
+        {[games, leaderboard, ...notifications, profile].map((item) => (
           <Link
             key={item.section}
             to={item.to}
@@ -109,7 +145,7 @@ export function NavLayout() {
         aria-label={t("nav.label")}
         className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        {[leaderboard, games, profile].map((item) => (
+        {[leaderboard, games, ...notifications, profile].map((item) => (
           <Link
             key={item.section}
             to={item.to}

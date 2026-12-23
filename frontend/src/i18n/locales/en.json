@@ -6,6 +6,36 @@
     "label": "Main navigation",
     "games": "Games"
   },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No notifications yet. You can turn them on in Settings.",
+    "new": "New",
+    "unread_one": "{{count}} unread",
+    "unread_other": "{{count}} unread",
+    "play": "Go to the games",
+    "dailyAvailable": {
+      "title": "New daily challenge",
+      "text": "That day's daily games were ready to play."
+    },
+    "dailyReminder": {
+      "title": "Daily reminder",
+      "text": "You still had daily games left to play."
+    },
+    "streakAtRisk": {
+      "title": "Streak at risk",
+      "text": "You were about to lose these streaks:"
+    },
+    "birthdays": {
+      "title": "Birthdays",
+      "age_one": "Turned {{count}}",
+      "age_other": "Turned {{count}}"
+    },
+    "albumAnniversary": {
+      "title": "On this day",
+      "years_one": "Started {{count}} year ago",
+      "years_other": "Started {{count}} years ago"
+    }
+  },
   "settings": {
     "title": "Settings",
     "account": "Account",

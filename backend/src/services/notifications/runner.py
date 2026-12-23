@@ -37,7 +37,12 @@ from sqlalchemy.orm import Session, sessionmaker
 import clock
 from config import Settings
 from persistence.games_repository import GameRepository
-from persistence.notifications import NotificationDeliveryModel, NotificationPreferencesModel, PushSubscriptionModel
+from persistence.notifications import (
+    NotificationDeliveryModel,
+    NotificationModel,
+    NotificationPreferencesModel,
+    PushSubscriptionModel,
+)
 from services.daily.settings import DailySettingsService
 from services.daily.status import get_daily_status
 from services.immich import ImmichService
@@ -53,6 +58,11 @@ _LOCK_KEY_TEXT = "notif-tick"
 # notification_deliveries exists purely for idempotency, not history - nothing ever reads a row
 # older than "today", so this just keeps the table from growing forever.
 _DELIVERY_RETENTION_DAYS = 30
+# How far back the Notifications page goes. Short enough (a few a day at most) that it can list
+# everything without paging.
+_HISTORY_RETENTION_DAYS = 60
+# Where tapping a notification lands, with its id as the fragment.
+_HISTORY_URL = "/notifications"
 
 
 def _seconds_until_midnight(now: datetime) -> int:
@@ -89,7 +99,9 @@ def _mark_delivered(session: Session, user_id: UUID, kind: str, today: date, *, 
     ambiguity: a skipped insert returns zero rows, a real one returns the row it inserted.
 
     A test run always sends and records nothing - recording it would "consume" the real
-    notification of that (possibly simulated) day."""
+    notification of that (possibly simulated) day.
+
+    Doesn't commit: _record_delivery does, together with the history row."""
     if test_run:
         return True
     stmt = (
@@ -98,9 +110,33 @@ def _mark_delivered(session: Session, user_id: UUID, kind: str, today: date, *, 
         .on_conflict_do_nothing(index_elements=["user_id", "kind", "day"])
         .returning(NotificationDeliveryModel.id)
     )
-    inserted_id = session.execute(stmt).scalar()
+    return session.execute(stmt).scalar() is not None
+
+
+def _record_delivery(
+    session: Session, user_id: UUID, kind: str, today: date, details: dict, *, test_run: bool
+) -> str | None:
+    """Marks the notification as delivered and adds it to the account's history, in one
+    transaction. Returns the URL the push should open, or None if it was already sent today."""
+    if not _mark_delivered(session, user_id, kind, today, test_run=test_run):
+        return None
+    if test_run:
+        return _HISTORY_URL
+    notification = NotificationModel(id=uuid4(), user_id=user_id, kind=kind, details=details)
+    url = f"{_HISTORY_URL}#{notification.id}"
+    session.add(notification)
     session.commit()
-    return inserted_id is not None
+    return url
+
+
+def _streaks_at_risk(unfinished_modes: list[tuple[str, str]], streaks: dict[tuple[str, str], int]) -> list[dict]:
+    """Every streak today's end would break, longest first - the push only has room for one."""
+    at_risk = [
+        {"game_type": game_type, "mode": mode, "streak": streaks[game_type, mode]}
+        for game_type, mode in unfinished_modes
+        if streaks[game_type, mode] > 0
+    ]
+    return sorted(at_risk, key=lambda s: s["streak"], reverse=True)
 
 
 def _process_daily(
@@ -143,7 +179,13 @@ def _process_daily(
             if decision.kind == "daily_reminder" and not want_reminder:
                 continue
 
-            if not _mark_delivered(session, user_id, decision.kind, today, test_run=only_user_id is not None):
+            details = (
+                {"streaks": _streaks_at_risk(unfinished_modes, user_streaks)}
+                if decision.kind == "daily_reminder"
+                else {}
+            )
+            url = _record_delivery(session, user_id, decision.kind, today, details, test_run=only_user_id is not None)
+            if url is None:
                 continue
 
             preferences = notification_service.get_preferences(user_id)
@@ -157,7 +199,7 @@ def _process_daily(
                 message = messages.daily_reminder_generic(preferences.language)
 
             notification_service.send_to_user(
-                user_id, title=message.title, body=message.body, url="/", tag=decision.kind, ttl=ttl
+                user_id, title=message.title, body=message.body, url=url, tag=decision.kind, ttl=ttl
             )
         except Exception:
             # Without the rollback a DB error would leave the session unusable and fail every
@@ -173,6 +215,7 @@ def _process_installation_wide(
     kind: str,
     preference_flag,
     build_message,
+    details: dict,
     only_user_id: UUID | None,
 ) -> None:
     """Shared shape for birthdays and album_anniversary - both compute one piece of content ONCE
@@ -185,21 +228,24 @@ def _process_installation_wide(
     ttl = _seconds_until_midnight(now)
     for user_id in user_ids:
         try:
-            if not _mark_delivered(session, user_id, kind, today, test_run=only_user_id is not None):
+            url = _record_delivery(session, user_id, kind, today, details, test_run=only_user_id is not None)
+            if url is None:
                 continue
             preferences = notification_service.get_preferences(user_id)
             message = build_message(preferences.language)
             notification_service.send_to_user(
-                user_id, title=message.title, body=message.body, url="/", tag=kind, ttl=ttl
+                user_id, title=message.title, body=message.body, url=url, tag=kind, ttl=ttl
             )
         except Exception:
             session.rollback()
             logger.exception("%s notification failed for user %s", kind, user_id)
 
 
-def _prune_old_deliveries(session: Session, today: date) -> None:
+def _prune_old_rows(session: Session, today: date) -> None:
     cutoff = today - timedelta(days=_DELIVERY_RETENTION_DAYS)
     session.execute(delete(NotificationDeliveryModel).where(NotificationDeliveryModel.day < cutoff))
+    history_start = clock.start_of_day(today - timedelta(days=_HISTORY_RETENTION_DAYS))
+    session.execute(delete(NotificationModel).where(NotificationModel.created_at < history_start))
     session.commit()
 
 
@@ -242,6 +288,7 @@ def run_tick(
                 "birthdays",
                 NotificationPreferencesModel.birthdays,
                 lambda language: messages.birthdays(language, entries),
+                {"people": [{"person_id": str(e.person_id), "name": e.name, "age": e.age} for e in entries]},
                 only_user_id,
             )
 
@@ -255,11 +302,16 @@ def run_tick(
                 "album_anniversary",
                 NotificationPreferencesModel.album_anniversary,
                 lambda language: messages.album_anniversary(language, album_entries),
+                {
+                    "albums": [
+                        {"album_id": str(e.album_id), "name": e.name, "years_ago": e.years_ago} for e in album_entries
+                    ]
+                },
                 only_user_id,
             )
 
     if only_user_id is None:
-        _prune_old_deliveries(session, today)
+        _prune_old_rows(session, today)
 
 
 def _locked_tick(

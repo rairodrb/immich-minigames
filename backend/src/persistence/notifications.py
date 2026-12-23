@@ -1,14 +1,15 @@
 """
 Own persistence layer for Web Push notifications - devices subscribed to push, one row of
-per-account preferences, and a log of what's already been sent (services/notifications/runner.py's
-idempotency check). Shares this app's own database/Base with users.py/games.py
-(persistence/base.py). Tables created by migration 0015.
+per-account preferences, a log of what's already been sent (services/notifications/runner.py's
+idempotency check), and the history each account can read back. Shares this app's own database/Base
+with users.py/games.py (persistence/base.py). Tables created by migrations 0015 and 0020.
 """
 
 from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import ForeignKey, Index, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from persistence.base import SCHEMA, Base
@@ -56,7 +57,7 @@ class NotificationDeliveryModel(Base):
     """Idempotency log for the scheduler - services/notifications/runner.py is its only
     reader/writer: `_mark_delivered` inserts one row per (user_id, kind, day) via `ON CONFLICT DO
     NOTHING ... RETURNING` right before a send, so a tick that races another (or reruns after a
-    crash) never double-sends; `_prune_old_deliveries` deletes rows past the retention window on
+    crash) never double-sends; `_prune_old_rows` deletes rows past the retention window on
     every run."""
 
     __tablename__ = "notification_deliveries"
@@ -67,3 +68,20 @@ class NotificationDeliveryModel(Base):
     kind: Mapped[str]
     day: Mapped[date]
     sent_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class NotificationModel(Base):
+    """One notification an account was sent, as its Notifications page shows it. `details` is
+    structured data, not the push's text: the page has room for more than the push did, and words it
+    in whatever language the app is in when it's read. Its shape per kind is the matching DTO's in
+    api/dto/notifications.py. Written by services/notifications/runner.py, which also prunes it."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (Index("ix_notifications_user", "user_id", "created_at"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey(f"{SCHEMA}.users.id"))
+    kind: Mapped[str]
+    details: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    read_at: Mapped[datetime | None] = mapped_column(default=None)

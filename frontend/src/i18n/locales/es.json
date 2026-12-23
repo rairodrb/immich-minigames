@@ -6,6 +6,36 @@
     "label": "Navegación principal",
     "games": "Juegos"
   },
+  "notifications": {
+    "title": "Notificaciones",
+    "empty": "Todavía no tienes notificaciones. Puedes activarlas en Ajustes.",
+    "new": "Nueva",
+    "unread_one": "{{count}} sin leer",
+    "unread_other": "{{count}} sin leer",
+    "play": "Ir a los juegos",
+    "dailyAvailable": {
+      "title": "Nuevo desafío diario",
+      "text": "Los juegos diarios de ese día ya estaban disponibles."
+    },
+    "dailyReminder": {
+      "title": "Recordatorio diario",
+      "text": "Te faltaban juegos diarios por jugar."
+    },
+    "streakAtRisk": {
+      "title": "Racha en riesgo",
+      "text": "Estabas por perder estas rachas:"
+    },
+    "birthdays": {
+      "title": "Cumpleaños",
+      "age_one": "Cumplió {{count}} año",
+      "age_other": "Cumplió {{count}} años"
+    },
+    "albumAnniversary": {
+      "title": "Un día como hoy",
+      "years_one": "Empezó hace {{count}} año",
+      "years_other": "Empezó hace {{count}} años"
+    }
+  },
   "settings": {
     "title": "Ajustes",
     "account": "Cuenta",

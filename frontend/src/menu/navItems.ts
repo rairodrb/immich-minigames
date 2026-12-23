@@ -2,12 +2,13 @@ import type { DailyStatusOut } from "../api/types/daily"
 import { GAME_CATALOG } from "../games/catalog"
 import { DAILY_CATEGORY, leaderboardHref } from "./leaderboardNav"
 
-export type NavSection = "games" | "leaderboard" | "profile"
+export type NavSection = "games" | "leaderboard" | "notifications" | "profile"
 
 // Which entry of the main navigation a path belongs to. Settings and the admin panel count as
 // Profile, since that's where they're reached from.
 export function navSectionFor(pathname: string): NavSection {
   if (pathname.endsWith("/leaderboard")) return "leaderboard"
+  if (pathname === "/notifications") return "notifications"
   if (/^\/(profile|settings|admin)(\/|$)/.test(pathname)) return "profile"
   return "games"
 }

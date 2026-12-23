@@ -47,6 +47,17 @@ function selectLinks(config: ConfigOut): ImmichLinks | null {
   return config.immich_external_url ? linksFromBaseUrl(config.immich_external_url) : null
 }
 
+// Whether the server can send notifications at all. True until it says otherwise, so what depends on
+// it doesn't pop in on every load of an installation that has them.
+export function usePushConfigured(): boolean {
+  const { data } = useQuery({
+    queryKey: queryKeys.config,
+    queryFn: getConfig,
+    staleTime: Infinity,
+  })
+  return data === undefined || data.push_public_key !== null
+}
+
 // null both while loading, on failure and when Immich isn't configured - all mean "render nothing",
 // which is exactly what ImmichLink.tsx does with this, so no caller needs its own conditional.
 //

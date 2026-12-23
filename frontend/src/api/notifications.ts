@@ -1,6 +1,25 @@
 import { apiClient } from "./client"
 import type { Language } from "../i18n/languages"
-import type { NotificationPreferences, SubscribeIn } from "./types/notifications"
+import type {
+  AppNotification,
+  NotificationPreferences,
+  SubscribeIn,
+  UnreadNotifications,
+} from "./types/notifications"
+
+export async function listNotifications(): Promise<AppNotification[]> {
+  const { data } = await apiClient.get<AppNotification[]>("/notifications")
+  return data
+}
+
+export async function getUnreadNotifications(): Promise<UnreadNotifications> {
+  const { data } = await apiClient.get<UnreadNotifications>("/notifications/unread")
+  return data
+}
+
+export async function markNotificationsRead(): Promise<void> {
+  await apiClient.post("/notifications/read")
+}
 
 export async function getNotificationPreferences(): Promise<NotificationPreferences> {
   const { data } = await apiClient.get<NotificationPreferences>("/notifications/preferences")

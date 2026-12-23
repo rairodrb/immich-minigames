@@ -6,6 +6,36 @@
     "label": "Navigation principale",
     "games": "Jeux"
   },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "Aucune notification pour l'instant. Vous pouvez les activer dans les Paramètres.",
+    "new": "Nouvelle",
+    "unread_one": "{{count}} non lue",
+    "unread_other": "{{count}} non lues",
+    "play": "Aller aux jeux",
+    "dailyAvailable": {
+      "title": "Nouveau défi quotidien",
+      "text": "Les jeux quotidiens de ce jour-là étaient prêts."
+    },
+    "dailyReminder": {
+      "title": "Rappel quotidien",
+      "text": "Il vous restait des jeux quotidiens à jouer."
+    },
+    "streakAtRisk": {
+      "title": "Série en danger",
+      "text": "Vous étiez sur le point de perdre ces séries :"
+    },
+    "birthdays": {
+      "title": "Anniversaires",
+      "age_one": "A fêté son {{count}}er anniversaire",
+      "age_other": "A fêté ses {{count}} ans"
+    },
+    "albumAnniversary": {
+      "title": "Il y a jour pour jour",
+      "years_one": "Commencé il y a {{count}} an",
+      "years_other": "Commencé il y a {{count}} ans"
+    }
+  },
   "settings": {
     "title": "Paramètres",
     "account": "Compte",

@@ -694,6 +694,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/v1/notifications": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List Notifications */
+    get: operations["list_notifications_api_v1_notifications_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/v1/notifications/preferences": {
     parameters: {
       query?: never
@@ -729,6 +746,23 @@ export interface paths {
     patch: operations["set_language_api_v1_notifications_preferences_language_patch"]
     trace?: never
   }
+  "/api/v1/notifications/read": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Mark Read */
+    post: operations["mark_read_api_v1_notifications_read_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/v1/notifications/subscriptions": {
     parameters: {
       query?: never
@@ -758,6 +792,23 @@ export interface paths {
     put?: never
     /** Send Test */
     post: operations["send_test_api_v1_notifications_test_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/v1/notifications/unread": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get Unread */
+    get: operations["get_unread_api_v1_notifications_unread_get"]
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -879,6 +930,40 @@ export interface components {
       user_id: string
       /** Username */
       username: string | null
+    }
+    /** AlbumAnniversaryNotificationOut */
+    AlbumAnniversaryNotificationOut: {
+      /** Albums */
+      albums: components["schemas"]["AlbumAnniversaryOut"][]
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "album_anniversary"
+      /** Read */
+      read: boolean
+    }
+    /** AlbumAnniversaryOut */
+    AlbumAnniversaryOut: {
+      /**
+       * Album Id
+       * Format: uuid
+       */
+      album_id: string
+      /** Name */
+      name: string
+      /** Years Ago */
+      years_ago: number
     }
     /** AlbumSearchOut */
     AlbumSearchOut: {
@@ -1003,6 +1088,40 @@ export interface components {
       /** Round Index */
       round_index: number
     }
+    /** BirthdayOut */
+    BirthdayOut: {
+      /** Age */
+      age: number
+      /** Name */
+      name: string
+      /**
+       * Person Id
+       * Format: uuid
+       */
+      person_id: string
+    }
+    /** BirthdaysNotificationOut */
+    BirthdaysNotificationOut: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "birthdays"
+      /** People */
+      people: components["schemas"]["BirthdayOut"][]
+      /** Read */
+      read: boolean
+    }
     /** ChangePasswordIn */
     ChangePasswordIn: {
       /** Current Password */
@@ -1056,6 +1175,26 @@ export interface components {
     CurrentGameOut: {
       game: components["schemas"]["GameOut"] | null
     }
+    /** DailyAvailableNotificationOut */
+    DailyAvailableNotificationOut: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "daily_available"
+      /** Read */
+      read: boolean
+    }
     /** DailyLeaderboardEntryOut */
     DailyLeaderboardEntryOut: {
       /** Best Score */
@@ -1099,6 +1238,28 @@ export interface components {
        * @enum {string}
        */
       status: "not_played" | "in_progress" | "finished"
+    }
+    /** DailyReminderNotificationOut */
+    DailyReminderNotificationOut: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "daily_reminder"
+      /** Read */
+      read: boolean
+      /** Streaks */
+      streaks: components["schemas"]["StreakAtRiskOut"][]
     }
     /** DailySettingsOut */
     DailySettingsOut: {
@@ -1789,6 +1950,15 @@ export interface components {
        */
       scope: "missing" | "all"
     }
+    /** StreakAtRiskOut */
+    StreakAtRiskOut: {
+      /** Game Type */
+      game_type: string
+      /** Mode */
+      mode: string
+      /** Streak */
+      streak: number
+    }
     /**
      * SubscribeIn
      * @description Matches the browser's own `PushSubscription.toJSON()` shape (minus `expirationTime`, which
@@ -1905,6 +2075,11 @@ export interface components {
       round_index: number
       /** Score Delta */
       score_delta: number | null
+    }
+    /** UnreadNotificationsOut */
+    UnreadNotificationsOut: {
+      /** Count */
+      count: number
     }
     /** UnsubscribeIn */
     UnsubscribeIn: {
@@ -3318,6 +3493,31 @@ export interface operations {
       }
     }
   }
+  list_notifications_api_v1_notifications_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": (
+            | components["schemas"]["DailyAvailableNotificationOut"]
+            | components["schemas"]["DailyReminderNotificationOut"]
+            | components["schemas"]["BirthdaysNotificationOut"]
+            | components["schemas"]["AlbumAnniversaryNotificationOut"]
+          )[]
+        }
+      }
+    }
+  }
   get_preferences_api_v1_notifications_preferences_get: {
     parameters: {
       query?: never
@@ -3404,6 +3604,24 @@ export interface operations {
       }
     }
   }
+  mark_read_api_v1_notifications_read_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
   add_subscription_api_v1_notifications_subscriptions_post: {
     parameters: {
       query?: never
@@ -3481,6 +3699,26 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+    }
+  }
+  get_unread_api_v1_notifications_unread_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["UnreadNotificationsOut"]
+        }
       }
     }
   }

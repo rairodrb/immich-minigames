@@ -169,7 +169,7 @@ body {
   padding-left: calc(var(--nav-left) + env(safe-area-inset-left));
   padding-bottom: calc(var(--nav-bottom) + env(safe-area-inset-bottom));
   @media (width >= 48rem) {
-    --nav-left: 5.5rem;
+    --nav-left: 6.5rem;
     --nav-bottom: 0px;
   }
   @media (width >= 64rem) {

@@ -8,6 +8,7 @@ describe("navSectionFor", () => {
     ["/", "games"],
     ["/geoguessr/distance/leaderboard", "leaderboard"],
     ["/daily/trivium/mixed/leaderboard", "leaderboard"],
+    ["/notifications", "notifications"],
     ["/profile", "profile"],
     ["/profile/edit", "profile"],
     ["/settings", "profile"],

@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app_errors import ConflictError, NotFoundError, UpstreamError
 from config import Settings
 from observability.audit import audit
-from persistence.notifications import NotificationPreferencesModel, PushSubscriptionModel
+from persistence.notifications import NotificationModel, NotificationPreferencesModel, PushSubscriptionModel
 from services.notifications.endpoint_safety import validate_push_endpoint
 from services.notifications.sender import TEST_TTL_SECONDS, send_push
 
@@ -170,6 +170,32 @@ class NotificationService:
         self._session.execute(sa.delete(PushSubscriptionModel).where(PushSubscriptionModel.user_id == user_id))
         self._session.flush()
         audit("push_subscriptions_removed_all", user_id=str(user_id))
+
+    def list_history(self, user_id: UUID) -> list[NotificationModel]:
+        """Everything kept, newest first - unpaginated, since runner.py prunes it to a short window."""
+        stmt = (
+            sa.select(NotificationModel)
+            .where(NotificationModel.user_id == user_id)
+            .order_by(NotificationModel.created_at.desc())
+        )
+        return list(self._session.scalars(stmt))
+
+    def unread_count(self, user_id: UUID) -> int:
+        stmt = (
+            sa.select(sa.func.count())
+            .select_from(NotificationModel)
+            .where(NotificationModel.user_id == user_id, NotificationModel.read_at.is_(None))
+        )
+        return self._session.scalar(stmt) or 0
+
+    def mark_all_read(self, user_id: UUID) -> None:
+        stmt = (
+            sa.update(NotificationModel)
+            .where(NotificationModel.user_id == user_id, NotificationModel.read_at.is_(None))
+            .values(read_at=sa.func.now())
+        )
+        self._session.execute(stmt)
+        self._session.commit()
 
     def send_test(self, user_id: UUID) -> None:
         has_subscription = self._session.scalar(

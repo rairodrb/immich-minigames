@@ -9,7 +9,12 @@ from games.geoguessr import GAME_TYPE as GEOGUESSR_TYPE
 from games.geoguessr import MODE_DISTANCE_BETWEEN_GUESS
 from persistence.games import GameModel
 from persistence.invites import InviteModel
-from persistence.notifications import NotificationDeliveryModel, NotificationPreferencesModel, PushSubscriptionModel
+from persistence.notifications import (
+    NotificationDeliveryModel,
+    NotificationModel,
+    NotificationPreferencesModel,
+    PushSubscriptionModel,
+)
 from persistence.reports import ReportModel
 from persistence.users import UserModel
 from services.auth_service import AuthService
@@ -276,6 +281,7 @@ class TestDeleteUser:
                 PushSubscriptionModel(user_id=user_id, endpoint=f"https://push/{uuid.uuid4()}", p256dh="k", auth="a"),
                 NotificationPreferencesModel(user_id=user_id, daily_reminders=True),
                 NotificationDeliveryModel(user_id=user_id, kind="daily_reminder", day=date(2026, 1, 1)),
+                NotificationModel(user_id=user_id, kind="daily_available", details={}),
                 InviteModel(
                     user_id=user_id,
                     kind="password_reset",
@@ -309,7 +315,13 @@ class TestDeleteUser:
         assert target["username"] not in stored
         assert target["full_name"] not in stored
         assert row.deleted_at is not None
-        for model in (PushSubscriptionModel, NotificationPreferencesModel, NotificationDeliveryModel, InviteModel):
+        for model in (
+            PushSubscriptionModel,
+            NotificationPreferencesModel,
+            NotificationDeliveryModel,
+            NotificationModel,
+            InviteModel,
+        ):
             assert db_session.query(model).filter_by(user_id=target_id).count() == 0
         assert db_session.query(ReportModel).filter_by(user_id=target_id).count() == 1
 

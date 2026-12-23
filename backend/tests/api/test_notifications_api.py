@@ -1,9 +1,12 @@
 import base64
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
+
+from conftest import mint_invite_code
 
 from config import Settings, get_settings
 from main import app
-from persistence.notifications import PushSubscriptionModel
+from persistence.notifications import NotificationModel, PushSubscriptionModel
 
 
 def _b64url(n: int) -> str:
@@ -159,3 +162,42 @@ class TestSendTest:
             del app.dependency_overrides[get_settings]
 
         assert response.status_code == 503
+
+
+class TestHistory:
+    def _seed(self, db_session, user_id, kind, details, *, days_ago):
+        created_at = datetime.now(UTC) - timedelta(days=days_ago)
+        db_session.add(NotificationModel(user_id=user_id, kind=kind, details=details, created_at=created_at))
+        db_session.commit()
+
+    def test_lists_own_notifications_newest_first_with_their_detail(self, logged_client, db_session, auth_service):
+        me = UUID(logged_client.get("/api/v1/auth/me").json()["id"])
+        person = {"person_id": str(uuid4()), "name": "Ana", "age": 30}
+        album = {"album_id": str(uuid4()), "name": "Trip", "years_ago": 2}
+        streak = {"game_type": "trivium", "mode": "mixed", "streak": 9}
+        self._seed(db_session, me, "daily_available", {}, days_ago=4)
+        self._seed(db_session, me, "daily_reminder", {"streaks": [streak]}, days_ago=3)
+        self._seed(db_session, me, "birthdays", {"people": [person]}, days_ago=2)
+        self._seed(db_session, me, "album_anniversary", {"albums": [album]}, days_ago=1)
+        other = auth_service.register(
+            email=f"{uuid4().hex}@example.com",
+            username=uuid4().hex[:12],
+            full_name="Other",
+            password="correct-horse-battery-staple",
+            invite_code=mint_invite_code(),
+        )
+        self._seed(db_session, other.id, "daily_available", {}, days_ago=0)
+
+        body = logged_client.get("/api/v1/notifications").json()
+
+        assert [n["kind"] for n in body] == ["album_anniversary", "birthdays", "daily_reminder", "daily_available"]
+        assert body[0]["albums"] == [album]
+        assert body[1]["people"] == [person]
+        assert body[2]["streaks"] == [streak]
+
+        assert logged_client.get("/api/v1/notifications/unread").json() == {"count": 4}
+        assert logged_client.post("/api/v1/notifications/read").status_code == 204
+        assert logged_client.get("/api/v1/notifications/unread").json() == {"count": 0}
+        assert all(n["read"] for n in logged_client.get("/api/v1/notifications").json())
+        db_session.expire_all()
+        assert db_session.query(NotificationModel).filter_by(user_id=other.id, read_at=None).count() == 1
