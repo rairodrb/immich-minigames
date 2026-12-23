@@ -30,6 +30,11 @@ export async function updateUser(userId: string, body: UpdateProfileIn): Promise
   return data
 }
 
+// Anonymizes the account: its games stay in the leaderboards, everything personal goes.
+export async function deleteUser(userId: string): Promise<void> {
+  await apiClient.delete(path`/admin/users/${userId}`)
+}
+
 export async function updateUserSkin(userId: string, personId: string | null): Promise<User> {
   const { data } = await apiClient.put<User>(path`/admin/users/${userId}/skin`, {
     person_id: personId,

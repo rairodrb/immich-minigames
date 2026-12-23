@@ -146,7 +146,7 @@ export function DailyLeaderboardPage() {
                   alt=""
                 />
                 <span className="min-w-0 flex-1 truncate font-semibold text-ink">
-                  {entry.username}
+                  {entry.username ?? t("common.deletedAccount")}
                 </span>
                 {/* Only on today's board: a streak is "consecutive days up to *now*", so showing
                     one next to a past date would read as that date's streak - which the backend

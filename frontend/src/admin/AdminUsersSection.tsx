@@ -19,6 +19,7 @@ export function AdminUsersSection() {
     containerRef,
     onScroll,
     updateItems: updateUsers,
+    reload,
   } = useInfiniteAdminList<User>(queryKeys.adminUsers, (offset, limit) =>
     listUsers({ offset, limit }),
   )
@@ -40,7 +41,8 @@ export function AdminUsersSection() {
       className="max-h-[420px] overflow-y-auto overscroll-contain"
     >
       {users.map((user) => (
-        <AdminUserRow key={user.id} user={user} onUpdated={handleUpdated} />
+        // A full reload rather than dropping the row: the pages not loaded yet all shift by one.
+        <AdminUserRow key={user.id} user={user} onUpdated={handleUpdated} onDeleted={reload} />
       ))}
       {loadingMore && <p className="mt-3 text-sm text-faint">{t("admin.users.loading")}</p>}
     </div>

@@ -96,6 +96,7 @@
     }
   },
   "common": {
+    "deletedAccount": "Compte supprimé",
     "back": "Retour",
     "score": "Score",
     "startCta": "Commencer le jeu",
@@ -385,6 +386,12 @@
   },
   "admin": {
     "users": {
+      "delete": {
+        "title": "Supprimer le compte de {{username}} ?",
+        "message": "Son nom, son e-mail, son mot de passe et ses notifications sont effacés, et la connexion ne sera plus possible. Ses parties restent dans les classements sous « Compte supprimé ». Cette action est irréversible.",
+        "confirmLabel": "Saisissez {{username}} pour confirmer",
+        "confirm": "Supprimer le compte"
+      },
       "title": "Utilisateurs",
       "description": "Gérer les comptes de l'application",
       "loading": "Chargement des utilisateurs..."
@@ -539,6 +546,7 @@
     }
   },
   "apiErrors": {
+    "cannot_delete_self": "Vous ne pouvez pas supprimer votre propre compte.",
     "unsupported_game": "Ce jeu ou ce mode n'est pas disponible.",
     "not_enough_content": "Il n'y a pas encore assez de photos ou de personnes dans Immich pour ce jeu.",
     "duplicate_guess": "Vous avez déjà essayé celle-ci.",

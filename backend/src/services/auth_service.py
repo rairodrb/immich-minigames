@@ -103,18 +103,28 @@ class AuthService:
     def list_users(self, *, offset: int = 0, limit: int = 5) -> list[UserModel]:
         """Newest-registered first, paginated (infinite-scroll UI, see api/admin_api.py) -
         offset/limit, same convention as ImmichService.search_persons."""
-        stmt = select(UserModel).order_by(UserModel.created_at.desc()).offset(offset).limit(limit)
+        stmt = (
+            select(UserModel)
+            .where(UserModel.deleted_at.is_(None))
+            .order_by(UserModel.created_at.desc())
+            .offset(offset)
+            .limit(limit)
+        )
         return list(self._session.scalars(stmt))
 
     def get_user_by_id(self, user_id: UUID) -> UserModel | None:
         """Looks up any account by id, not just the caller's own (unlike get_user_from_token,
-        which is JWT-subject-bound)."""
-        return self._session.get(UserModel, user_id)
+        which is JWT-subject-bound). None for a deleted one."""
+        user = self._session.get(UserModel, user_id)
+        return None if user is None or user.deleted_at is not None else user
 
     def usernames_for(self, user_ids: Iterable[UUID]) -> dict[UUID, str]:
         """Batch username lookup - one query per page for a list that needs to show who did
-        something (e.g. the admin reports panel), instead of a per-row round-trip."""
-        stmt = select(UserModel.id, UserModel.username).where(UserModel.id.in_(user_ids))
+        something (e.g. the admin reports panel), instead of a per-row round-trip.
+        A deleted account has no entry."""
+        stmt = select(UserModel.id, UserModel.username).where(
+            UserModel.id.in_(user_ids), UserModel.deleted_at.is_(None)
+        )
         return dict(self._session.execute(stmt).all())
 
     def _is_first_user(self) -> bool:
@@ -256,7 +266,7 @@ class AuthService:
         if claims is None:
             raise UnauthorizedError("invalid or expired session")
 
-        user = self._session.get(UserModel, claims.user_id)
+        user = self.get_user_by_id(claims.user_id)
         if user is None:
             raise UnauthorizedError("invalid or expired session")
 

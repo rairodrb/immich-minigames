@@ -16,7 +16,7 @@ class LeaderboardEntryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     rank: int
-    username: str
+    username: str | None  # None for a deleted account
     skin_person_id: UUID | None
     best_score: int
 

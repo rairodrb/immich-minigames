@@ -236,7 +236,8 @@ export interface paths {
     get?: never
     put?: never
     post?: never
-    delete?: never
+    /** Delete User */
+    delete: operations["delete_user_api_v1_admin_users__user_id__delete"]
     options?: never
     head?: never
     /** Update User */
@@ -877,7 +878,7 @@ export interface components {
        */
       user_id: string
       /** Username */
-      username: string
+      username: string | null
     }
     /** AlbumSearchOut */
     AlbumSearchOut: {
@@ -1066,7 +1067,7 @@ export interface components {
       /** Streak */
       streak: number | null
       /** Username */
-      username: string
+      username: string | null
     }
     /** DailyLeaderboardOut */
     DailyLeaderboardOut: {
@@ -1489,7 +1490,7 @@ export interface components {
       /** Skin Person Id */
       skin_person_id: string | null
       /** Username */
-      username: string
+      username: string | null
     }
     /** LeaderboardOut */
     LeaderboardOut: {
@@ -2413,6 +2414,35 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["UserOut"][]
         }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  delete_user_api_v1_admin_users__user_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        user_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
       }
       /** @description Validation Error */
       422: {

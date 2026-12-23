@@ -17,7 +17,7 @@ import clock
 from games.base import BaseGame, BaseRound
 from persistence.daily import DailyChallengeModel
 from persistence.games import GameModel, RoundModel
-from persistence.users import UserModel
+from persistence.users import UserModel, public_username
 
 
 class GameRepository:
@@ -88,7 +88,7 @@ class GameRepository:
     def leaderboard_rows(self, game_type: str, mode: str, window: Literal["all", "weekly", "daily"]) -> Sequence[Row]:
         best_score = func.max(GameModel.score).label("best_score")
         stmt = (
-            select(UserModel.username, UserModel.skin_person_id, best_score)
+            select(public_username, UserModel.skin_person_id, best_score)
             .select_from(GameModel)
             .join(UserModel, UserModel.id == GameModel.user_id)
             .where(
@@ -129,7 +129,7 @@ class GameRepository:
     def daily_leaderboard_rows(self, challenge_id: UUID) -> Sequence[Row]:
         best_score = func.max(GameModel.score).label("best_score")
         stmt = (
-            select(UserModel.id, UserModel.username, UserModel.skin_person_id, best_score)
+            select(UserModel.id, public_username, UserModel.skin_person_id, best_score)
             .select_from(GameModel)
             .join(UserModel, UserModel.id == GameModel.user_id)
             .where(GameModel.daily_challenge_id == challenge_id, GameModel.finished.is_(True))

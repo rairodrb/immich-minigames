@@ -34,7 +34,7 @@ def _to_admin_out(
             reason=r.reason,
             note=r.note,
             user_id=r.user_id,
-            username=usernames.get(r.user_id, ""),
+            username=usernames.get(r.user_id),
             solved=r.solved,
             solved_at=r.solved_at,
             created_at=r.created_at,

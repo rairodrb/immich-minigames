@@ -1,5 +1,5 @@
-"""Admin REST endpoints that let an is_admin account list and edit any user's full name/username/
-skin. Mounted under /admin by api/api.py. Reuses auth_api.py's
+"""Admin REST endpoints that let an is_admin account list, edit (full name/username/
+skin) and delete any other account. Mounted under /admin by api/api.py. Reuses auth_api.py's
 get_current_user dependency and api/dto/auth.py's DTOs (UpdateProfileIn/UpdateSkinIn/UserOut) -
 these are the same shapes the self-service /auth/me routes already accept/return, just applied to
 an arbitrary user_id instead of the caller's own account."""
@@ -8,19 +8,26 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
 
 from api.auth_api import get_auth_service, get_current_user
-from api.deps import get_immich_service, get_invite_service
+from api.deps import get_db_session, get_immich_service, get_invite_service
 from api.dto.admin import CreateInviteOut
 from api.dto.auth import UpdateProfileIn, UpdateSkinIn, UserOut
+from app_errors import ConflictError
 from observability.audit import audit
 from persistence.users import UserModel
 from services import skin_service
+from services.account_deletion import delete_account
 from services.auth_service import AuthService
 from services.immich import ImmichService
 from services.invite_service import InviteService
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+class CannotDeleteSelfError(ConflictError):
+    code = "cannot_delete_self"
 
 
 def get_current_admin_user(user: Annotated[UserModel, Depends(get_current_user)]) -> UserModel:
@@ -89,3 +96,16 @@ def update_user_skin(
     target = _get_target_user(auth_service, user_id)
     updated = skin_service.set_skin(auth_service, immich_service, target, body.person_id)
     return UserOut.model_validate(updated)
+
+
+@router.delete("/users/{user_id}", status_code=204)
+def delete_user(
+    user_id: UUID,
+    admin: Annotated[UserModel, Depends(get_current_admin_user)],
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> None:
+    # Also what guarantees an admin always remains: whoever deletes one is another.
+    if user_id == admin.id:
+        raise CannotDeleteSelfError("an admin can't delete their own account")
+    delete_account(session, _get_target_user(auth_service, user_id))

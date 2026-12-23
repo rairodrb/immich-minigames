@@ -34,6 +34,7 @@ EXPECTED = {
     "PushSendFailedError": (502, "push_send_failed"),
     "PushSubscriptionOwnedByAnotherUserError": (409, "push_subscription_taken"),
     "SkinPersonNotFoundError": (404, "person_not_found"),
+    "CannotDeleteSelfError": (409, "cannot_delete_self"),
 }
 
 

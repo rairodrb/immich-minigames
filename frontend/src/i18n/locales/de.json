@@ -96,6 +96,7 @@
     }
   },
   "common": {
+    "deletedAccount": "Gelöschtes Konto",
     "back": "Zurück",
     "score": "Punktzahl",
     "startCta": "Spiel starten",
@@ -385,6 +386,12 @@
   },
   "admin": {
     "users": {
+      "delete": {
+        "title": "Konto von {{username}} löschen?",
+        "message": "Name, E-Mail, Passwort und Benachrichtigungen werden gelöscht, und eine Anmeldung ist nicht mehr möglich. Die Spiele bleiben als „Gelöschtes Konto“ in den Ranglisten. Das kann nicht rückgängig gemacht werden.",
+        "confirmLabel": "Zur Bestätigung {{username}} eingeben",
+        "confirm": "Konto löschen"
+      },
       "title": "Benutzer",
       "description": "App-Konten verwalten",
       "loading": "Benutzer werden geladen..."
@@ -539,6 +546,7 @@
     }
   },
   "apiErrors": {
+    "cannot_delete_self": "Sie können Ihr eigenes Konto nicht löschen.",
     "unsupported_game": "Dieses Spiel oder dieser Modus ist nicht verfügbar.",
     "not_enough_content": "In Immich gibt es noch nicht genug Fotos oder Personen für dieses Spiel.",
     "duplicate_guess": "Das hast du schon versucht.",

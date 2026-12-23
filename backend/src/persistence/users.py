@@ -8,7 +8,7 @@ is mandatory (see services/games_service.py).
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import Index, func
+from sqlalchemy import Index, case, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from persistence.base import Base
@@ -41,8 +41,15 @@ class UserModel(Base):
     # by "log out everywhere" (AuthService.revoke_sessions) and by every password change/reset.
     # NULL means nothing has been revoked yet - see migration 0017.
     sessions_valid_after: Mapped[datetime | None] = mapped_column(default=None)
+    # Set when an admin deletes the account (services/account_deletion.py). The row stays, with its
+    # personal data wiped, because its games still count in the leaderboards - so whatever lists or
+    # authenticates accounts has to skip it, and whatever shows its name has to use public_username.
+    deleted_at: Mapped[datetime | None] = mapped_column(default=None)
 
 
 # Usernames keep the casing their owner chose, but are unique case-insensitively (`Admin` and
 # `admin` can't coexist) - see migration 0016.
 Index("uq_users_username_lower", func.lower(UserModel.username), unique=True)
+
+# The name to show other players: NULL for a deleted account, whose stored username is a placeholder.
+public_username = case((UserModel.deleted_at.is_(None), UserModel.username)).label("username")

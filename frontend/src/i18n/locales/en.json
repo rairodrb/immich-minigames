@@ -96,6 +96,7 @@
     }
   },
   "common": {
+    "deletedAccount": "Deleted account",
     "back": "Back",
     "score": "Score",
     "startCta": "Start game",
@@ -385,6 +386,12 @@
   },
   "admin": {
     "users": {
+      "delete": {
+        "title": "Delete {{username}}'s account?",
+        "message": "Their name, email, password and notifications are erased, and they won't be able to log in. Their games stay in the leaderboards as \"Deleted account\". This can't be undone.",
+        "confirmLabel": "Type {{username}} to confirm",
+        "confirm": "Delete account"
+      },
       "title": "Users",
       "description": "Manage app accounts",
       "loading": "Loading users..."
@@ -539,6 +546,7 @@
     }
   },
   "apiErrors": {
+    "cannot_delete_self": "You can't delete your own account.",
     "unsupported_game": "This game or mode isn't available.",
     "not_enough_content": "There aren't enough photos or people in Immich for this game yet.",
     "duplicate_guess": "You already tried that one.",

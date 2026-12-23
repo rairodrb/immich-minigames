@@ -100,7 +100,7 @@ export function LeaderboardPage() {
                   alt=""
                 />
                 <span className="min-w-0 flex-1 truncate font-semibold text-ink">
-                  {entry.username}
+                  {entry.username ?? t("common.deletedAccount")}
                 </span>
                 <span className="flex-none font-mono font-bold text-ink">{entry.best_score}</span>
               </li>

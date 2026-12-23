@@ -53,7 +53,7 @@ export function AdminReportRow({ report, onResolved }: AdminReportRowProps) {
         {report.note && <p className="mt-1 text-sm text-muted">"{report.note}"</p>}
         <p className="mt-1 text-xs text-faint">
           {t("admin.reports.reportedBy", {
-            username: report.username,
+            username: report.username ?? t("common.deletedAccount"),
             date: new Date(report.created_at).toLocaleDateString(i18n.language),
           })}
         </p>

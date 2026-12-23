@@ -96,6 +96,7 @@
     }
   },
   "common": {
+    "deletedAccount": "Cuenta eliminada",
     "back": "Volver",
     "score": "Puntaje",
     "startCta": "Comenzar juego",
@@ -385,6 +386,12 @@
   },
   "admin": {
     "users": {
+      "delete": {
+        "title": "¿Eliminar la cuenta de {{username}}?",
+        "message": "Se borran su nombre, correo, contraseña y notificaciones, y ya no podrá entrar. Sus partidas quedan en las clasificaciones como \"Cuenta eliminada\". No se puede deshacer.",
+        "confirmLabel": "Escribe {{username}} para confirmar",
+        "confirm": "Eliminar cuenta"
+      },
       "title": "Usuarios",
       "description": "Administra las cuentas de la app",
       "loading": "Cargando usuarios..."
@@ -539,6 +546,7 @@
     }
   },
   "apiErrors": {
+    "cannot_delete_self": "No puedes eliminar tu propia cuenta.",
     "unsupported_game": "Este juego o modo no está disponible.",
     "not_enough_content": "Todavía no hay suficientes fotos o personas en Immich para este juego.",
     "duplicate_guess": "Ya probaste esa opción.",

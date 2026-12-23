@@ -53,7 +53,7 @@ class LeaderboardEntry:
     window, 1-indexed by rank."""
 
     rank: int
-    username: str
+    username: str | None  # None for a deleted account
     skin_person_id: UUID | None
     best_score: int
 
@@ -69,7 +69,7 @@ class DailyLeaderboardEntry:
     be scanning history for a number nobody displays."""
 
     rank: int
-    username: str
+    username: str | None  # None for a deleted account
     skin_person_id: UUID | None
     best_score: int
     streak: int | None
