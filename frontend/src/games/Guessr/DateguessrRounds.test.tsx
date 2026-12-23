@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react"
 
 import { GameType, Mode } from "../../api/types/common"
 import type { GameOut } from "../../api/types/common"
-import type { DateguessrRoundOut } from "../../api/types/dateguessr"
+import type { DateguessrRoundOut } from "../../api/types/guessr"
 import { DateguessrRounds } from "./DateguessrRounds"
 
 // Regression coverage for "report the photo you're actually looking at" - AssetCarousel is
@@ -21,7 +21,8 @@ vi.mock("../shared/ReportMenuItem", () => ({
 
 function makeRound(overrides: Partial<DateguessrRoundOut> = {}): DateguessrRoundOut {
   return {
-    game_type: GameType.Dateguessr,
+    game_type: GameType.Guessr,
+    mode: Mode.Dateguessr,
     id: "round-1",
     round_index: 1,
     asset_ids: ["asset-1", "asset-2"],
@@ -36,8 +37,8 @@ function makeRound(overrides: Partial<DateguessrRoundOut> = {}): DateguessrRound
 function makeGame(rounds: DateguessrRoundOut[]): GameOut {
   return {
     id: "game-1",
-    type: GameType.Dateguessr,
-    mode: Mode.DaysToDate,
+    type: GameType.Guessr,
+    mode: Mode.Dateguessr,
     score: 100,
     finished: true,
     config: {},

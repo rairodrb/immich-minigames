@@ -77,7 +77,7 @@
      in both themes. */
   --color-blackout: oklch(0.16 0.006 260);
 
-  /* Geoguessr's MapLibre style (games/Geoguessr/mapStyle.ts) - recolors OpenFreeMap's Positron
+  /* Geoguessr's MapLibre style (games/Guessr/mapStyle.ts) - recolors OpenFreeMap's Positron
      base to this same indigo family instead of its stock grey/blue. Not reused by any card/badge,
      since a map needs a land/water distinction the rest of the UI doesn't. */
   --color-map-bg: oklch(0.97 0.006 265);
@@ -114,7 +114,7 @@ body {
  * wins over Tailwind's own `@layer theme` output regardless of selector specificity - no `dark:`
  * variants needed anywhere else in the app, every utility already resolves through these
  * variables. `--color-map-*` is also overridden here for Geoguessr's map (see
- * games/Geoguessr/mapStyle.ts, whose MapLibre style JSON needs literal hex, not var(), so its own
+ * games/Guessr/mapStyle.ts, whose MapLibre style JSON needs literal hex, not var(), so its own
  * dark constants are kept in sync with these by hand) - Dateguessr's ruler consumes these same
  * tokens directly via var() in its inline styles, no separate sync needed there.
  */

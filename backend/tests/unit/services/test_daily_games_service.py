@@ -9,8 +9,8 @@ from datetime import date, timedelta
 import pytest
 from conftest import mint_invite_code
 
-from games.geoguessr import GAME_TYPE as GEOGUESSR_TYPE
-from games.geoguessr import MODE_DISTANCE_BETWEEN_GUESS
+from games.guessr import GAME_TYPE as GUESSR_TYPE
+from games.guessr import MODE_GEOGUESSR
 from games.immichdle import GAME_TYPE as IMMICHDLE_TYPE
 from games.immichdle import MODE_PERSON
 from games.more_or_less import GAME_TYPE as MORE_OR_LESS_TYPE
@@ -22,7 +22,7 @@ from services.errors import DailyAlreadyPlayedError, DailyNotEnabledError, Unsup
 _date_counter = itertools.count()
 _BASE_DATE = date(2030, 1, 1)
 
-_TOUCHED_GAME_TYPES = [MORE_OR_LESS_TYPE, GEOGUESSR_TYPE, IMMICHDLE_TYPE]
+_TOUCHED_GAME_TYPES = [MORE_OR_LESS_TYPE, GUESSR_TYPE, IMMICHDLE_TYPE]
 
 
 def _next_date() -> date:
@@ -58,27 +58,25 @@ class TestCreateDailyGame:
         user = _register_user(auth_service)
         with pytest.raises(DailyNotEnabledError):
             daily_games_service.create_daily_game(
-                game_type=GEOGUESSR_TYPE, mode=MODE_DISTANCE_BETWEEN_GUESS, user_id=user.id, today=_next_date()
+                game_type=GUESSR_TYPE, mode=MODE_GEOGUESSR, user_id=user.id, today=_next_date()
             )
 
     def test_unsupported_mode_raises(self, games_service, daily_games_service, auth_service):
         user = _register_user(auth_service)
         with pytest.raises(UnsupportedGameError):
             daily_games_service.create_daily_game(
-                game_type=GEOGUESSR_TYPE, mode="not-a-real-mode", user_id=user.id, today=_next_date()
+                game_type=GUESSR_TYPE, mode="not-a-real-mode", user_id=user.id, today=_next_date()
             )
 
     def test_creates_a_game_with_the_challenge_content(
         self, games_service, daily_games_service, daily_settings_service, auth_service
     ):
-        daily_settings_service.update_settings(
-            GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, enabled=True, values={"total_rounds": 2}
-        )
+        daily_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, enabled=True, values={"total_rounds": 2})
         user = _register_user(auth_service)
         d = _next_date()
 
         game = daily_games_service.create_daily_game(
-            game_type=GEOGUESSR_TYPE, mode=MODE_DISTANCE_BETWEEN_GUESS, user_id=user.id, today=d
+            game_type=GUESSR_TYPE, mode=MODE_GEOGUESSR, user_id=user.id, today=d
         )
 
         assert game.total_rounds == 2
@@ -123,19 +121,13 @@ class TestCreateDailyGame:
     def test_two_players_get_identical_scripted_content(
         self, games_service, daily_games_service, daily_settings_service, auth_service
     ):
-        daily_settings_service.update_settings(
-            GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, enabled=True, values={"total_rounds": 3}
-        )
+        daily_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, enabled=True, values={"total_rounds": 3})
         alice = _register_user(auth_service)
         bob = _register_user(auth_service)
         d = _next_date()
 
-        a = daily_games_service.create_daily_game(
-            game_type=GEOGUESSR_TYPE, mode=MODE_DISTANCE_BETWEEN_GUESS, user_id=alice.id, today=d
-        )
-        b = daily_games_service.create_daily_game(
-            game_type=GEOGUESSR_TYPE, mode=MODE_DISTANCE_BETWEEN_GUESS, user_id=bob.id, today=d
-        )
+        a = daily_games_service.create_daily_game(game_type=GUESSR_TYPE, mode=MODE_GEOGUESSR, user_id=alice.id, today=d)
+        b = daily_games_service.create_daily_game(game_type=GUESSR_TYPE, mode=MODE_GEOGUESSR, user_id=bob.id, today=d)
 
         assert a.rounds[0].asset.latitude == b.rounds[0].asset.latitude
         assert a.rounds[0].asset.longitude == b.rounds[0].asset.longitude
@@ -214,13 +206,11 @@ class TestResumeDailyGame:
         # Resuming after midnight: loading an in-progress daily
         # game must always reconstruct it from *its own* challenge, never "today's", regardless of
         # what today actually is when it's reloaded.
-        daily_settings_service.update_settings(
-            GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, enabled=True, values={"total_rounds": 3}
-        )
+        daily_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, enabled=True, values={"total_rounds": 3})
         user = _register_user(auth_service)
         d = _next_date()
         game = daily_games_service.create_daily_game(
-            game_type=GEOGUESSR_TYPE, mode=MODE_DISTANCE_BETWEEN_GUESS, user_id=user.id, today=d
+            game_type=GUESSR_TYPE, mode=MODE_GEOGUESSR, user_id=user.id, today=d
         )
 
         reloaded = games_service.get_game(game.id, user)
@@ -233,13 +223,13 @@ class TestGetDailyStatus:
     def test_not_played_when_no_game_exists(
         self, games_service, daily_games_service, daily_settings_service, auth_service
     ):
-        daily_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, enabled=True)
+        daily_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, enabled=True)
         user = _register_user(auth_service)
         d = _next_date()
 
         statuses = daily_games_service.get_daily_status(user.id, d)
 
-        geo = next(s for s in statuses if s.game_type == GEOGUESSR_TYPE)
+        geo = next(s for s in statuses if s.game_type == GUESSR_TYPE)
         assert geo.status == "not_played"
         assert geo.game_id is None
 
@@ -270,4 +260,4 @@ class TestGetDailyStatus:
 
         statuses = daily_games_service.get_daily_status(user.id, d)
 
-        assert not any(s.game_type == GEOGUESSR_TYPE for s in statuses)
+        assert not any(s.game_type == GUESSR_TYPE for s in statuses)

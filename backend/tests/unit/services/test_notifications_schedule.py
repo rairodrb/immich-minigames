@@ -1,15 +1,13 @@
 from datetime import datetime
 
-from games.dateguessr import GAME_TYPE as DATEGUESSR_TYPE
-from games.dateguessr import MODE_DAYS_TO_DATE
-from games.geoguessr import GAME_TYPE as GEOGUESSR_TYPE
-from games.geoguessr import MODE_DISTANCE_BETWEEN_GUESS
+from games.guessr import GAME_TYPE as GUESSR_TYPE
+from games.guessr import MODE_DATEGUESSR, MODE_GEOGUESSR
 from games.timeline import GAME_TYPE as TIMELINE_TYPE
 from games.timeline import MODE_ARCADE
 from services.notifications.schedule import active_kinds_for_tick, decide_daily_notification
 
-_GEO = (GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS)  # earlier in games/registry.py's order
-_DATE = (DATEGUESSR_TYPE, MODE_DAYS_TO_DATE)
+_GEO = (GUESSR_TYPE, MODE_GEOGUESSR)  # earlier in games/registry.py's order
+_DATE = (GUESSR_TYPE, MODE_DATEGUESSR)
 _TIMELINE = (TIMELINE_TYPE, MODE_ARCADE)  # later in games/registry.py's order
 
 
@@ -59,19 +57,19 @@ class TestDecideDailyNotification:
         decision = decide_daily_notification([_GEO], [_GEO], {_GEO: 7})
         assert decision.kind == "daily_reminder"
         assert decision.variant == "streak_at_risk"
-        assert decision.game_type == GEOGUESSR_TYPE
+        assert (decision.game_type, decision.mode) == _GEO
         assert decision.streak == 7
 
     def test_the_larger_of_two_at_risk_streaks_wins(self):
         decision = decide_daily_notification([_GEO, _DATE], [_GEO, _DATE], {_GEO: 3, _DATE: 9})
-        assert decision.game_type == DATEGUESSR_TYPE
+        assert (decision.game_type, decision.mode) == _DATE
         assert decision.streak == 9
 
     def test_a_tie_is_broken_by_registry_declaration_order(self):
         # _GEO comes before _TIMELINE in games/registry.py's GAMES dict - same streak value on
         # both must deterministically pick _GEO, not whichever happens to iterate last.
         decision = decide_daily_notification([_GEO, _TIMELINE], [_GEO, _TIMELINE], {_GEO: 4, _TIMELINE: 4})
-        assert decision.game_type == GEOGUESSR_TYPE
+        assert decision.game_type == GUESSR_TYPE
 
         decision_reversed = decide_daily_notification([_TIMELINE, _GEO], [_TIMELINE, _GEO], {_TIMELINE: 4, _GEO: 4})
-        assert decision_reversed.game_type == GEOGUESSR_TYPE
+        assert decision_reversed.game_type == GUESSR_TYPE

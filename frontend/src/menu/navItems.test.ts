@@ -6,7 +6,7 @@ import { defaultLeaderboardHref, navSectionFor } from "./navItems"
 describe("navSectionFor", () => {
   it.each([
     ["/", "games"],
-    ["/geoguessr/distance/leaderboard", "leaderboard"],
+    ["/guessr/geoguessr/leaderboard", "leaderboard"],
     ["/daily/trivium/mixed/leaderboard", "leaderboard"],
     ["/notifications", "notifications"],
     ["/profile", "profile"],

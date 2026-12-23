@@ -2,19 +2,18 @@ from uuid import uuid4
 
 import pytest
 
-from games.geoguessr import (
+from games.guessr.game import MAX_EXTRA_ASSETS, TOTAL_ROUNDS
+from games.guessr.geoguessr import (
     DECAY_KM,
     FLAT_SCORE_RADIUS_KM,
-    MAX_EXTRA_ASSETS,
-    MAX_SCORE,
-    TOTAL_ROUNDS,
-    AssetSnapshot,
     GeoguessrGame,
+    GeoguessrLiveContent,
     GeoguessrRound,
     LatLng,
-    LiveContent,
+    LocationSnapshot,
     haversine_km,
 )
+from games.guessr.round import MAX_SCORE
 
 
 def _guess_near(round_: GeoguessrRound, offset_deg: float = 0.001) -> LatLng:
@@ -30,7 +29,7 @@ def _guess_far(round_: GeoguessrRound) -> LatLng:
 
 class TestGeoguessrGame:
     def test_has_five_rounds_then_finishes(self, immich_service):
-        game = GeoguessrGame.start(id=uuid4(), content=LiveContent(immich_service))
+        game = GeoguessrGame.start(id=uuid4(), content=GeoguessrLiveContent(immich_service))
 
         rounds_played = 0
         while not game.finished and rounds_played < TOTAL_ROUNDS + 5:
@@ -42,7 +41,7 @@ class TestGeoguessrGame:
         assert rounds_played == TOTAL_ROUNDS
 
     def test_a_bad_guess_does_not_end_the_game_early(self, immich_service):
-        game = GeoguessrGame.start(id=uuid4(), content=LiveContent(immich_service))
+        game = GeoguessrGame.start(id=uuid4(), content=GeoguessrLiveContent(immich_service))
 
         game.play_round(_guess_far(game.current_round))
 
@@ -50,7 +49,7 @@ class TestGeoguessrGame:
         assert len(game.rounds) == 2
 
     def test_does_not_repeat_a_shown_asset_within_the_same_game(self, immich_service):
-        game = GeoguessrGame.start(id=uuid4(), content=LiveContent(immich_service))
+        game = GeoguessrGame.start(id=uuid4(), content=GeoguessrLiveContent(immich_service))
         shown = [game.current_round.asset.id]
 
         while not game.finished:
@@ -62,7 +61,7 @@ class TestGeoguessrGame:
             shown.append(new_id)
 
     def test_playing_an_already_finished_game_raises(self, immich_service):
-        game = GeoguessrGame.start(id=uuid4(), content=LiveContent(immich_service))
+        game = GeoguessrGame.start(id=uuid4(), content=GeoguessrLiveContent(immich_service))
         while not game.finished:
             game.play_round(_guess_near(game.current_round))
 
@@ -71,13 +70,13 @@ class TestGeoguessrGame:
 
 
 class TestGeoguessrExtras:
-    """Extras are purely decorative (see games/geoguessr/game.py's MAX_EXTRA_ASSETS) - never forced to
+    """Extras are purely decorative (see games/guessr/game.py's MAX_EXTRA_ASSETS) - never forced to
     5, but whatever is picked must stay within 500m of the round's main asset and never repeat.
     (The same-month rule is enforced in SQL by _query_extra_assets and isn't observable from
-    AssetSnapshot, which only keeps id/lat/lon - so it isn't asserted here.)"""
+    LocationSnapshot, which only keeps id/lat/lon - so it isn't asserted here.)"""
 
     def test_extras_are_capped_and_within_500m(self, immich_service):
-        game = GeoguessrGame.start(id=uuid4(), content=LiveContent(immich_service))
+        game = GeoguessrGame.start(id=uuid4(), content=GeoguessrLiveContent(immich_service))
 
         for round_ in game.rounds:
             assert len(round_.extras) <= MAX_EXTRA_ASSETS
@@ -87,7 +86,7 @@ class TestGeoguessrExtras:
                 )
 
     def test_no_asset_is_ever_shown_twice_within_the_same_game(self, immich_service):
-        game = GeoguessrGame.start(id=uuid4(), content=LiveContent(immich_service))
+        game = GeoguessrGame.start(id=uuid4(), content=GeoguessrLiveContent(immich_service))
         shown = list(game.current_round.shown_entities)
 
         while not game.finished:
@@ -103,7 +102,7 @@ class TestGeoguessrScoring:
     """Isolated from the DB - constructs rounds directly against known coordinates."""
 
     def _round_at(self, lat: float, lon: float) -> GeoguessrRound:
-        asset = AssetSnapshot(id=uuid4(), latitude=lat, longitude=lon)
+        asset = LocationSnapshot(id=uuid4(), latitude=lat, longitude=lon)
         return GeoguessrRound(id=uuid4(), game_id=uuid4(), round_index=1, asset=asset)
 
     def test_flat_max_score_within_one_km(self):
@@ -144,7 +143,9 @@ class TestGeoguessrAdminSettings:
     what GameSettingsService reports (see test_game_settings_service.py for that)."""
 
     def test_total_rounds_override_changes_how_many_rounds_are_played(self, immich_service):
-        game = GeoguessrGame.start(id=uuid4(), content=LiveContent(immich_service), settings={"total_rounds": 2})
+        game = GeoguessrGame.start(
+            id=uuid4(), content=GeoguessrLiveContent(immich_service), settings={"total_rounds": 2}
+        )
 
         rounds_played = 0
         while not game.finished and rounds_played < 10:
@@ -155,7 +156,7 @@ class TestGeoguessrAdminSettings:
         assert len(game.rounds) == 2
 
     def test_decay_km_override_changes_the_score(self):
-        asset = AssetSnapshot(id=uuid4(), latitude=0.0, longitude=0.0)
+        asset = LocationSnapshot(id=uuid4(), latitude=0.0, longitude=0.0)
         round_ = GeoguessrRound(id=uuid4(), game_id=uuid4(), round_index=1, asset=asset)
         round_.guess = LatLng(latitude=10.0, longitude=0.0)
 

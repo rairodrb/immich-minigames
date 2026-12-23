@@ -56,7 +56,7 @@ class TestCreateGame:
     def test_unsupported_game_type_raises(self, games_service, auth_service):
         user = _register_user(auth_service)
         with pytest.raises(UnsupportedGameError):
-            games_service.create_game(game_type="geoguessr", mode="default", user_id=user.id)
+            games_service.create_game(game_type="guessr", mode="default", user_id=user.id)
 
     def test_not_enough_content_raises_not_enough_content_error(
         self, games_service, immich_service, monkeypatch, auth_service
@@ -343,4 +343,4 @@ class TestGetCurrentGame:
     def test_unsupported_game_type_raises(self, games_service, auth_service):
         user = _register_user(auth_service)
         with pytest.raises(UnsupportedGameError):
-            games_service.get_current_game("geoguessr", "not-a-real-mode", user.id)
+            games_service.get_current_game("guessr", "not-a-real-mode", user.id)

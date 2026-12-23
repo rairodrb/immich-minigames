@@ -295,7 +295,7 @@ class TestFilterFor:
 
     def test_returns_unwrapped_when_no_open_reports_apply(self, db_session):
         service = ReportsService(db_session)
-        # geoguessr/distanceBetweenGuess is a real registered mode (excluded by asset_location) -
+        # guessr/geoguessr is a real registered mode (excluded by asset_location) -
         # the DB is shared and never reset between tests (see conftest.py), so other tests in this
         # same file leave open asset_location reports behind. Resolve them first, so this test's
         # "nothing is currently open" premise holds regardless of run order.
@@ -304,7 +304,7 @@ class TestFilterFor:
                 service.set_solved(report.id, True)
         fake = _FakeContentQueries()
 
-        result = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        result = service.filter_for(fake, "guessr", "geoguessr")
 
         assert result is fake
 
@@ -314,7 +314,7 @@ class TestFilterFor:
         service.create(user_id, "asset", uuid.uuid4(), ["asset_location"], None)
         fake = _FakeContentQueries()
 
-        result = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        result = service.filter_for(fake, "guessr", "geoguessr")
 
         assert result is not fake
 
@@ -325,7 +325,7 @@ class TestFilterFor:
         service.create(user_id, "asset", reported_id, ["asset_location"], None)
         fake = _FakeContentQueries(asset_pool=[_Entity(reported_id), _Entity(other_id)])
 
-        wrapped = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        wrapped = service.filter_for(fake, "guessr", "geoguessr")
         result = wrapped.get_assets(limit=10)
 
         assert {a.id for a in result} == {other_id}
@@ -337,7 +337,7 @@ class TestFilterFor:
         service.create(user_id, "asset", reported_id, ["asset_location"], None)
         fake = _FakeContentQueries(asset_pool=[_Entity(reported_id)])
 
-        wrapped = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        wrapped = service.filter_for(fake, "guessr", "geoguessr")
         result = wrapped.get_assets(ids=frozenset({reported_id}))
 
         assert {a.id for a in result} == {reported_id}
@@ -349,7 +349,7 @@ class TestFilterFor:
         service.create(user_id, "asset", reported_id, ["asset_location"], None)
         fake = _FakeContentQueries(asset_pool=[_Entity(reported_id)])
 
-        wrapped = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        wrapped = service.filter_for(fake, "guessr", "geoguessr")
         result = wrapped.get_assets(limit=10)
 
         assert {a.id for a in result} == {reported_id}
@@ -362,7 +362,7 @@ class TestFilterFor:
         service.create(user_id, "asset", reported_id, ["asset_location"], None)
         fake = _FakeContentQueries(asset_pool=[_Entity(reported_id), _Entity(other_id)])
 
-        wrapped = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        wrapped = service.filter_for(fake, "guessr", "geoguessr")
         wrapped.get_assets(limit=10)
 
         assert [call for call, _ in fake.calls].count("get_assets") == 1
@@ -416,7 +416,7 @@ class TestFilterFor:
         service.create(user_id, "asset", uuid.uuid4(), ["asset_location"], None)
         fake = _FakeContentQueries()
 
-        wrapped = service.filter_for(fake, "geoguessr", "distanceBetweenGuess")
+        wrapped = service.filter_for(fake, "guessr", "geoguessr")
 
         assert wrapped.get_distinct_locations("country") == ["distinct:country"]
 

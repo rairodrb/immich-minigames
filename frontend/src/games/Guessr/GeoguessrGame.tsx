@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
 import type { RoundOut } from "../../api/types/common"
-import type { GeoguessrRoundOut } from "../../api/types/geoguessr"
+import type { GeoguessrRoundOut } from "../../api/types/guessr"
 import type { GameComponentProps } from "../catalog"
 import { AssetCarousel } from "../shared/AssetCarousel"
 import { Button } from "../shared/Button"
@@ -18,8 +18,8 @@ import { useRoundGame } from "../shared/useRoundGame"
 import { MapPicker } from "./MapPicker"
 import { PinIcon } from "../shared/icons"
 
-const GAME_TYPE = GameType.Geoguessr
-const MODE = Mode.DistanceBetweenGuess
+const GAME_TYPE = GameType.Guessr
+const MODE = Mode.Geoguessr
 // Fallback only - the real total (admin-configurable) comes from
 // game.config.total_rounds, read off the backend's live GameOut.config.
 const DEFAULT_TOTAL_ROUNDS = 5
@@ -27,10 +27,10 @@ const DEFAULT_TOTAL_ROUNDS = 5
 // own 600ms fitBounds animation, plus reading both the score and the distance).
 const REVEAL_HOLD_MS = 2400
 
-// This component only ever creates/plays "geoguessr" games (see GAME_TYPE/MODE above), so a
-// mismatched game_type means the backend returned something unexpected.
+// This component only ever creates/plays Geoguessr games (see GAME_TYPE/MODE above), so a
+// mismatched round means the backend returned something unexpected.
 function isGeoguessrRound(round: RoundOut): round is GeoguessrRoundOut {
-  return round.game_type === GameType.Geoguessr
+  return round.game_type === GameType.Guessr && round.mode === Mode.Geoguessr
 }
 
 type Pin = { lat: number; lng: number }
@@ -105,7 +105,7 @@ export function GeoguessrGame({ daily = false }: GameComponentProps) {
         <AssetCarousel
           key={round.id}
           assetIds={round.asset_ids}
-          alt={t("geoguessr.title")}
+          alt={t("guessr.modes.geoguessr")}
           index={assetIndex}
           onIndexChange={setAssetIndex}
         />

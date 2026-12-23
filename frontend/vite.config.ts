@@ -1,8 +1,8 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
-import { VitePWA } from 'vite-plugin-pwa'
+import { defineConfig } from "vite"
+import react from "@vitejs/plugin-react"
+import tailwindcss from "@tailwindcss/vite"
+import { VitePWA } from "vite-plugin-pwa"
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -14,9 +14,9 @@ export default defineConfig({
       // per-route caching strategies in workbox-routing calls need real code, not just a glob
       // list) - `generateSW` mode only supports the latter, so injectManifest is the only mode
       // that fits.
-      strategies: 'injectManifest',
-      srcDir: 'src',
-      filename: 'sw.ts',
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
       // We register from src/pwa/register.ts ourselves (gated on the feature-detects in
       // src/pwa/push.ts::getPushSupport), not the plugin's own virtual:pwa-register module.
       injectRegister: false,
@@ -37,8 +37,8 @@ export default defineConfig({
         //   them; only a person or album name in another script does, and the browser fetches
         //   those on demand through the font's unicode-range.
         // - MapPicker: MapLibre alone is ~1 MB and only Geoguessr uses it.
-        globPatterns: ['assets/**/*.{js,css,woff2}'],
-        globIgnores: ['**/*-cyrillic-*', '**/*-vietnamese-*', '**/MapPicker-*'],
+        globPatterns: ["assets/**/*.{js,css,woff2}"],
+        globIgnores: ["**/*-cyrillic-*", "**/*-vietnamese-*", "**/MapPicker-*"],
       },
       devOptions: {
         // Runs the real src/sw.ts (push/notificationclick included) against an empty precache
@@ -48,7 +48,7 @@ export default defineConfig({
         // (Vite's own /@vite/client, /@react-refresh, unbundled /src/*.tsx module fetches match
         // none of sw.ts's registered routes), so this doesn't fight the dev server.
         enabled: true,
-        type: 'module',
+        type: "module",
       },
     }),
   ],
@@ -57,16 +57,16 @@ export default defineConfig({
     // on the LAN (e.g. a phone).
     host: true,
     proxy: {
-      '/api': 'http://localhost:8000',
+      "/api": "http://localhost:8000",
     },
   },
   test: {
     // Node by default (faster); the files that need a DOM opt in per-file with a
     // `// @vitest-environment jsdom` comment on their first line, so the ones that don't
     // never pay for jsdom's startup.
-    environment: 'node',
-    setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    environment: "node",
+    setupFiles: ["./src/test/setup.ts"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     restoreMocks: true,
     clearMocks: true,
   },

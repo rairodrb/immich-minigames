@@ -33,7 +33,7 @@ MODE_ALBUM = "album"
 
 # Admin feature - public (no leading underscore) since services/game_settings_service.py assembles
 # these as defaults for the admin-configurable starting_score/wrong_guess_penalty settings, same
-# convention already used by e.g. games/geoguessr/game.py's TOTAL_ROUNDS/MAX_SCORE. Shared by both
+# convention already used by e.g. games/guessr/game.py's TOTAL_ROUNDS/MAX_SCORE. Shared by both
 # modes (see settings.py's SETTING_SPECS, one entry per mode using these same defaults).
 STARTING_SCORE = 100
 WRONG_GUESS_PENALTY = 5

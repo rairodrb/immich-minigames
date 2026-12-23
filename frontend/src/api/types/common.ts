@@ -12,8 +12,7 @@ type Schemas = components["schemas"]
 // strings.
 export const GameType = {
   MoreOrLess: "more-or-less",
-  Geoguessr: "geoguessr",
-  Dateguessr: "dateguessr",
+  Guessr: "guessr",
   Immichdle: "immichdle",
   WhosThatPerson: "whos-that-person",
   Timeline: "timeline",
@@ -25,8 +24,8 @@ export const Mode = {
   PersonAssets: "personAssets",
   AlbumAssets: "albumAssets",
   PersonBirthDate: "personBirthDate",
-  DistanceBetweenGuess: "distanceBetweenGuess",
-  DaysToDate: "daysToDate",
+  Geoguessr: "geoguessr",
+  Dateguessr: "dateguessr",
   Person: "person",
   Album: "album",
   NamedFaces: "namedFaces",
@@ -40,14 +39,14 @@ export type Mode = (typeof Mode)[keyof typeof Mode]
 
 export type CreateGameIn = Schemas["CreateGameIn"]
 
-// Every game's round shape, discriminated by game_type (and mode, for Immichdle's two).
+// Every game's round shape, discriminated by game_type (and mode, for Immichdle's and Guessr's).
 export type RoundOut = GameOut["rounds"][number]
 
 // - reveal: Only ever populated once a finished Persondle/Albumdle game reveals its mystery target
 //   - null for every other game/mode and for one of these two still in progress, where revealing it
 //   would be a straight cheat.
 // - config: Live, admin-configurable values this game's UI needs, keyed by name - each game reads
-//   its own (Geoguessr/Dateguessr: total_rounds, WhosThatPerson: total_people + face_box_growth,
+//   its own (Guessr: total_rounds, WhosThatPerson: total_people + face_box_growth,
 //   Trivium: answer_time_seconds + max_rounds) and falls back to its own default. Empty for most games.
 // - daily_challenge_date: Set only for a daily-challenge game, null for every normal game. Lets the
 //   frontend recognize a resumed/loaded game as a daily one after a page reload (see
@@ -64,7 +63,7 @@ export type PlayRoundIn =
   paths["/api/v1/games/{game_id}/rounds/{round_id}"]["post"]["requestBody"]["content"]["application/json"]
 
 // - correct: Binary-guess concept (MoreOrLess) - null for games with a continuous score
-//   (Geoguessr).
+//   (Guessr).
 // - answered_round: The just-answered round, with its answer now revealed.
 // - reveal: Same as GameOut.reveal, set on the guess that finishes a Persondle/Albumdle game.
 export type PlayRoundOut = Schemas["PlayRoundOut"]

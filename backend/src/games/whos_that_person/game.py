@@ -35,7 +35,7 @@ MODE_NAMED_FACES = "namedFaces"
 
 # Admin feature - public (no leading underscore) since games/registry.py assembles these
 # as defaults for the admin-configurable total_people/max_hidden_faces/face_box_growth settings, same
-# convention already used by e.g. games/geoguessr/game.py's TOTAL_ROUNDS/MAX_SCORE.
+# convention already used by e.g. games/guessr/game.py's TOTAL_ROUNDS/MAX_SCORE.
 TOTAL_PEOPLE = 15
 MAX_HIDDEN_FACES = 5
 # 1.0 = the raw Immich detection box, 1.5 = 1.5x its width/height - see

@@ -21,7 +21,7 @@ TOLERANCE_DAYS = 1
 class CardSnapshot(DictCodec):
     """A card's id/date frozen at the moment it was drawn - not a live query result, so a round's
     board/answer stay stable even if the underlying Immich data changes later (same rationale as
-    Dateguessr's AssetSnapshot)."""
+    Dateguessr's DateSnapshot)."""
 
     id: UUID
     date: date

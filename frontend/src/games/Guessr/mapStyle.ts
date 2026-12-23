@@ -5,7 +5,7 @@ import type { ResolvedTheme } from "../../theme/themeContext"
 /**
  * A static, curated recolor of OpenFreeMap's "Positron" style (fetched once from
  * https://tiles.openfreemap.org/styles/positron and trimmed down here), not a runtime
- * fetch-and-patch - see games/Geoguessr/mapStyle.ts's usage in MapPicker.tsx and
+ * fetch-and-patch - see games/Guessr/mapStyle.ts's usage in MapPicker.tsx and
  * docs/ARCHITECTURE/FRONTEND.md-adjacent reasoning: the convenience style-JSON endpoint is a
  * softer contract than the tile-data endpoint it still points at (`sources.openmaptiles.url`),
  * so baking it here means an upstream layer-id rename can't silently break or throw at

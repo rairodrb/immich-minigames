@@ -7,7 +7,7 @@ import { prefetchImage } from "./imageLoading"
 import { ChevronLeftIcon, ChevronRightIcon } from "./icons"
 
 // Round-scoped photo browser: however many extra photos the round carries (each game caps this
-// itself, e.g. games/geoguessr/game.py's/games/dateguessr/game.py's MAX_EXTRA_ASSETS), main
+// itself, e.g. games/guessr/game.py's MAX_EXTRA_ASSETS), main
 // "answer" asset first. Purely for the player to look around - it never affects the guess or the
 // score. Controlled (index/onIndexChange), not internal state - a caller whose "Ver en Immich"/
 // "Reportar" menu needs to know which photo is currently shown (GeoguessrRounds.tsx/

@@ -207,11 +207,14 @@
     "guessAfter": "Danach",
     "guessBefore": "Davor"
   },
-  "geoguessr": {
-    "title": "Geoguessr",
+  "guessr": {
+    "title": "Guessr",
     "modes": {
-      "distanceBetweenGuess": "Klassisch"
-    },
+      "geoguessr": "Geoguessr",
+      "dateguessr": "Dateguessr"
+    }
+  },
+  "geoguessr": {
     "start": {
       "description": "Erraten Sie, wo jedes Foto aufgenommen wurde. Die Punktzahl nimmt mit der Entfernung vom echten Ort ab."
     },
@@ -220,10 +223,6 @@
     }
   },
   "dateguessr": {
-    "title": "Dateguessr",
-    "modes": {
-      "daysToDate": "Klassisch"
-    },
     "start": {
       "description": "Erraten Sie, wann jedes Foto aufgenommen wurde. Die Punktzahl nimmt mit der Entfernung vom echten Datum ab."
     },

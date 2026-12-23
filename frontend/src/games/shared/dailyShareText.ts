@@ -1,9 +1,8 @@
 import type { TFunction } from "i18next"
 
-import { GameType } from "../../api/types/common"
+import { GameType, Mode } from "../../api/types/common"
 import type { GameOut } from "../../api/types/common"
-import type { DateguessrRoundOut } from "../../api/types/dateguessr"
-import type { GeoguessrRoundOut } from "../../api/types/geoguessr"
+import type { DateguessrRoundOut, GeoguessrRoundOut } from "../../api/types/guessr"
 import type { ImmichdleRoundOut } from "../../api/types/immichdle"
 import type { WhosThatPersonRoundOut } from "../../api/types/whosThatPerson"
 import { fixedLengthResult } from "../Trivium/correctCount"
@@ -18,22 +17,30 @@ function shareDate(t: TFunction, iso: string | null | undefined): string {
   return iso ? t("daily.share.date", { date: new Date(iso) }) : ""
 }
 
-function assetRoundsBody(
-  t: TFunction,
-  rounds: (GeoguessrRoundOut | DateguessrRoundOut)[],
-  detailFor: (round: GeoguessrRoundOut | DateguessrRoundOut) => string,
-  score: number,
-  maxScore: number | undefined,
-): string {
-  const lines = rounds.map((round) => {
+type GuessrRoundOut = GeoguessrRoundOut | DateguessrRoundOut
+
+// How far off a round's guess was, in its own mode's terms.
+function guessrDetail(t: TFunction, round: GuessrRoundOut): string {
+  switch (round.mode) {
+    case Mode.Geoguessr:
+      return round.distance_km == null
+        ? t("daily.share.kmUnknown")
+        : t("daily.share.km", { value: round.distance_km })
+    case Mode.Dateguessr:
+      return t("daily.share.days", { count: round.days_off ?? "?" })
+  }
+}
+
+function guessrBody(t: TFunction, game: GameOut): string {
+  const lines = (game.rounds as GuessrRoundOut[]).map((round) => {
     const delta = round.score_delta ?? 0
     return t("daily.share.roundLine", {
-      color: LEVEL_EMOJI[scoreLevel(delta, maxScore)],
+      color: LEVEL_EMOJI[scoreLevel(delta, game.config.max_score)],
       points: delta,
-      detail: detailFor(round),
+      detail: guessrDetail(t, round),
     })
   })
-  return [...lines, t("daily.share.total", { score })].join("\n")
+  return [...lines, t("daily.share.total", { score: game.score })].join("\n")
 }
 
 function whosThatPersonCorrectTotal(game: GameOut): { correct: number; total: number } {
@@ -61,26 +68,8 @@ export function buildDailyShareBody(t: TFunction, game: GameOut): string {
     case GameType.MoreOrLess:
       return t("daily.share.moreOrLess", { score: game.score })
 
-    case GameType.Geoguessr:
-      return assetRoundsBody(
-        t,
-        game.rounds as GeoguessrRoundOut[],
-        (round) => {
-          const km = (round as GeoguessrRoundOut).distance_km
-          return km == null ? t("daily.share.kmUnknown") : t("daily.share.km", { value: km })
-        },
-        game.score,
-        game.config.max_score,
-      )
-
-    case GameType.Dateguessr:
-      return assetRoundsBody(
-        t,
-        game.rounds as DateguessrRoundOut[],
-        (round) => t("daily.share.days", { count: (round as DateguessrRoundOut).days_off ?? "?" }),
-        game.score,
-        game.config.max_score,
-      )
+    case GameType.Guessr:
+      return guessrBody(t, game)
 
     case GameType.Immichdle: {
       const rounds = game.rounds as ImmichdleRoundOut[]
@@ -135,9 +124,8 @@ export function buildDailyShareOneLiner(t: TFunction, game: GameOut): string {
     case GameType.MoreOrLess:
       return t("daily.share.moreOrLess", { score: game.score })
 
-    case GameType.Geoguessr:
-    case GameType.Dateguessr: {
-      const rounds = game.rounds as (GeoguessrRoundOut | DateguessrRoundOut)[]
+    case GameType.Guessr: {
+      const rounds = game.rounds as GuessrRoundOut[]
       const squares = rounds
         .map((round) => LEVEL_EMOJI[scoreLevel(round.score_delta ?? 0, game.config.max_score)])
         .join("")

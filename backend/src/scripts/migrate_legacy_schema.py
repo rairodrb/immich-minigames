@@ -205,6 +205,26 @@ def _copy_game_settings(
             )
 
 
+# Same renames as 0021_merge_guessr.py. The target is already at head when the copy runs, so that
+# migration has nothing left to rename by the time these rows arrive.
+_MERGED_GAMES = (
+    ("geoguessr", "distanceBetweenGuess", "guessr", "geoguessr"),
+    ("dateguessr", "daysToDate", "guessr", "dateguessr"),
+)
+
+
+def _rename_merged_games(target: psycopg.Connection, target_schema: str) -> None:
+    with target.cursor() as cur:
+        for table in ("games", "game_settings"):
+            for from_type, from_mode, to_type, to_mode in _MERGED_GAMES:
+                cur.execute(
+                    sql.SQL("UPDATE {}.{} SET game_type = %s, mode = %s WHERE game_type = %s AND mode = %s").format(
+                        sql.Identifier(target_schema), sql.Identifier(table)
+                    ),
+                    (to_type, to_mode, from_type, from_mode),
+                )
+
+
 def _games_has_user_id(source: psycopg.Connection, source_schema: str) -> bool:
     with source.cursor() as cur:
         cur.execute(
@@ -478,6 +498,8 @@ def _copy_legacy_data(
                 table=table,
                 columns=columns,
             )
+
+        _rename_merged_games(target, target_schema)
 
         # Verified inside the still-open target transaction, so a mismatch rolls back the copy.
         copied = {table: _count(target, target_schema, table) for table in source_counts}

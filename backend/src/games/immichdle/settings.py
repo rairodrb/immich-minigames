@@ -9,7 +9,7 @@ from games.settings_spec import NO_REPEAT_DAYS_SPEC, SettingSpec
 
 # min/max on the asset_count_weight entries below are the exponent's actual valid range (0=uniform,
 # 1=fully proportional to asset count), not the generous-multiplier safety rail this module's other
-# max_values use. Independent constants per mode (like Geoguessr/Dateguessr's own copies) rather
+# max_values use. Independent constants per mode (like Guessr's own copies) rather
 # than one shared default, even though both happen to default to 0.2 today.
 SETTING_SPECS: dict[str, list[SettingSpec]] = {
     MODE_PERSON: [

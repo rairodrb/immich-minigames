@@ -14,8 +14,7 @@ DEFAULT_LANGUAGE = "en"
 
 GAME_DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "more-or-less": {"en": "More or Less", "es": "More or Less", "fr": "Plus ou Moins", "de": "Mehr oder Weniger"},
-    "geoguessr": {"en": "Geoguessr", "es": "Geoguessr", "fr": "Geoguessr", "de": "Geoguessr"},
-    "dateguessr": {"en": "Dateguessr", "es": "Dateguessr", "fr": "Dateguessr", "de": "Dateguessr"},
+    "guessr": {"en": "Guessr", "es": "Guessr", "fr": "Guessr", "de": "Guessr"},
     "immichdle": {"en": "Immichdle", "es": "Immichdle", "fr": "Immichdle", "de": "Immichdle"},
     "whos-that-person": {
         "en": "Who's That Person",

@@ -46,7 +46,7 @@ class TestCreateGame:
         assert response.status_code == 401
 
     def test_unsupported_mode_returns_400(self, logged_client):
-        response = logged_client.post("/api/v1/games", json={"type": "geoguessr", "mode": "default"})
+        response = logged_client.post("/api/v1/games", json={"type": "guessr", "mode": "default"})
 
         assert response.status_code == 400
 

@@ -28,7 +28,7 @@ def effective_values(specs: list[SettingSpec], overrides: dict[str, float] | Non
 
 def validate_values(specs: list[SettingSpec], values: dict[str, float], *, what: str) -> None:
     """Admin input for an update: every key must be one of `specs`, and every value within its
-    spec's bounds. `what` names the target in the error (e.g. "geoguessr/standard")."""
+    spec's bounds. `what` names the target in the error (e.g. "guessr/geoguessr")."""
     by_key = {spec.key: spec for spec in specs}
     for key, value in values.items():
         spec = by_key.get(key)

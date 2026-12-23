@@ -25,7 +25,7 @@ function round(id: string, answered: boolean): TimelineRoundOut {
   }
 }
 
-const foreignRound = { game_type: GameType.Geoguessr, id: "x" } as unknown as RoundOut
+const foreignRound = { game_type: GameType.Guessr, id: "x" } as unknown as RoundOut
 
 function game(rounds: RoundOut[]): GameOut {
   return {

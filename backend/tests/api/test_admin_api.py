@@ -5,8 +5,8 @@ from uuid import UUID
 from conftest import mint_invite_code
 
 from api.session_cookie import SESSION_COOKIE_NAME
-from games.geoguessr import GAME_TYPE as GEOGUESSR_TYPE
-from games.geoguessr import MODE_DISTANCE_BETWEEN_GUESS
+from games.guessr import GAME_TYPE as GUESSR_TYPE
+from games.guessr import MODE_GEOGUESSR
 from persistence.games import GameModel
 from persistence.invites import InviteModel
 from persistence.notifications import (
@@ -291,9 +291,7 @@ class TestDeleteUser:
                 ReportModel(user_id=user_id, entity_type="asset", entity_id=uuid.uuid4(), reason="asset_date"),
             ]
         )
-        game = GameModel(
-            user_id=user_id, game_type=GEOGUESSR_TYPE, mode=MODE_DISTANCE_BETWEEN_GUESS, finished=True, score=10**6
-        )
+        game = GameModel(user_id=user_id, game_type=GUESSR_TYPE, mode=MODE_GEOGUESSR, finished=True, score=10**6)
         db_session.add(game)
         db_session.commit()
         return game
@@ -326,7 +324,7 @@ class TestDeleteUser:
         assert db_session.query(ReportModel).filter_by(user_id=target_id).count() == 1
 
         # A score no real game reaches, so this row is first whatever other tests left in the table.
-        url = f"/api/v1/games/{GEOGUESSR_TYPE}/{MODE_DISTANCE_BETWEEN_GUESS}/leaderboard"
+        url = f"/api/v1/games/{GUESSR_TYPE}/{MODE_GEOGUESSR}/leaderboard"
         top = client.get(url).json()["entries"][0]
         assert (top["username"], top["skin_person_id"], top["best_score"]) == (None, None, 10**6)
         db_session.delete(game)

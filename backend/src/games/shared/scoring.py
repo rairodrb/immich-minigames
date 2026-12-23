@@ -1,5 +1,5 @@
 """Pure scoring curve shared by any game that wants exponential-decay-by-distance scoring
-(Geoguessr/Dateguessr today) - see games/shared/'s docstring for what belongs here and why."""
+(Guessr today) - see games/shared/'s docstring for what belongs here and why."""
 
 import math
 

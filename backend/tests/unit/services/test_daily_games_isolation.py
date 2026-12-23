@@ -76,15 +76,13 @@ class TestDailyGamesExcludedFromPersonalRecords:
 class TestDailyGamesExcludedFromLeaderboard:
     def test_a_finished_daily_game_does_not_appear(self, games_service, scores_service, db_session, auth_service):
         user = _register_user(auth_service)
-        game, _ = _make_daily_game(
-            games_service, db_session, user_id=user.id, game_type="dateguessr", mode="daysToDate"
-        )
+        game, _ = _make_daily_game(games_service, db_session, user_id=user.id, game_type="guessr", mode="dateguessr")
         row = db_session.get(GameModel, game.id)
         row.finished = True
         row.score = 999
         db_session.commit()
 
-        entries = scores_service.get_leaderboard("dateguessr", "daysToDate", "all")
+        entries = scores_service.get_leaderboard("guessr", "dateguessr", "all")
 
         assert user.username not in {e.username for e in entries}
 

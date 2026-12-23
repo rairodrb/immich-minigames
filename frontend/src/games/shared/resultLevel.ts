@@ -1,7 +1,7 @@
 // How good a round's result was, for coloring its result card and the daily share text's emojis.
 export type ResultLevel = "good" | "mid" | "bad"
 
-// Mirrors MAX_SCORE in backend/src/games/geoguessr/round.py and games/dateguessr/round.py (both
+// Mirrors MAX_SCORE in backend/src/games/guessr/round.py (both
 // 5000) - only a fallback, the real value comes in the game's own config.max_score.
 export const DEFAULT_MAX_SCORE = 5000
 

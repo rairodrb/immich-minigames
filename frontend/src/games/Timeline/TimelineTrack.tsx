@@ -8,7 +8,7 @@ import { prefersReducedMotion } from "../../motion"
 
 // The strip is a plain scrollable list, NOT a proportional timeline ruler: fixed card width and
 // fixed gap between every pair of cards, no matter how far
-// apart their real dates are. Nothing here reuses Dateguessr/TimelineRuler.tsx or any of its
+// apart their real dates are. Nothing here reuses Guessr/TimelineRuler.tsx or any of its
 // scale/zoom math.
 const TRACK_GAP_CLASS = "gap-2.5 md:gap-3.5"
 // Every gap's height matches the track's own card size (TimelineCard.tsx's SIZE_CLASS) so the row

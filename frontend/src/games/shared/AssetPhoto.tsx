@@ -12,7 +12,7 @@ import type { Point } from "./usePointerGestures"
 import { usePointerGestures } from "./usePointerGestures"
 
 // Same "zoom anchored under the cursor/pinch midpoint" UX principle as
-// games/Dateguessr/TimelineRuler.tsx, just 2D (translate x/y + scale) instead of its 1D
+// games/Guessr/TimelineRuler.tsx, just 2D (translate x/y + scale) instead of its 1D
 // pixels-per-day/center-day - both built on the same usePointerGestures/useNonPassiveWheel
 // mechanics, applying them to a different transform.
 const MIN_SCALE = 1

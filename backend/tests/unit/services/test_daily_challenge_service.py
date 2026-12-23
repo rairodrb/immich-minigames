@@ -11,10 +11,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from games.dateguessr import GAME_TYPE as DATEGUESSR_TYPE
-from games.dateguessr import MODE_DAYS_TO_DATE
-from games.geoguessr import GAME_TYPE as GEOGUESSR_TYPE
-from games.geoguessr import MODE_DISTANCE_BETWEEN_GUESS
+from games.guessr import GAME_TYPE as GUESSR_TYPE
+from games.guessr import MODE_DATEGUESSR, MODE_GEOGUESSR
 from games.immichdle import GAME_TYPE as IMMICHDLE_TYPE
 from games.immichdle import MODE_PERSON
 from games.more_or_less import GAME_TYPE as MORE_OR_LESS_TYPE
@@ -36,8 +34,8 @@ _BASE_DATE = date(2020, 1, 1)
 
 _TOUCHED_GAME_TYPES = [
     MORE_OR_LESS_TYPE,
-    GEOGUESSR_TYPE,
-    DATEGUESSR_TYPE,
+    GUESSR_TYPE,
+    GUESSR_TYPE,
     IMMICHDLE_TYPE,
     WHOS_THAT_PERSON_TYPE,
     TIMELINE_TYPE,
@@ -97,20 +95,18 @@ class TestSpecShapePerGame:
         assert isinstance(challenge.spec["chain"][0]["value"], str)  # ISO date, not an asset-count int
 
     def test_geoguessr_rounds(self, daily_challenge_service, daily_settings_service):
-        daily_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, values={"total_rounds": 2})
+        daily_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, values={"total_rounds": 2})
 
-        challenge = daily_challenge_service.get_or_create_challenge(
-            _next_date(), GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS
-        )
+        challenge = daily_challenge_service.get_or_create_challenge(_next_date(), GUESSR_TYPE, MODE_GEOGUESSR)
 
         assert len(challenge.spec["rounds"]) == 2
         assert "id" in challenge.spec["rounds"][0]["main"]
         assert "extras" in challenge.spec["rounds"][0]
 
     def test_dateguessr_rounds(self, daily_challenge_service, daily_settings_service):
-        daily_settings_service.update_settings(DATEGUESSR_TYPE, MODE_DAYS_TO_DATE, values={"total_rounds": 2})
+        daily_settings_service.update_settings(GUESSR_TYPE, MODE_DATEGUESSR, values={"total_rounds": 2})
 
-        challenge = daily_challenge_service.get_or_create_challenge(_next_date(), DATEGUESSR_TYPE, MODE_DAYS_TO_DATE)
+        challenge = daily_challenge_service.get_or_create_challenge(_next_date(), GUESSR_TYPE, MODE_DATEGUESSR)
 
         assert len(challenge.spec["rounds"]) == 2
         assert "date" in challenge.spec["rounds"][0]["main"]
@@ -136,11 +132,9 @@ class TestSpecShapePerGame:
     def test_effective_settings_are_snapshotted_onto_the_challenge(
         self, daily_challenge_service, daily_settings_service
     ):
-        daily_settings_service.update_settings(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS, values={"total_rounds": 2})
+        daily_settings_service.update_settings(GUESSR_TYPE, MODE_GEOGUESSR, values={"total_rounds": 2})
 
-        challenge = daily_challenge_service.get_or_create_challenge(
-            _next_date(), GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS
-        )
+        challenge = daily_challenge_service.get_or_create_challenge(_next_date(), GUESSR_TYPE, MODE_GEOGUESSR)
 
         assert challenge.settings["total_rounds"] == 2
         assert challenge.settings["decay_km"] == 1500.0  # untouched key still falls back to its default

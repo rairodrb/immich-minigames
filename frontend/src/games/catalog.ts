@@ -11,13 +11,10 @@ import { GameType, Mode } from "../api/types/common"
 // bundle, since this catalog is imported eagerly from the app's entry routes. Callers that render
 // `component`/`roundsComponent` need a <Suspense> boundary above them (see menu/GameRoute.tsx,
 // menu/DailyGameRoute.tsx, games/rounds/RoundsPage.tsx).
-const DateguessrGame = lazyNamed(() => import("./Dateguessr/DateguessrGame"), "DateguessrGame")
-const DateguessrRounds = lazyNamed(
-  () => import("./Dateguessr/DateguessrRounds"),
-  "DateguessrRounds",
-)
-const GeoguessrGame = lazyNamed(() => import("./Geoguessr/GeoguessrGame"), "GeoguessrGame")
-const GeoguessrRounds = lazyNamed(() => import("./Geoguessr/GeoguessrRounds"), "GeoguessrRounds")
+const DateguessrGame = lazyNamed(() => import("./Guessr/DateguessrGame"), "DateguessrGame")
+const DateguessrRounds = lazyNamed(() => import("./Guessr/DateguessrRounds"), "DateguessrRounds")
+const GeoguessrGame = lazyNamed(() => import("./Guessr/GeoguessrGame"), "GeoguessrGame")
+const GeoguessrRounds = lazyNamed(() => import("./Guessr/GeoguessrRounds"), "GeoguessrRounds")
 const ImmichdleGame = lazyNamed(() => import("./Immichdle/ImmichdleGame"), "ImmichdleGame")
 const ImmichdleRounds = lazyNamed(() => import("./Immichdle/ImmichdleRounds"), "ImmichdleRounds")
 const AlbumdleRounds = lazyNamed(() => import("./Immichdle/AlbumdleRounds"), "AlbumdleRounds")
@@ -120,26 +117,20 @@ export const GAME_CATALOG: CatalogGame[] = [
     ],
   },
   {
-    gameType: GameType.Geoguessr,
-    gameTitleKey: "geoguessr.title",
+    gameType: GameType.Guessr,
+    gameTitleKey: "guessr.title",
     modes: [
       {
-        mode: Mode.DistanceBetweenGuess,
-        modeTitleKey: "geoguessr.modes.distanceBetweenGuess",
+        mode: Mode.Geoguessr,
+        modeTitleKey: "guessr.modes.geoguessr",
         component: GeoguessrGame,
         coverUrl: "/covers/geoguessr.webp",
         roundsComponent: GeoguessrRounds,
         roundsLayout: "fullscreen",
       },
-    ],
-  },
-  {
-    gameType: GameType.Dateguessr,
-    gameTitleKey: "dateguessr.title",
-    modes: [
       {
-        mode: Mode.DaysToDate,
-        modeTitleKey: "dateguessr.modes.daysToDate",
+        mode: Mode.Dateguessr,
+        modeTitleKey: "guessr.modes.dateguessr",
         component: DateguessrGame,
         coverUrl: "/covers/dateguessr.webp",
         roundsComponent: DateguessrRounds,

@@ -17,7 +17,7 @@ class RoundDto:
     out_class: type[BaseModel]
     # Whether this round type has a meaningful pass/fail "correct" (MoreOrLess/Immichdle/
     # WhosThatPerson/Timeline/Trivium) vs. a continuous score with no such concept
-    # (Geoguessr/Dateguessr).
+    # (Guessr).
     has_binary_correctness: bool
 
 

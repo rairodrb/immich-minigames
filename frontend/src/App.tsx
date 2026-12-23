@@ -1,11 +1,13 @@
 import { QueryClientProvider } from "@tanstack/react-query"
 import { Suspense } from "react"
 import {
+  Navigate,
   Outlet,
   Route,
   RouterProvider,
   createBrowserRouter,
   createRoutesFromElements,
+  useLocation,
 } from "react-router-dom"
 
 import { queryClient } from "./api/queryClient"
@@ -20,6 +22,7 @@ import { OfflineBanner } from "./games/shared/OfflineBanner"
 import { lazyNamed } from "./lazyNamed"
 import { MainMenu } from "./menu/MainMenu"
 import { NavLayout } from "./menu/NavLayout"
+import { movedPath } from "./movedGames"
 import { useApplyUpdateOnNavigate } from "./pwa/useApplyUpdateOnNavigate"
 import { RouteErrorBoundary, RootRouteError } from "./RouteErrorBoundary"
 import { ThemeProvider } from "./theme/ThemeProvider"
@@ -53,6 +56,9 @@ const LeaderboardPage = lazyNamed(() => import("./menu/LeaderboardPage"), "Leade
 // too), auth, and the Suspense boundary every lazy page above loads under.
 function RootLayout() {
   useApplyUpdateOnNavigate()
+  const { pathname, search } = useLocation()
+  const moved = movedPath(pathname)
+  if (moved) return <Navigate to={moved + search} replace />
   return (
     <RouteErrorBoundary>
       <OfflineBanner />

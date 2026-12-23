@@ -19,15 +19,15 @@ const catalog = [
     modes: [{ mode: "personAssets" }, { mode: "albumAssets" }],
   },
   {
-    gameType: "geoguessr",
-    gameTitleKey: "geoguessr.title",
-    modes: [{ mode: "distanceBetweenGuess" }],
+    gameType: "guessr",
+    gameTitleKey: "guessr.title",
+    modes: [{ mode: "geoguessr" }],
   },
 ] as unknown as CatalogGame[]
 
 const dailyTargets = [
   { gameType: "moreOrLess", mode: "personAssets" },
-  { gameType: "geoguessr", mode: "distanceBetweenGuess" },
+  { gameType: "guessr", mode: "geoguessr" },
 ]
 
 describe("cycleIndex", () => {
@@ -47,12 +47,12 @@ describe("cycleIndex", () => {
 describe("buildCategories", () => {
   it("puts daily first, then the catalog in menu order", () => {
     const ids = buildCategories(dailyTargets, catalog).map((c) => c.id)
-    expect(ids).toEqual([DAILY_CATEGORY, "moreOrLess", "geoguessr"])
+    expect(ids).toEqual([DAILY_CATEGORY, "moreOrLess", "guessr"])
   })
 
   it("omits daily entirely when no mode is in the rotation", () => {
     const ids = buildCategories([], catalog).map((c) => c.id)
-    expect(ids).toEqual(["moreOrLess", "geoguessr"])
+    expect(ids).toEqual(["moreOrLess", "guessr"])
   })
 })
 
@@ -96,12 +96,7 @@ describe("resolveNav", () => {
   })
 
   it("wraps the category ring from the last game back to daily", () => {
-    const nav = resolveNav(
-      categories,
-      "geoguessr",
-      { gameType: "geoguessr", mode: "distanceBetweenGuess" },
-      "",
-    )
+    const nav = resolveNav(categories, "guessr", { gameType: "guessr", mode: "geoguessr" }, "")
     expect(nav?.nextCategoryHref).toBe("/daily/moreOrLess/personAssets/leaderboard")
   })
 
@@ -109,7 +104,7 @@ describe("resolveNav", () => {
     const nav = resolveNav(
       categories,
       DAILY_CATEGORY,
-      { gameType: "geoguessr", mode: "distanceBetweenGuess" },
+      { gameType: "guessr", mode: "geoguessr" },
       "",
     )
     expect(nav?.nextCategoryHref).toBe("/moreOrLess/personAssets/leaderboard")
@@ -122,9 +117,7 @@ describe("resolveNav", () => {
       { gameType: "moreOrLess", mode: "personAssets" },
       "?date=2026-08-20",
     )
-    expect(nav?.nextModeHref).toBe(
-      "/daily/geoguessr/distanceBetweenGuess/leaderboard?date=2026-08-20",
-    )
+    expect(nav?.nextModeHref).toBe("/daily/guessr/geoguessr/leaderboard?date=2026-08-20")
     expect(nav?.nextCategoryHref).toBe("/moreOrLess/personAssets/leaderboard")
   })
 

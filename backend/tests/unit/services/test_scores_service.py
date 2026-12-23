@@ -170,11 +170,11 @@ class TestLeaderboard:
             user_id=user.id,
             score=100,
             finished=False,
-            game_type="dateguessr",
-            mode="daysToDate",
+            game_type="guessr",
+            mode="dateguessr",
         )
 
-        entries = scores_service.get_leaderboard("dateguessr", "daysToDate", "all")
+        entries = scores_service.get_leaderboard("guessr", "dateguessr", "all")
 
         assert user.username not in {e.username for e in entries}
 
@@ -254,11 +254,11 @@ class TestLeaderboard:
                 db_session,
                 user_id=user.id,
                 score=base + score,
-                game_type="geoguessr",
-                mode="distanceBetweenGuess",
+                game_type="guessr",
+                mode="geoguessr",
             )
 
-        entries = scores_service.get_leaderboard("geoguessr", "distanceBetweenGuess", "all")
+        entries = scores_service.get_leaderboard("guessr", "geoguessr", "all")
 
         assert len(entries) == 15
         ours = [e for e in entries if e.username in {u.username for u in users}]
@@ -269,7 +269,7 @@ class TestLeaderboard:
 
     def test_unsupported_game_type_raises(self, scores_service):
         with pytest.raises(UnsupportedGameError):
-            scores_service.get_leaderboard("geoguessr", "not-a-real-mode", "all")
+            scores_service.get_leaderboard("guessr", "not-a-real-mode", "all")
 
     def test_no_games_returns_an_empty_list(self, scores_service):
         entries = scores_service.get_leaderboard("whos-that-person", "namedFaces", "all")

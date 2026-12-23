@@ -14,7 +14,7 @@ import { cleanup } from "@testing-library/react"
 afterEach(cleanup)
 
 // jsdom doesn't implement ResizeObserver - several components track their own rendered size with
-// it directly (games/shared/useElementSize.ts, games/Dateguessr/TimelineRuler.tsx's own inline
+// it directly (games/shared/useElementSize.ts, games/Guessr/TimelineRuler.tsx's own inline
 // one), which throws on mount without this. A no-op stub is enough: none of those components'
 // *tests* assert on a real resize, just on rendering without crashing. Guarded on `window` so this
 // stays a no-op in the default `node` environment, same as the jest-dom import above.

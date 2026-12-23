@@ -1307,10 +1307,10 @@ export interface components {
       days_off: number | null
       /**
        * Game Type
-       * @default dateguessr
+       * @default guessr
        * @constant
        */
-      game_type: "dateguessr"
+      game_type: "guessr"
       /** Guess Date */
       guess_date: string | null
       /**
@@ -1318,6 +1318,12 @@ export interface components {
        * Format: uuid
        */
       id: string
+      /**
+       * Mode
+       * @default dateguessr
+       * @constant
+       */
+      mode: "dateguessr"
       /** Round Index */
       round_index: number
       /** Score Delta */
@@ -1477,10 +1483,10 @@ export interface components {
       distance_km: number | null
       /**
        * Game Type
-       * @default geoguessr
+       * @default guessr
        * @constant
        */
-      game_type: "geoguessr"
+      game_type: "guessr"
       /** Guess Latitude */
       guess_latitude: number | null
       /** Guess Longitude */
@@ -1490,6 +1496,12 @@ export interface components {
        * Format: uuid
        */
       id: string
+      /**
+       * Mode
+       * @default geoguessr
+       * @constant
+       */
+      mode: "geoguessr"
       /** Round Index */
       round_index: number
       /** Score Delta */

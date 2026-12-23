@@ -528,7 +528,7 @@ describe("backToIdle", () => {
 describe("markDailyFinished", () => {
   it("updates only its own mode and leaves the others alone", async () => {
     const env = await freshEnv()
-    const other = modeStatus({ game_type: "geoguessr", mode: "arcade", status: "not_played" })
+    const other = modeStatus({ game_type: "guessr", mode: "arcade", status: "not_played" })
     env.getDailyStatus.mockResolvedValue(dailyStatus([modeStatus(), other]))
     // Marking this mode finished feeds straight back into the idle effect (the screen is still
     // idle here), which then legitimately goes and loads the finished game - so getGame has to be
@@ -670,7 +670,7 @@ describe("markRecordBeaten", () => {
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)
     env.queryClient.setQueryData(RECORDS_KEY, {
-      records: [{ game_type: "geoguessr", mode: "arcade", best_score: 5 }],
+      records: [{ game_type: "guessr", mode: "arcade", best_score: 5 }],
     })
 
     const { result } = env.renderHook(() => env.useGameSession(config()))
@@ -678,7 +678,7 @@ describe("markRecordBeaten", () => {
 
     expect(env.queryClient.getQueryData(RECORDS_KEY)).toEqual({
       records: [
-        { game_type: "geoguessr", mode: "arcade", best_score: 5 },
+        { game_type: "guessr", mode: "arcade", best_score: 5 },
         { game_type: GAME_TYPE, mode: MODE, best_score: 20 },
       ],
     })

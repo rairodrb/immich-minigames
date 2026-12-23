@@ -7,12 +7,12 @@ back `game_type` in the guess body would be redundant - and worse, if it disagre
 actual type, nothing would catch the mismatch before it reached the domain layer as a
 wrongly-shaped guess.
 
-`_round_out_tag` (not a plain `Field(discriminator="game_type")`) exists because Immichdle now has
-two modes with two different round shapes sharing one `game_type` ("immichdle") - a plain
+`_round_out_tag` (not a plain `Field(discriminator="game_type")`) exists because some games have
+modes with differently shaped rounds sharing one `game_type` (Immichdle, Guessr) - a plain
 single-field discriminator can't map one literal value to two classes (pydantic raises at class-
 definition time: "Value 'immichdle' for discriminator 'game_type' mapped to multiple choices").
-Both `ImmichdleRoundOut`/`AlbumdleRoundOut` carry a `mode` field for exactly this reason; every
-other game/mode still discriminates on `game_type` alone.
+Those round DTOs carry a `mode` field for exactly this reason; every other game still discriminates
+on `game_type` alone.
 
 Everything that doesn't spread across every game/mode lives in a sibling module instead
 (api/dto/persons.py, albums.py, records.py, leaderboard.py, daily.py, admin.py, config.py),
@@ -25,9 +25,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, Discriminator, Tag
 
-from api.dto import dateguessr, geoguessr, immichdle, more_or_less, timeline, trivium, whos_that_person
-from api.dto.dateguessr import DateguessrPlayRoundIn, DateguessrRoundOut
-from api.dto.geoguessr import GeoguessrPlayRoundIn, GeoguessrRoundOut
+from api.dto import guessr, immichdle, more_or_less, timeline, trivium, whos_that_person
+from api.dto.guessr import (
+    DateguessrPlayRoundIn,
+    DateguessrRoundOut,
+    GeoguessrPlayRoundIn,
+    GeoguessrRoundOut,
+)
 from api.dto.immichdle import (
     AlbumdlePlayRoundIn,
     AlbumdleRevealOut,
@@ -52,20 +56,19 @@ class CreateGameIn(BaseModel):
 
 
 def _round_out_tag(v: Any) -> str:
-    """Discriminator callable for RoundOut - see module docstring. Every game_type except
-    "immichdle" is tagged by game_type alone; "immichdle" is tagged by "immichdle:<mode>" since
-    that's the one game_type shared by two differently-shaped round DTOs."""
+    """Discriminator callable for RoundOut - see module docstring. A game whose modes have their
+    own round DTOs is tagged "<game_type>:<mode>", every other one by game_type alone."""
     game_type = v.get("game_type") if isinstance(v, dict) else v.game_type
-    if game_type != "immichdle":
+    if game_type not in ("immichdle", "guessr"):
         return game_type
     mode = v.get("mode") if isinstance(v, dict) else v.mode
-    return f"immichdle:{mode}"
+    return f"{game_type}:{mode}"
 
 
 RoundOut = Annotated[
     Annotated[MoreOrLessRoundOut, Tag("more-or-less")]
-    | Annotated[GeoguessrRoundOut, Tag("geoguessr")]
-    | Annotated[DateguessrRoundOut, Tag("dateguessr")]
+    | Annotated[GeoguessrRoundOut, Tag("guessr:geoguessr")]
+    | Annotated[DateguessrRoundOut, Tag("guessr:dateguessr")]
     | Annotated[ImmichdleRoundOut, Tag("immichdle:person")]
     | Annotated[AlbumdleRoundOut, Tag("immichdle:album")]
     | Annotated[WhosThatPersonRoundOut, Tag("whos-that-person")]
@@ -77,8 +80,7 @@ RoundOut = Annotated[
 
 _ROUND_SPECS: dict[type[BaseRound], RoundDto] = {
     **more_or_less.ROUND_DTOS,
-    **geoguessr.ROUND_DTOS,
-    **dateguessr.ROUND_DTOS,
+    **guessr.ROUND_DTOS,
     **immichdle.ROUND_DTOS,
     **whos_that_person.ROUND_DTOS,
     **timeline.ROUND_DTOS,

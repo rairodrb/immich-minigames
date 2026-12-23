@@ -157,7 +157,7 @@ describe("applyGame", () => {
     const env = await freshEnv()
     env.getCurrentGame.mockResolvedValue(null)
     env.createGame.mockResolvedValue(
-      gameOut([{ game_type: GameType.Geoguessr, id: "r1" } as unknown as RoundOut]),
+      gameOut([{ game_type: GameType.Guessr, id: "r1" } as unknown as RoundOut]),
     )
 
     const { result } = env.renderHook(() => env.useRoundGame(config()))
@@ -254,7 +254,7 @@ describe("submitGuess", () => {
     const cfg = config({
       playRound: vi.fn().mockResolvedValue(
         playResult({
-          answered_round: { game_type: GameType.Geoguessr, id: "r1" } as unknown as RoundOut,
+          answered_round: { game_type: GameType.Guessr, id: "r1" } as unknown as RoundOut,
         }),
       ),
     })
@@ -273,7 +273,7 @@ describe("submitGuess", () => {
     const cfg = config({
       playRound: vi.fn().mockResolvedValue(
         playResult({
-          next_round: { game_type: GameType.Geoguessr, id: "r2" } as unknown as RoundOut,
+          next_round: { game_type: GameType.Guessr, id: "r2" } as unknown as RoundOut,
         }),
       ),
     })

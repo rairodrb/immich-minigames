@@ -74,7 +74,7 @@ def build_spec(mode: str, immich_service: ContentQueries, settings: dict[str, fl
 
 
 def exclusion_ids(spec: dict[str, Any]) -> set[UUID]:
-    # Every card in the spec is answer-content (no decorative extras, unlike Geoguessr/Dateguessr's
+    # Every card in the spec is answer-content (no decorative extras, unlike Guessr's
     # extra photos) - all of it must stay out of a future day's chain.
     return {UUID(card["id"]) for card in spec["cards"]}
 

@@ -6,7 +6,7 @@ score is 100, -5 per wrong guess (floored at 0, see games/immichdle/game.py's sh
 STARTING_SCORE/WRONG_GUESS_PENALTY). The game ends when a guess is correct (won) or the score hits
 0 (lost). See docs/GAMES/IMMICHDLE.md.
 
-Unlike MoreOrLess/Geoguessr/Dateguessr, the guessed entity isn't picked by the server ahead of
+Unlike MoreOrLess/Guessr, the guessed entity isn't picked by the server ahead of
 time - it's whichever person_id the player submits - so PersondleGame implements
 BaseImmichdleGame's `_resolve_and_score_guess` hook to resolve/validate the guess and compute its
 clues before scoring.

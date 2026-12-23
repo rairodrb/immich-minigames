@@ -5,7 +5,7 @@
 // A plain calendar date has no time component - `new Date("YYYY-MM-DD")` parses that as UTC
 // midnight, so formatting must stay in UTC too or it silently shifts a day backward in any
 // timezone behind UTC. Same UTC-safe pattern games/Immichdle/ClueCell.tsx already uses for its own
-// date clue, and games/Dateguessr/timeMath.ts's day-index math guards the same pitfall.
+// date clue, and games/Guessr/timeMath.ts's day-index math guards the same pitfall.
 export function formatBirthDate(value: string, language: string): string {
   return new Intl.DateTimeFormat(language, {
     year: "numeric",

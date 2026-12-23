@@ -16,9 +16,9 @@ const catalog = [
     ],
   },
   {
-    gameType: "geoguessr",
-    gameTitleKey: "geoguessr.title",
-    modes: [{ mode: "distanceBetweenGuess", modeTitleKey: "geoguessr.modes.distanceBetweenGuess" }],
+    gameType: "guessr",
+    gameTitleKey: "guessr.title",
+    modes: [{ mode: "geoguessr", modeTitleKey: "guessr.modes.geoguessr" }],
   },
 ] as unknown as CatalogGame[]
 
@@ -49,14 +49,14 @@ describe("pendingDailyModes", () => {
       status([
         modeStatus({ status: "finished", game_id: "g1", score: 10 }),
         modeStatus({ mode: "albumAssets", status: "in_progress", game_id: "g2" }),
-        modeStatus({ game_type: "geoguessr", mode: "distanceBetweenGuess" }),
+        modeStatus({ game_type: "guessr", mode: "geoguessr" }),
       ]),
       catalog,
     )
 
     expect(pending.map((p) => `${p.status.game_type}:${p.status.mode}`)).toEqual([
       "moreOrLess:albumAssets",
-      "geoguessr:distanceBetweenGuess",
+      "guessr:geoguessr",
     ])
   })
 

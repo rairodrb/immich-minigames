@@ -26,9 +26,9 @@ class TestRendersWithoutErrorsInEveryLanguage:
 
     @pytest.mark.parametrize("language", _LANGUAGES)
     def test_daily_reminder_streak_at_risk_interpolates_streak_and_game(self, language):
-        message = daily_reminder_streak_at_risk(language, "geoguessr", 5)
+        message = daily_reminder_streak_at_risk(language, "guessr", 5)
         assert "5" in message.body
-        assert game_display_name("geoguessr", language) in message.body
+        assert game_display_name("guessr", language) in message.body
 
     @pytest.mark.parametrize("language", _LANGUAGES)
     def test_daily_reminder_generic(self, language):

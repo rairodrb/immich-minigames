@@ -207,11 +207,14 @@
     "guessAfter": "Después",
     "guessBefore": "Antes"
   },
-  "geoguessr": {
-    "title": "Geoguessr",
+  "guessr": {
+    "title": "Guessr",
     "modes": {
-      "distanceBetweenGuess": "Clásico"
-    },
+      "geoguessr": "Geoguessr",
+      "dateguessr": "Dateguessr"
+    }
+  },
+  "geoguessr": {
     "start": {
       "description": "Adivina dónde se tomó cada foto. El puntaje baja según la distancia al lugar real."
     },
@@ -220,10 +223,6 @@
     }
   },
   "dateguessr": {
-    "title": "Dateguessr",
-    "modes": {
-      "daysToDate": "Clásico"
-    },
     "start": {
       "description": "Adivina cuándo se tomó cada foto. El puntaje baja según la distancia a la fecha real."
     },

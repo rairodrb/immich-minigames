@@ -88,7 +88,7 @@ class AssetQueries:
 
         if near_km is not None:
             # Coarse lat/lon bounding-box prefilter (box, not circle) - callers that need the exact
-            # circle (e.g. games/geoguessr/content.py's extra-photo radius) do a precise haversine post-filter
+            # circle (e.g. games/guessr/geoguessr.py's extra-photo radius) do a precise haversine post-filter
             # themselves. Degrees-per-km approximation: 111.0 km/degree of latitude everywhere,
             # scaled by cos(latitude) for longitude.
             lat, lon, radius_km = near_km

@@ -10,9 +10,8 @@ in either of them without an import cycle.
 The API layer keeps its own per-game DTO registry (api/dto/common.py) - tests/unit/games/
 test_registry_consistency.py checks the two cover the same games."""
 
-from games.dateguessr.definition import DEFINITION as DATEGUESSR
 from games.definition import GameDefinition, ModeDefinition
-from games.geoguessr.definition import DEFINITION as GEOGUESSR
+from games.guessr.definition import DEFINITION as GUESSR
 from games.immichdle.definition import DEFINITION as IMMICHDLE
 from games.more_or_less.definition import DEFINITION as MORE_OR_LESS
 from games.report_spec import ReportReason
@@ -23,8 +22,7 @@ from games.whos_that_person.definition import DEFINITION as WHOS_THAT_PERSON
 
 DEFINITIONS: list[GameDefinition] = [
     MORE_OR_LESS,
-    GEOGUESSR,
-    DATEGUESSR,
+    GUESSR,
     IMMICHDLE,
     WHOS_THAT_PERSON,
     TIMELINE,

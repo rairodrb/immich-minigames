@@ -1,5 +1,5 @@
 """Pure candidate-spreading helper shared by any game that samples a random pool and wants to
-avoid near-duplicate answers across rounds (Geoguessr/Dateguessr today) - see games/shared/'s
+avoid near-duplicate answers across rounds (Guessr today) - see games/shared/'s
 docstring for what belongs here and why."""
 
 from collections.abc import Callable

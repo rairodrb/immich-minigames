@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { GameType } from "../../api/types/common"
+import { GameType, Mode } from "../../api/types/common"
 import type { RoundOut } from "../../api/types/common"
-import type { GeoguessrRoundOut } from "../../api/types/geoguessr"
+import type { GeoguessrRoundOut } from "../../api/types/guessr"
 import type { RoundsComponentProps } from "../catalog"
 import { AssetCarousel } from "../shared/AssetCarousel"
 import { BackButton } from "../shared/BackButton"
@@ -17,7 +17,7 @@ import { useRoundStepper } from "../shared/useRoundStepper"
 import { MapPicker } from "./MapPicker"
 
 function isGeoguessrRound(round: RoundOut): round is GeoguessrRoundOut {
-  return round.game_type === GameType.Geoguessr
+  return round.game_type === GameType.Guessr && round.mode === Mode.Geoguessr
 }
 
 // MapPicker's onPinChange is a required prop even in read-only review - every round here is
@@ -64,7 +64,7 @@ export function GeoguessrRounds({ game, onBack }: RoundsComponentProps) {
         <AssetCarousel
           key={round.id}
           assetIds={round.asset_ids}
-          alt={t("geoguessr.title")}
+          alt={t("guessr.modes.geoguessr")}
           index={assetIndex}
           onIndexChange={setAssetIndex}
         />

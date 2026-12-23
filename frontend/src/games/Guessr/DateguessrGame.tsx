@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { playRound } from "../../api/games"
 import { GameType, Mode } from "../../api/types/common"
 import type { RoundOut } from "../../api/types/common"
-import type { DateguessrRoundOut } from "../../api/types/dateguessr"
+import type { DateguessrRoundOut } from "../../api/types/guessr"
 import type { GameComponentProps } from "../catalog"
 import { AssetCarousel } from "../shared/AssetCarousel"
 import { Button } from "../shared/Button"
@@ -18,8 +18,8 @@ import { useRoundGame } from "../shared/useRoundGame"
 import { ABOVE_RULER_BOTTOM_CLASS, RULER_BOTTOM_CLASS, TimelineRuler } from "./TimelineRuler"
 import { PinIcon } from "../shared/icons"
 
-const GAME_TYPE = GameType.Dateguessr
-const MODE = Mode.DaysToDate
+const GAME_TYPE = GameType.Guessr
+const MODE = Mode.Dateguessr
 // Fallback only - the real total (admin-configurable) comes from
 // game.config.total_rounds, read off the backend's live GameOut.config.
 const DEFAULT_TOTAL_ROUNDS = 5
@@ -28,10 +28,10 @@ const DEFAULT_TOTAL_ROUNDS = 5
 // score/days-off after it settles.
 const REVEAL_HOLD_MS = 2400
 
-// This component only ever creates/plays "dateguessr" games (see GAME_TYPE/MODE above), so a
-// mismatched game_type means the backend returned something unexpected.
+// This component only ever creates/plays Dateguessr games (see GAME_TYPE/MODE above), so a
+// mismatched round means the backend returned something unexpected.
 function isDateguessrRound(round: RoundOut): round is DateguessrRoundOut {
-  return round.game_type === GameType.Dateguessr
+  return round.game_type === GameType.Guessr && round.mode === Mode.Dateguessr
 }
 
 export function DateguessrGame({ daily = false }: GameComponentProps) {
@@ -98,7 +98,7 @@ export function DateguessrGame({ daily = false }: GameComponentProps) {
         <AssetCarousel
           key={round.id}
           assetIds={round.asset_ids}
-          alt={t("dateguessr.title")}
+          alt={t("guessr.modes.dateguessr")}
           index={assetIndex}
           onIndexChange={setAssetIndex}
         />

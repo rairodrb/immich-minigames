@@ -44,5 +44,5 @@ class DailySupport(Protocol):
         live admin settings. `rounds_played` is how many rounds already exist (0 right before
         calling .start(), or len(persisted rounds) when reconstructing an in-progress game) - only
         a game whose scripted source needs to resume mid-sequence (MoreOrLess's chain,
-        Geoguessr/Dateguessr/WhosThatPerson's rounds_spec index) actually uses it."""
+        Guessr/WhosThatPerson's rounds_spec index) actually uses it."""
         ...

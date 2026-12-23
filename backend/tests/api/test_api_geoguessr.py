@@ -2,7 +2,7 @@ from uuid import uuid4
 
 
 def _create_game(logged_client) -> dict:
-    response = logged_client.post("/api/v1/games", json={"type": "geoguessr", "mode": "distanceBetweenGuess"})
+    response = logged_client.post("/api/v1/games", json={"type": "guessr", "mode": "geoguessr"})
     assert response.status_code == 201
     return response.json()
 
@@ -17,7 +17,7 @@ class TestCreateGame:
         assert game["config"] == {"total_rounds": 5, "max_score": 5000}
         assert len(game["rounds"]) == 1
         round_ = game["rounds"][0]
-        assert round_["game_type"] == "geoguessr"
+        assert round_["game_type"] == "guessr"
         assert round_["actual_latitude"] is None
         assert round_["actual_longitude"] is None
         assert round_["distance_km"] is None

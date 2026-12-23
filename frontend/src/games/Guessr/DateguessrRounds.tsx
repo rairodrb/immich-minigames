@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { GameType } from "../../api/types/common"
+import { GameType, Mode } from "../../api/types/common"
 import type { RoundOut } from "../../api/types/common"
-import type { DateguessrRoundOut } from "../../api/types/dateguessr"
+import type { DateguessrRoundOut } from "../../api/types/guessr"
 import type { RoundsComponentProps } from "../catalog"
 import { AssetCarousel } from "../shared/AssetCarousel"
 import { BackButton } from "../shared/BackButton"
@@ -17,7 +17,7 @@ import { useRoundStepper } from "../shared/useRoundStepper"
 import { ABOVE_RULER_BOTTOM_CLASS, RULER_BOTTOM_CLASS, TimelineRuler } from "./TimelineRuler"
 
 function isDateguessrRound(round: RoundOut): round is DateguessrRoundOut {
-  return round.game_type === GameType.Dateguessr
+  return round.game_type === GameType.Guessr && round.mode === Mode.Dateguessr
 }
 
 // TimelineRuler's onSelectedChange is a required prop even in read-only review - every round here
@@ -55,7 +55,7 @@ export function DateguessrRounds({ game, onBack }: RoundsComponentProps) {
         <AssetCarousel
           key={round.id}
           assetIds={round.asset_ids}
-          alt={t("dateguessr.title")}
+          alt={t("guessr.modes.dateguessr")}
           index={assetIndex}
           onIndexChange={setAssetIndex}
         />

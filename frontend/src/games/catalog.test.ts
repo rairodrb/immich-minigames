@@ -145,7 +145,7 @@ describe("the catalog", () => {
 
   it("finds a registered mode and nothing else", () => {
     expect(findCatalogMode(GameType.MoreOrLess, Mode.PersonAssets)?.mode).toBe(Mode.PersonAssets)
-    expect(findCatalogMode(GameType.MoreOrLess, Mode.DaysToDate)).toBeUndefined()
+    expect(findCatalogMode(GameType.MoreOrLess, Mode.Dateguessr)).toBeUndefined()
     expect(findCatalogMode("nope", Mode.PersonAssets)).toBeUndefined()
   })
 })

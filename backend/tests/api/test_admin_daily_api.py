@@ -4,8 +4,8 @@ from uuid import UUID
 import pytest
 from conftest import mint_invite_code
 
-from games.geoguessr import GAME_TYPE as GEOGUESSR_TYPE
-from games.geoguessr import MODE_DISTANCE_BETWEEN_GUESS
+from games.guessr import GAME_TYPE as GUESSR_TYPE
+from games.guessr import MODE_GEOGUESSR
 from persistence.daily import DailyConfigModel
 from persistence.users import UserModel
 
@@ -13,7 +13,7 @@ from persistence.users import UserModel
 @pytest.fixture(autouse=True)
 def _clean_daily_configs(db_session):
     def _clear():
-        db_session.query(DailyConfigModel).filter(DailyConfigModel.game_type == GEOGUESSR_TYPE).delete()
+        db_session.query(DailyConfigModel).filter(DailyConfigModel.game_type == GUESSR_TYPE).delete()
         db_session.commit()
 
     _clear()
@@ -69,7 +69,7 @@ class TestListDailySettings:
 
         assert response.status_code == 200
         by_mode = {(g["game_type"], g["mode"]): g for g in response.json()}
-        geo = by_mode[(GEOGUESSR_TYPE, MODE_DISTANCE_BETWEEN_GUESS)]
+        geo = by_mode[(GUESSR_TYPE, MODE_GEOGUESSR)]
         assert geo["enabled"] is False
         keys = {s["key"] for s in geo["settings"]}
         assert "no_repeat_days" in keys
@@ -80,9 +80,7 @@ class TestUpdateDailySettings:
     def test_admin_can_enable_a_mode(self, client, db_session):
         _register_as_admin(client, db_session)
 
-        response = client.put(
-            f"/api/v1/admin/daily/{GEOGUESSR_TYPE}/{MODE_DISTANCE_BETWEEN_GUESS}", json={"enabled": True}
-        )
+        response = client.put(f"/api/v1/admin/daily/{GUESSR_TYPE}/{MODE_GEOGUESSR}", json={"enabled": True})
 
         assert response.status_code == 200
         assert response.json()["enabled"] is True
@@ -91,7 +89,7 @@ class TestUpdateDailySettings:
         _register_as_admin(client, db_session)
 
         response = client.put(
-            f"/api/v1/admin/daily/{GEOGUESSR_TYPE}/{MODE_DISTANCE_BETWEEN_GUESS}",
+            f"/api/v1/admin/daily/{GUESSR_TYPE}/{MODE_GEOGUESSR}",
             json={"values": {"no_repeat_days": 10}},
         )
 
@@ -102,9 +100,7 @@ class TestUpdateDailySettings:
     def test_non_admin_returns_403(self, client):
         _register(client)
 
-        response = client.put(
-            f"/api/v1/admin/daily/{GEOGUESSR_TYPE}/{MODE_DISTANCE_BETWEEN_GUESS}", json={"enabled": True}
-        )
+        response = client.put(f"/api/v1/admin/daily/{GUESSR_TYPE}/{MODE_GEOGUESSR}", json={"enabled": True})
 
         assert response.status_code == 403
 
@@ -112,7 +108,7 @@ class TestUpdateDailySettings:
         _register_as_admin(client, db_session)
 
         response = client.put(
-            f"/api/v1/admin/daily/{GEOGUESSR_TYPE}/{MODE_DISTANCE_BETWEEN_GUESS}",
+            f"/api/v1/admin/daily/{GUESSR_TYPE}/{MODE_GEOGUESSR}",
             json={"values": {"not_a_real_key": 1}},
         )
 
@@ -121,9 +117,7 @@ class TestUpdateDailySettings:
     def test_unknown_game_type_returns_404(self, client, db_session):
         _register_as_admin(client, db_session)
 
-        response = client.put(
-            f"/api/v1/admin/daily/not-a-real-game/{MODE_DISTANCE_BETWEEN_GUESS}", json={"enabled": True}
-        )
+        response = client.put(f"/api/v1/admin/daily/not-a-real-game/{MODE_GEOGUESSR}", json={"enabled": True})
 
         assert response.status_code == 404
 
@@ -132,11 +126,11 @@ class TestResetDailySettings:
     def test_reset_clears_values_but_keeps_enabled(self, client, db_session):
         _register_as_admin(client, db_session)
         client.put(
-            f"/api/v1/admin/daily/{GEOGUESSR_TYPE}/{MODE_DISTANCE_BETWEEN_GUESS}",
+            f"/api/v1/admin/daily/{GUESSR_TYPE}/{MODE_GEOGUESSR}",
             json={"enabled": True, "values": {"no_repeat_days": 10}},
         )
 
-        response = client.post(f"/api/v1/admin/daily/{GEOGUESSR_TYPE}/{MODE_DISTANCE_BETWEEN_GUESS}/reset")
+        response = client.post(f"/api/v1/admin/daily/{GUESSR_TYPE}/{MODE_GEOGUESSR}/reset")
 
         assert response.status_code == 200
         body = response.json()
@@ -147,6 +141,6 @@ class TestResetDailySettings:
     def test_unknown_game_type_returns_404(self, client, db_session):
         _register_as_admin(client, db_session)
 
-        response = client.post(f"/api/v1/admin/daily/not-a-real-game/{MODE_DISTANCE_BETWEEN_GUESS}/reset")
+        response = client.post(f"/api/v1/admin/daily/not-a-real-game/{MODE_GEOGUESSR}/reset")
 
         assert response.status_code == 404
