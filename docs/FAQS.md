@@ -38,6 +38,16 @@ Direct read-only access lets us query this data efficiently without duplicating 
 That said, you're running code with direct access to your personal photo database. Review the source code
 if you have concerns. The author takes no responsibility for any issues that arise.
 
+### Does the app contact any outside services?
+
+By default only one: Geoguessr's map loads its tiles from [OpenFreeMap](https://openfreemap.org).
+No photo or metadata is sent to it, but the round's reveal requests a close-up of the photo's real
+location, so OpenFreeMap can see roughly where that photo was taken. See
+[INSTALL.md § Map tiles and privacy](INSTALL.md#map-tiles-and-privacy). Thumbnails come from your
+own Immich instance and fonts are bundled with the app. The one other exception is optional: if you
+enable push notifications, they are delivered through each browser's own push service (Google's
+for Chrome, Mozilla's for Firefox, Apple's for Safari), as Web Push always is.
+
 ### Does this interfere with Immich's backups?
 
 **No — and making sure of that is why this app keeps its data in its own database.**
@@ -123,10 +133,9 @@ See `.env.example` in the repository root for the fully commented version.
 
 ### Which games are playable right now?
 
-✓ **All seven games are fully playable:**
+✓ **All six games are fully playable:**
 - **MoreOrLess:** Guess if person B has more/fewer photos than person A
-- **Geoguessr:** Guess where on a map a photo was taken
-- **Dateguessr:** Guess when on a timeline a photo was taken
+- **Guessr:** Guess where on a map (Geoguessr) when on a timeline (Dateguessr) or both (Fullguessr) a photo was taken
 - **Immichdle:** Guess a mystery person with comparative clues
 - **Timeline:** Place photos in correct chronological order
 - **Who'sThatPerson:** Guess who the person is when their face is hidden
@@ -217,15 +226,16 @@ uv run pytest
 ```
 
 These are integration tests against the real dev Immich Postgres, so `docker compose up -d` has to
-be running first. They also need **this app's own database to exist** — provision it once with:
+be running first. They also need **their own test database to exist** (`minigames_test`, separate
+from the `minigames` database the backend uses) — provision it once with:
 
 ```bash
-docker compose -f docker-compose.app.yml run --rm db-init
+DB_APP_DATABASE_NAME=minigames_test docker compose -f docker-compose.app.yml run --rm db-init
 ```
 
-Without it every test errors at setup with `database "minigames" does not exist`. The suite drops
-and recreates this app's own tables on each run, so don't point it at a database whose contents you
-want to keep.
+Without it pytest stops right away and prints that same command. The suite drops and recreates
+the test database's tables on each run; it always uses `minigames_test` regardless of what `.env`
+says, and refuses to reset any database whose name doesn't end in `_test`.
 
 ### What stack does this use?
 
@@ -326,7 +336,7 @@ For local development on `localhost`, PWA features will work as expected over HT
 
 ### Where do I report bugs?
 
-Open an issue on the [GitHub repository](https://github.com/open-rais/immich-minigames).
+Open an issue on the [GitHub repository](https://github.com/rairodrb/immich-minigames).
 
 ### Can I contribute?
 

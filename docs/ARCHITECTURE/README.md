@@ -58,7 +58,7 @@ Every game belongs to a logged-in account — there is no anonymous play. Login 
 session middleware requires a valid cookie on every route except the small allow-list of public
 ones (login/register/reset-password/health). `GameModel.user_id` is a real FK to the account and
 every ownership check (`GET /games/{id}`, `POST /games/{id}/rounds/{id}`) compares against it,
-raising `GameOwnershipError` on a mismatch. See BACKEND.md § Auth for the full request lifecycle.
+raising `GameOwnershipError` on a mismatch (only exception: viewing a finished daily you have finished too). See BACKEND.md § Auth for the full request lifecycle.
 
 ## Where the code lives
 
@@ -66,14 +66,15 @@ raising `GameOwnershipError` on a mismatch. See BACKEND.md § Auth for the full 
 backend/src/
   main.py            app wiring + the single place domain exceptions → HTTP status codes
   config.py          pydantic-settings, reads repo-root .env
-  api/               routes + DTOs (dto/ per game, auth_schemas.py, common.py)
-  services/          business logic (games, immich, ml, auth, game_settings, admin_bootstrap)
+  api/               routes + DTOs (dto/ per game plus auth.py, common.py)
+  services/          business logic (games, immich, ml, auth, game_settings, daily/, notifications/)
+  observability/     logging setup + the audit and perf loggers
   games/             one module per minigame + the shared BaseGame/BaseRound contract
   domain/            plain dataclasses mirroring Immich concepts (Asset/Person/Face/Album)
   persistence/       this app's own SQLAlchemy models + Immich's tables (read-only Core Tables)
   scripts/           bootstrap_db_role.py (one-shot DB provisioning)
 frontend/src/
-  api/               axios client, typed request fns, hand-mirrored types
+  api/               axios client, typed request fns, types generated from OpenAPI
   games/<Name>/      one folder per game; games/shared/ holds the reusable pieces
   menu/ auth/ admin/ theme/ i18n/
 ```

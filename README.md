@@ -23,8 +23,7 @@ to keep your photo metadata up to date.
 | Game | Inspired by | The idea |
 |---|---|---|
 | **MoreOrLess** | The classic [More Or Less](https://moreorless.io/) | Does person B have more or fewer photos than person A? |
-| **Geoguessr** | [GeoGuessr](https://www.geoguessr.com/) | Guess on a map where a photo was taken |
-| **Dateguessr** | Geoguessr, but with dates | Guess on a timeline when a photo was taken |
+| **Guessr** | [GeoGuessr](https://www.geoguessr.com/) | Guess where (on a map) when (on a timeline) or both a photo was taken |
 | **Immichdle** | Wordle-style games ([Wordle](https://www.nytimes.com/games/wordle/)) | Guess the mystery person with comparative clues |
 | **Timeline** | The board game [Timeline](https://www.zygomatic-games.com/en/game/timeline-classic/) | Place photos in chronological order |
 | **Who'sThatPerson** | ["Who's That Pokémon?"](https://pokemon.fandom.com/wiki/Who's_That_Pok%C3%A9mon%3F) | Guess who the person is when their face is hidden |
@@ -35,10 +34,9 @@ Detailed gameplay for each game, including modes and scoring rules, can be found
 
 ## Current Status
 
-**All seven games are fully playable:**
+**All six games are fully playable:**
 - **MoreOrLess** ✅ (PC and mobile layouts, both English and Spanish)
-- **Geoguessr** ✅ (MapLibre-powered, 5-round game mode)
-- **Dateguessr** ✅ (Timeline-based, 5-round game mode)
+- **Guessr** ✅ (5 rounds; Geoguessr mode on a MapLibre map, Dateguessr mode on a timeline, Fullguessr mode with both)
 - **Immichdle** ✅ (Wordle-style person guessing with comparative clues)
 - **Who'sThatPerson** ✅ (Guess person names from hidden faces in photos)
 - **Timeline** ✅ (Insert photos in the correct chronological spot; one mistake ends the run)
@@ -86,7 +84,7 @@ at your existing instance instead.
 ### 1. Clone this repository
 
 ```bash
-git clone https://github.com/open-rais/immich-minigames
+git clone https://github.com/rairodrb/immich-minigames
 cd immich-minigames
 ```
 
@@ -155,8 +153,15 @@ database*, which nothing else does:
 docker compose -f docker-compose.app.yml run --rm db-init
 ```
 
-Without it the backend and `uv run pytest` both fail at startup with `database "minigames" does not
-exist`. It is idempotent, so re-running it is always safe.
+Without it the backend fails at startup with `database "minigames" does not exist`. It is
+idempotent, so re-running it is always safe.
+
+The backend tests use their own database, `minigames_test`, so they never touch your dev data.
+Provision it once the same way:
+
+```bash
+DB_APP_DATABASE_NAME=minigames_test docker compose -f docker-compose.app.yml run --rm db-init
+```
 
 **Backend:**
 ```bash
@@ -191,7 +196,7 @@ warning and does nothing (register first, then restart).
 ## Architecture
 
 The backend (FastAPI) is organized in layers:
-- **API** (`api/api.py`): REST endpoints, mounted routes
+- **API** (`api/`): REST endpoints, mounted from `api/api.py`
 - **Services** (`services/`): business logic for games, Immich integration, ML
 - **Domain** (`domain/`): models (Asset, Person, Album)
 - **Persistence** (`persistence/`): app-specific database models (`games.py`, `users.py`, …) plus
@@ -249,6 +254,13 @@ This project is mainly **vibes-coded**. Still, The author has a software enginee
 - Careful API boundary validation
 - Continuous code review and refactoring
 - Regular security audits with multi-agent code review
+
+## Credits
+
+Geoguessr's map uses [OpenFreeMap](https://openfreemap.org) tiles, built with
+[OpenMapTiles](https://www.openmaptiles.org/) from [OpenStreetMap](https://www.openstreetmap.org/copyright)
+data (© OpenStreetMap contributors, ODbL), and is rendered with [MapLibre GL JS](https://maplibre.org).
+The map shows this attribution itself whenever it is expanded.
 
 ## FAQs
 

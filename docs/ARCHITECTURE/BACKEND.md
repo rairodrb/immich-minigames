@@ -9,7 +9,8 @@ skipped, as of 2026-08-20).
 ```
 api/        HTTP only: routing, DTO validation, dependency wiring. No business rules.
 services/   Business logic. Knows about the DB and about Immich. Raises domain exceptions.
-games/      Pure game rules. No persistence, no HTTP. Depends on services only for data lookup.
+games/      Pure game rules. No persistence, no HTTP, no services/: what a game needs from Immich
+            and Immich-ML is declared as Protocols in games/ports.py, which services/ implements.
 domain/     Frozen dataclasses mirroring Immich concepts. No behavior.
 persistence/ SQLAlchemy models (own database) + Core Tables (Immich's database, read-only).
 scripts/    One-shot operational tooling. Not imported by the app, run by the `db-init` service.
@@ -27,23 +28,31 @@ nothing from the app.
 
 ### Error handling is centralized
 
-Routes **do not** try/except their own domain exceptions. Each service raises a typed exception, and
-`main.py` is the single place mapping exception class → HTTP status:
+Routes **do not** try/except their own domain exceptions. Every domain exception subclasses one of
+the bases in `app_errors.py` (`InvalidInputError` 400, `AuthenticationError` 401, `ForbiddenError`
+403, `NotFoundError` 404, `ConflictError` 409, `UnprocessableError` 422, `UpstreamError` 502), which
+fixes its HTTP status, and declares its own stable error `code` as a class attribute.
+`api/error_handlers.py` registers one handler for `AppError` (from `main.py`):
 
 | Exception | Status |
 |---|---|
 | `UnsupportedGameError`, `DuplicateGuessError`, `InvalidGuessError`, `UnknownGameSettingError`, `InvalidGameSettingValueError`, `InvalidInviteError`, `InvalidReportReasonError` | 400 |
 | `InvalidCredentialsError`, `UnauthorizedError` | 401 |
 | `GameOwnershipError` | 403 |
-| `GameNotFoundError`, `DailyNotEnabledError`, `InviteNotFoundError`, `ReportNotFoundError` | 404 |
+| `GameNotFoundError`, `DailyNotEnabledError`, `InviteNotFoundError`, `ReportNotFoundError`, `SkinPersonNotFoundError`, `NoPushSubscriptionsError` | 404 |
 | `RoundNotPendingError`, `DailyAlreadyPlayedError`, `JobAlreadyRunningError`, `EmailAlreadyExistsError`, `UsernameAlreadyExistsError` | 409 |
 | `IncompleteGuessError`, `NotEnoughContentError` | 422 |
 | `RateLimitExceeded` (slowapi) | 429 |
 
-Adding a game exception means adding one line in `main.py`, not a try/except in a route.
+Adding an exception means subclassing the right base with a new `code` (and its `apiErrors.<code>`
+key in the frontend's four locales), not a try/except in a route. `tests/api/test_error_handlers.py`
+pins every exception's status and code, since codes are an API contract.
 
-> The handler serializes `str(exc)` straight into `{"detail": ...}`, and the frontend renders that
-> string to the user verbatim.
+Every response is `{"detail": str(exc), "code": "<snake_case>"}` (the 429 handler sends
+`"code": "rate_limited"`). `detail` is English and meant for logs and API consumers; the frontend
+translates `code` instead (`api/errors.ts`'s `apiErrorMessage`, keys `apiErrors.<code>` in every
+locale), falling back to `detail` only for a code it has no translation for yet. A new code
+therefore needs its four locale entries too, and renaming one is a frontend-visible change.
 
 ## The game abstraction
 
@@ -81,23 +90,22 @@ faces).
 | Game | Ends when | Score |
 |---|---|---|
 | MoreOrLess | First wrong guess | +1 per correct round (a tie counts as correct) |
-| Geoguessr | 5 rounds | `exp_decay_score(km)`, max 5000, flat within 1km, decay 1500km |
-| Dateguessr | 5 rounds | Same curve on days: flat 0, decay 500 days |
+| Guessr, `geoguessr` mode | 5 rounds | `exp_decay_score(km)`, max 5000, flat within 1km, decay 1500km |
+| Guessr, `dateguessr` mode | 5 rounds | Same curve on days: flat 0, decay 500 days |
+| Guessr, `fullguessr` mode | 5 rounds | Average of the two curves above |
 | Immichdle | Correct guess, or score hits 0 | Starts at 100, −5 per wrong guess |
 | Who'sThatPerson | 15 people asked (across variable-size rounds) | Combo streak by person; any miss in a round zeroes the incoming streak *before* scoring |
 | Timeline | First wrong guess (or `max_cards`/library exhausted, which end it as a win) | +1 per correctly inserted card (a within-tolerance slot counts as correct) |
 
-**Geoguessr and Dateguessr each own their whole loop** (`games/geoguessr/game.py` /
-`games/dateguessr/game.py`) — fixed N rounds, one asset per round, decay scoring, spread-out
-candidate picking. They used to share a `games/asset_rounds.py` base class; that base class is
-gone (see `docs/TODO/DECOUPLING.md`) precisely so a bug in one game's loop never requires touching
-the other's file — the two implementations are near-identical by construction, not by import. The
-only genuinely shared code is `games/shared/`'s pure functions (`exp_decay_score`,
-`pick_spread_asset`) and `games/base.py`'s contract. Each still differs only in the metric
-(great-circle km vs calendar days), the snapshot type, and asset eligibility (Geoguessr requires
-GPS) — plus, since the daily-games work, in a `<Name>Content` protocol (`LiveContent` for normal
-play, `ScriptedContent` for the daily replay, see below) that factors out *which* asset a round
-gets from the loop that plays it.
+**Guessr's modes share one loop** (`games/guessr/game.py`): fixed N rounds, one asset per round,
+decay scoring, spread-out candidate picking. A mode is one file (`geoguessr.py`, `dateguessr.py`,
+`fullguessr.py`, which averages the other two modes' scores)
+holding only what differs: the snapshot type, what a guess is and how its error is measured
+(great-circle km vs calendar days), and the Immich queries for its photos. `modes.py` lists them;
+nothing shared branches on the mode. *Which* photos a round gets comes from a `GuessrContent`
+(`LiveContent` for normal play, `ScriptedContent` for the daily replay, see below), so the loop
+doesn't know either. They were two separate games until migration `0021`, which renamed the stored
+rows; the frontend still redirects the old addresses (`src/movedGames.ts`).
 
 ### Snapshots, not live lookups
 
@@ -130,7 +138,7 @@ so the tables end up owned by the role that later has to `ALTER` them. `init_db`
 |---|---|
 | `games` | `user_id` (**NOT NULL** FK → `users`, since roadmap #H, F4 — login is mandatory, so every game has an owning account; the earlier anonymous `owner` string column is gone), `game_type`, `mode`, `score`, `finished`, `abandoned`, `daily_challenge_id`, `created_at`. Indexed on `(user_id, game_type, mode)`. |
 | `rounds` | `game_id` FK, `round_index`, `score_delta` (null until answered), `payload` JSONB. Unique on `(game_id, round_index)`, which also provides the FK index Postgres doesn't create automatically. |
-| `users` | `email`/`username` unique, `password_hash` (argon2), `skin_person_id` (deliberately **not** a FK — it points into Immich's database, which foreign keys cannot span), `is_admin`, `password_changed_at` (session-revocation marker, see § Auth), `created_at`. |
+| `users` | `email` unique (always stored lowercased), `username` unique case-insensitively (index on `lower(username)`, the owner's casing kept for display), `password_hash` (argon2), `skin_person_id` (deliberately **not** a FK — it points into Immich's database, which foreign keys cannot span), `is_admin`, `password_changed_at`, `sessions_valid_after` (session-revocation cutoff, see § Auth), `deleted_at` (anonymized account, see § Admin feature), `created_at`. |
 | `invites` | Roadmap #H, F1. `token_hash` (SHA-256, never the raw token), `kind` (`'invite'` \| `'password_reset'`, one table for both), `used_at`, `expires_at`, `user_id` (nullable — set once consumed, or always for a password-reset invite). Consumed via a single atomic `UPDATE ... RETURNING`. |
 | `game_settings` | `(game_type, mode)` PK, `values` JSONB. One row per (game type, mode); a missing row or key falls back to the module constant. |
 | `legacy_import` | Marker written by the one-time move out of Immich's database. Its presence means that copy committed — see below. |
@@ -191,15 +199,21 @@ there is no anonymous play; every game, record and leaderboard entry belongs to 
   in an httpOnly `access_token` cookie, `SameSite=Lax`, `Secure` from `settings.cookie_secure`
   (`false` by default — the dev stack and `docker-compose.app.yml` both serve plain HTTP; set to
   `true` behind a TLS-terminating reverse proxy).
-- **Revocation without a session table**: `users.password_changed_at` + the JWT's `iat` claim.
-  `AuthService.get_user_from_token` rejects any token whose `iat` predates the account's last
-  password change, so changing a password logs out every other device without needing
-  server-side session storage. `PATCH /auth/me/password` (self-service, requires the current
-  password) and admin-initiated password reset (`POST /admin/users/{id}/password-reset` +
-  `POST /auth/reset-password`, single-use token) both set it.
-- **Logout** clears the cookie. A token copied before logout stays valid until it expires (the
-  revocation mechanism above only fires on a password change, not on logout). Rotating
-  `JWT_SECRET` invalidates every session at once.
+- **Revocation without a session table**: `users.sessions_valid_after` + the JWT's `iat` claim.
+  `AuthService.get_user_from_token` rejects any token whose `iat` predates it, which logs out
+  every device without needing server-side session storage. Moved forward by
+  `POST /auth/logout-all` ("log out on all devices" on the profile page, which also drops every
+  push subscription of the account), by `PATCH /auth/me/password` (self-service, requires the
+  current password) and by admin-initiated password reset (`POST /admin/users/{id}/password-reset`
+  + `POST /auth/reset-password`, single-use token valid for 24 hours; issuing a new one or changing
+  the password by any route discards the account's other pending reset links).
+- **Logout** clears the cookie. A token copied before logout stays valid until it expires or until
+  a logout-all/password change - revocation is per account, not per token. Rotating `JWT_SECRET`
+  (at least 32 characters, enforced at startup) invalidates every session at once.
+- **CSRF** (`api/csrf_middleware.py`): every non-GET/HEAD/OPTIONS request must carry an
+  `X-Requested-With` header (the frontend's axios client always sends it). `SameSite=Lax` alone
+  doesn't stop a sibling subdomain (same *site*) from posting with the cookie attached; a custom
+  header can't be sent cross-origin without a CORS preflight, which this backend never grants.
 - **Registration is invite-only** (`invites` table, `kind` discriminates `'invite'` vs
   `'password_reset'`, SHA-256-hashed tokens, consumed via one atomic `UPDATE ... RETURNING`) —
   except the very first account on a fresh install, which can register freely unless
@@ -213,9 +227,13 @@ there is no anonymous play; every game, record and leaderboard entry belongs to 
   on the same session the middleware already loaded it on.
 - **Rate limiting** (`api/rate_limit.py`, slowapi + the `limits` library it wraps, in-memory by
   default — `RATE_LIMIT_STORAGE_URI` for a shared store across more than one backend process):
-  keyed by session-or-IP, not a trusted proxy header (`X-Real-IP`/`X-Forwarded-For` are never
-  read) — a logged-in request's budget follows the account (decoded from the JWT locally, no DB
-  round-trip), an unauthenticated one falls back to the raw socket peer. `register` and
+  keyed by session-or-IP — a logged-in request's budget follows the account (decoded from the JWT
+  locally, no DB round-trip), an unauthenticated one falls back to `request.client.host`. That
+  address is the real client only when the proxy chain is configured: uvicorn rewrites it from
+  `X-Forwarded-For` for peers in its `FORWARDED_ALLOW_IPS` (`docker-compose.app.yml` trusts the
+  frontend's nginx, the only thing that reaches the backend), and that nginx overwrites the header
+  with the client it resolved — itself trusting an outer reverse proxy only if listed in the
+  frontend container's `TRUSTED_PROXIES`. `register` and
   `change_password` (3/min, 5/min) use this default key. `login` additionally enforces a 5/min
   limit keyed by the submitted *email* specifically (checked inside the handler, since slowapi's
   decorator can't read the request body) — an IP/session-only limit alone can't bound "many guesses
@@ -234,10 +252,13 @@ Five pieces, referenced in comments as points #1–#5:
 1. **Promotion** (`services/admin_bootstrap.py`) — on every backend startup, if `ADMIN_EMAIL`
    matches an already-registered account, its `is_admin` flips to true. Promotion only: it never
    creates an account. Idempotent, so running it on every `--reload` is safe.
-2. *(Frontend admin entry point — the `/admin` route and its UserMenu link.)*
+2. *(Frontend admin entry point — the `/admin` route and its link from the profile page.)*
 3. **User admin** (`api/admin_api.py`) — an `is_admin` account can list all users and edit any
-   user's full name / username / skin. Reuses `auth_schemas.py`'s DTOs applied to an arbitrary
-   `user_id`.
+   user's full name / username / skin. Reuses `api/dto/auth.py`'s DTOs applied to an arbitrary
+   `user_id`. `DELETE /admin/users/{id}` (`services/account_deletion.py`) anonymizes any account but
+   the caller's own: personal data, notifications and invites are wiped and `users.deleted_at` is
+   set, while its games and reports stay. Leaderboards then return its `username` as null, which the
+   frontend shows as "Deleted account".
 4. **Game settings** (`api/admin_games_api.py`, `services/game_settings.py`) — per-`game_type`
    overrides of the scoring/difficulty constants each game module defines.
 5. **Embedding cache worker** (roadmap #15; `services/embedding_jobs.py`, `api/admin_workers_api.py`)
@@ -254,17 +275,16 @@ Five pieces, referenced in comments as points #1–#5:
    `DELETE` to cancel; `POST` raises `JobAlreadyRunningError` (409) if one is already in flight,
    caught nowhere - it propagates to `api/error_handlers.py` like every other domain exception.
 
-`GAME_SETTING_SPECS` (`services/game_settings.py`) is the registry of what is configurable, but it
-only *assembles* it - each game declares its own knobs in its own `games/<name>/settings.py`
-(`SETTING_SPECS: dict[mode, list[SettingSpec]]`), and `game_settings.py` flattens all of them into
-one `(game_type, mode)`-keyed dict. `SettingSpec`/`ValueType` themselves live in
+`GAME_SETTING_SPECS` (`games/registry.py`) is the registry of what is configurable, but it only
+*assembles* it - each game declares its own knobs in its own `games/<name>/settings.py`
+(`SETTING_SPECS: dict[mode, list[SettingSpec]]`), referenced from its `definition.py`, and the
+registry flattens all of them into one `(game_type, mode)`-keyed dict. `SettingSpec`/`ValueType` themselves live in
 `games/settings_spec.py` (contract-only, no logic) so a game's `settings.py` doesn't have to depend
 on `services/` to declare its specs. Each `SettingSpec` has a key, the module constant as its
 default, a value type (`int`/`float`) and a `min_value`. Only knobs that affect *visible
 scoring/difficulty* are exposed — internal sampling parameters like `_CANDIDATE_SAMPLE_SIZE` stay
-private module constants. Geoguessr and Dateguessr get independent entries and, since the
-`asset_rounds.py` split, independent copies of the underlying constants too - they're no longer
-"sharing a default", just happening to default to the same numbers. MoreOrLess has an explicit
+private module constants. Each Guessr mode has its own entry, with the settings both have in common declared once.
+MoreOrLess has an explicit
 empty list so it still appears in `GET /admin/games/settings`.
 
 Effective values are read **live on every game start/load** (`GamesService._game_kwargs`), never
@@ -280,9 +300,11 @@ played. Resetting deletes the row rather than writing defaults back.
 
 1. `get_current_user` (an `api/deps.py` dependency) resolves the account from the session's httpOnly
    JWT cookie, already validated by the default-deny `auth_middleware`.
-2. `games_service.get_game(game_id, user)` → `_load_game`: fetch `GameModel`, compare `user.id` to
-   `user_id` (raise `GameOwnershipError` on mismatch), look up the `(game_type, mode)` spec, rebuild
-   every round via `from_payload`, construct the game with live admin settings.
+2. `games_service.load_for_play(game_id, user)`: fetch `GameModel` with `SELECT … FOR UPDATE` (so two
+   simultaneous plays of the same round can't both score), compare `user.id` to `user_id` (raise
+   `GameOwnershipError` on mismatch), look up the `(game_type, mode)` spec, rebuild every round via
+   `from_payload`, construct the game with live admin settings and its reports-filtered content
+   source.
 3. `parse_guess(existing_game.current_round, body)` picks the right pydantic schema from
    `_ROUND_SPECS` keyed on the round's concrete class, validates, and converts to a domain guess.
    The client never states its own `game_type` — `game_id` already fixes it, so there is nothing to
@@ -313,8 +335,16 @@ thumbnail proxy: the faces are hidden by a DOM overlay, not by altering the imag
 
 `GET /api/v1/games/{game_id}` already returns every round of a finished game, redacted exactly as
 above — the post-game "Ver rondas"/"Ver juego" review is a pure GET + render, no new endpoint per
-game. `GamesService._load_game`'s existing ownership check (`user_id` match, else
-`GameOwnershipError`/`GameNotFoundError`) is inherited for free.
+game. `GamesService.get_game` shares `load_for_play`'s ownership check (`user_id` match, else
+`GameOwnershipError`/`GameNotFoundError`), but since a game loaded only to be shown is never played,
+it takes no row lock and skips the reports query (`GameFactory.from_row(..., for_play=False)`) —
+settings are still loaded, since the DTO carries them (`GameOut.config`, each game's
+`client_config()`).
+The idle screen's "Continuar" (`get_current_game`) loads the same way.
+
+The one exception to ownership is watching a daily: `get_game` also returns someone else's **finished** daily game to
+an account that has finished that same challenge. The daily leaderboard sends each entry's `game_id` under the same
+rule (`null` otherwise). `load_for_play` has no such exception.
 
 The one new endpoint is `GET /api/v1/config` (`api/api.py`, public, unauthenticated, no rate limit —
 static config, touches neither the DB nor Immich): returns `{"immich_external_url": ...}`, the
@@ -331,11 +361,9 @@ Each game implements the daily side of itself as its own `games/<name>/daily.py`
 `games/daily.py`'s `DailySupport` contract (a Protocol three top-level functions satisfy structurally -
 the module itself is the "instance", not a class): `build_spec(mode, immich_service, settings)`,
 `exclusion_ids(spec)`, `game_kwargs(mode, spec, settings, *, rounds_played, immich_service,
-ml_service)`. `services/game_registry.py`'s `GAMES` registry maps `(game_type, mode)` to a
-`GameSpec` with a `daily` field pointing at that game's `daily.py` module - the single dispatch
-point both `services/games_service.py` and `services/daily_service.py` read (it can't live inside
-either of those two modules, since `games_service.py` already depends on `daily_service.py` to
-delegate challenge generation, and the reverse import would cycle).
+ml_service)`. Each game's `games/<name>/definition.py` points its modes' `ModeDefinition.daily` at
+that module, and `games/registry.py`'s `GAMES` (built from every game's `DEFINITION`) is the single
+dispatch point the services read.
 
 A **challenge** (`daily_challenges`) is content, shared and immutable - generated lazily by
 `DailyService.get_or_create_challenge` on the first "Jugar daily" of the day for a mode, via
@@ -346,7 +374,8 @@ picking logic a normal game uses - rather than reimplementing it; only the conte
 (`EntitySnapshot`/`AssetSnapshot`/`PersonSnapshot`/`HiddenFace`) is kept. A `no_repeat_days` window
 (every mode except MoreOrLess) excludes ids from recent challenges' specs - each game's own
 `exclusion_ids()` decides which ids from a spec count, and `DailyService` unions them across the
-window via a small `_ExcludingImmichService` wrapper; if exclusion leaves nothing, generation
+window as a *hard* exclusion (`services/excluding_content_queries.py`); if exclusion leaves
+nothing, generation
 retries once without it. MoreOrLess's `exclusion_ids()` always returns an empty set - it
 deliberately never gets cross-day exclusion, which
 this makes automatic rather than a special case in `DailyService` itself.
@@ -358,7 +387,7 @@ challenge by `GamesService.create_daily_game` - checked against `daily_configs.e
 treats two NULLs as equal). A daily game is the *exact same game class* a normal game uses (no
 `Daily*Game` subclasses - that used to be `games/daily_scripted.py`, since deleted) - only its
 content source differs, via each game's own `game_kwargs()`: MoreOrLess's `ScriptedCandidateProvider`
-replays a pre-generated chain (mirroring its normal `CandidateProvider` seam); Geoguessr/Dateguessr/
+replays a pre-generated chain (mirroring its normal `CandidateProvider` seam); Guessr/
 WhosThatPerson/Timeline each get a `ScriptedContent` implementing that game's own `<Name>Content`
 protocol (mirroring their normal `LiveContent`); `PersondleGame.start()`/`AlbumdleGame.start()` each
 take an optional `target` (no content protocol needed - Immichdle's only precomputed content *is*
@@ -371,7 +400,7 @@ every other content-protocol game's, since its cards are concrete assets, not a 
 first mode that needs both a `chain_length` cap *and* a `no_repeat_days` window at once. Everything else - scoring, streaks, `play_round`, persistence - is the exact same
 machinery every game already uses; `GamesService._row_to_game` just branches on
 `daily_challenge_id` and, if set, resolves that game's `daily.py::game_kwargs()` through the
-`game_registry.GAMES` lookup instead of the normal live-settings path.
+`games/registry.py`'s `GAMES` lookup instead of the normal live-settings path.
 
 **World separation**: daily games are filtered out of `get_personal_records`, `get_leaderboard`,
 `get_current_game`, and `_abandon_active_games` (`daily_challenge_id IS NULL` on each) - a daily
@@ -383,7 +412,7 @@ Endpoints (`api/daily_api.py`, mounted at `/daily`): `GET /daily` (status per en
 generates a challenge), `POST /daily/{type}/{mode}/games` (create/consume today's attempt),
 `GET /daily/{type}/{mode}/leaderboard?date=` (one specific day, not a rolling window - see
 `GamesService.get_daily_leaderboard`). Admin config (`api/admin_daily_api.py`, mounted at
-`/admin/daily`): per-mode `enabled` + daily-only settings (`services/daily_settings.py`'s
+`/admin/daily`): per-mode `enabled` + daily-only settings (`services/daily/settings.py`'s
 `DAILY_SETTING_SPECS` - the normal `GAME_SETTING_SPECS` plus `no_repeat_days`, or `chain_length` for
 MoreOrLess). `reset` clears only the value overrides; `enabled` is untouched.
 
@@ -408,12 +437,12 @@ this is a business rule, not a malformed request) before any row is written.
 
 **Round generation excludes what's reported; searching/guessing never does.** Each game declares
 its own `games/<name>/reports.py::REPORT_EXCLUSIONS: dict[mode, frozenset[ReportReason]]` -
-`games/reports_registry.py` assembles all of them into one `(game_type, mode)`-keyed dict, mirrored
-by a unit test that fails if a `games/registry.py::GAMES` entry has no matching declaration.
-`ReportsService.filter_for(immich_service, game_type, mode)` looks that up, and — only if there's
-at least one open report for a relevant reason — wraps `immich_service` in
-`_ReportsExcludingImmichService` (composition, not a subclass, same shape as
-`_ExcludingImmichService` above): `GameFactory.kwargs_for` and
+referenced from its `definition.py`; `games/registry.py` assembles them into one
+`(game_type, mode)`-keyed dict, and `tests/unit/games/test_registry_consistency.py` fails if a mode
+has no declaration. `ReportsService.filter_for(immich_service, game_type, mode)` looks that up and
+adds the open reports as a *soft* exclusion (`services/excluding_content_queries.py`'s
+`with_exclusions`, a single explicit wrapper over the whole `ContentQueries` Protocol - no
+`__getattr__`): `GameFactory.kwargs_for` and
 `DailyChallengeService._build_spec` both wrap once, up front, so the common case (no open reports)
 costs one query and nothing else. Two rules make "reported but still guessable" true:
 
@@ -430,10 +459,11 @@ costs one query and nothing else. Two rules make "reported but still guessable" 
   `exclude_person_ids` for this (see `docs/ARCHITECTURE/IMMICH.md`) - applied to both of that
   query's statements, same as its existing `isHidden` filter.
 
-For the daily flow, the reports wrapper nests **outside** `_ExcludingImmichService`'s no-repeat
-window in `DailyChallengeService._build_spec` - if the reports wrapper's own empty-result fallback
-retries without report-exclusion, it still goes through the window wrapper underneath and so still
-respects it; the reverse nesting would let a report-emptied pool silently drop the window too. A
+For the daily flow, `DailyChallengeService._build_spec` adds the no-repeat window as a *hard*
+exclusion and `filter_for` merges the reports into the same wrapper as a *soft* one: the
+empty-result retry drops only the reports and always keeps the window. The co-occurrence pool
+behind Trivium's photos_together gets the reports but not the window (the window is about
+subjects, those are alternatives). A
 daily challenge already generated is unaffected either way - `ScriptedContent`/
 `ScriptedCandidateProvider` replay the frozen `spec` JSONB and never call Immich at all, so the
 wrapper has nothing to intercept there.
@@ -449,7 +479,7 @@ feature off - `GET /config`'s `push_public_key` comes back `null` and the fronte
 settings section entirely, gated on all three together (not just the public key) so a partial
 config can't leave the UI offering something that can subscribe but can never send.
 
-`services/notifications/` (mirrors `services/immich/`'s facade-over-a-package shape):
+`services/notifications/` (one facade class over a package split by concern):
 
 | Module | Job |
 |---|---|
@@ -459,7 +489,7 @@ config can't leave the UI offering something that can subscribe but can never se
 | `content.py` | What's notifiable *today* - `todays_birthdays`/`todays_album_anniversaries` against Immich, installation-wide facts computed once per tick, not per user. Excludes people with an open `person_birth_date` report; no equivalent exclusion exists for albums (no `ReportReason` currently captures "this album's date is wrong" - adding one is a reports-feature change of its own, left out on purpose). |
 | `messages.py` | ~10 strings × 4 languages, duplicated by hand from `frontend/src/i18n/locales/*.json` rather than shared - the payload is composed here because it travels to a *closed* app (the service worker has neither `localStorage` nor i18next), and it's cheap enough that the coupling a shared source of truth would add isn't worth it. |
 | `schedule.py` | Pure decision functions, no I/O - `active_kinds_for_tick(now)` (which of the four fixed times of day, if any, `now` falls within a 60-minute grace window of) and `decide_daily_notification(...)` (the streak rule table below). `now`/pre-fetched data always come in as parameters, same "as of a date" convention `DailyGamesService.get_daily_status` already uses - testable with literal values, no freezegun or thread involved. |
-| `runner.py` | The scheduler thread - ticks every 60s, mirrors `services/embedding_jobs.py`'s thread/event shape with one real difference: `embedding_jobs.py` only ever starts on-demand, from an admin route; this one starts unconditionally in `main.py`'s `lifespan` (a no-op if push isn't configured), because it's a real schedule, not tied to any request. |
+| `runner.py` | The scheduler thread - ticks every 60s, mirrors `services/embedding_jobs.py`'s thread/event shape with one real difference: `embedding_jobs.py` only ever starts on-demand, from an admin route; this one starts unconditionally in `main.py`'s `lifespan` (push configured or not: it also fills the Notifications page), because it's a real schedule, not tied to any request. |
 
 **The streak rule** (`schedule.decide_daily_notification`) decides between two mutually exclusive
 daily notifications per user per day - "new daily's up" at 10:00, or "you're about to lose a
@@ -488,18 +518,21 @@ modes:
   trust it.
 - *More than one backend process*: `pg_try_advisory_lock` (non-blocking - a tick that loses the
   race just skips this minute) around the whole tick, keyed by hashing a `"notif-tick"`-prefixed
-  string distinct from `daily_challenge_service.py`'s `"daily:..."` keys, so the two locks can
+  string distinct from `services/daily/challenge_service.py`'s `"daily:..."` keys, so the two locks can
   never collide. Unlike that service's `pg_advisory_xact_lock` (transaction-scoped, releases
   itself on commit), `pg_try_advisory_lock` is **session**-scoped - `runner.py` releases it with
   `pg_advisory_unlock` explicitly, in the same session that acquired it, before that session's
   connection goes back to the pool. Skipping that would leave the lock held by whichever unrelated
   session happens to reuse the same pooled connection next.
 
-**Time zone**: a single `TZ` per installation (`docker-compose.app.yml` passes it through; unset
-means the container's own default, usually UTC), read implicitly by Python's `datetime.now()` -
-there's no per-user time zone and no `Settings` field for it. This is a real footgun worth stating
-plainly: `logging_setup.py`'s formatters always print a log line's own timestamp in **UTC**,
-regardless of `TZ`, but the scheduler compares against **local** time - reading a time off a log
+**History**: the same transaction that marks a delivery adds a row to `notifications` (`kind`,
+`details` JSONB, `read_at`), which `GET /notifications` returns as one DTO per kind. **Every account gets it**: the
+preferences and subscribed devices only decide who is also pushed. Pruned after 60 days. A test tick records nothing.
+
+**Time zone**: a single zone per installation, `APP_TIMEZONE` (see § Time below) - there's no
+per-user time zone. This is a real footgun worth stating plainly: `observability/logging_setup.py`'s formatters
+always print a log line's own timestamp in **UTC**, regardless of `APP_TIMEZONE`, but the scheduler
+compares against **local** time - reading a time off a log
 line and pasting it into a hand-test is silently off by the UTC offset. `NotificationRunner.start()`
 logs the local time it's actually comparing against for exactly this reason.
 `POST /admin/notifications/run-tick` (admin-only, optional `now=` query param) sidesteps the whole
@@ -514,10 +547,10 @@ where" on an exposed instance — structured (JSON lines) to stdout, rotation le
 integrating a concrete aggregator itself (same deployment-agnostic philosophy as auth — whoever
 wants Loki/Grafana/etc. connects it externally, over the stdout already emitted).
 
-Three loggers, stdlib `logging` + a hand-written JSON formatter (`logging_setup.py`) — no new
+Three loggers, stdlib `logging` + a hand-written JSON formatter (`observability/logging_setup.py`) — no new
 dependency:
 
-- **`audit`** — account/security events (`audit.py`'s `audit(event, **fields)`), always INFO,
+- **`audit`** — account/security events (`observability/audit.py`'s `audit(event, **fields)`), always INFO,
   never filtered by `LOG_LEVEL` (a quiet `LOG_LEVEL=ERROR` for app noise must not also silence
   security events). Emitted from the **services** where each fact actually happens and the data is
   on hand (`auth_service.py`, `invite_service.py`, `admin_bootstrap.py`) — not from routes or
@@ -530,27 +563,49 @@ dependency:
   none of the plaintext values used anywhere appear in any emitted log line.
 - **`access`** — one line per request (`api/request_log_middleware.py`, the outermost middleware so
   it also catches the 401s `AuthMiddleware` cuts before a route runs), replacing uvicorn's own
-  access log (silenced in `logging_setup.py` — otherwise every request would log twice): method,
+  access log (silenced in `observability/logging_setup.py` — otherwise every request would log twice): method,
   path, status, duration, and the caller's `user_id`/`username` when authenticated — uvicorn's
   default only ever logged the socket peer, useless for "which account did this" now that every
   route requires one.
 - Everything else — ordinary `getLogger(__name__)` app logging, level controlled by `LOG_LEVEL`.
 
-**Request context without threading it through every call site**: `api/request_context.py`
+**Request context without threading it through every call site**: `request_context.py`
 contextvars (`request_id`, `ip`, `forwarded_for`, `user`) are set once, by
 `RequestLogMiddleware`/`AuthMiddleware`, and merged into *every* record by the formatters — an
-`audit()` call never needs to know the request it's in. One propagation gotcha this relies on:
-`BaseHTTPMiddleware`'s `call_next` runs the rest of the stack in a task that inherits a *copy* of
-the calling context (downward propagation works), but nothing set further in flips back up to the
-caller once that inner task returns — so the outer `RequestLogMiddleware` reads the authenticated
-user off `request.state` (shared via the ASGI scope) rather than the `user` contextvar
-`AuthMiddleware` set one layer in.
+`audit()` call never needs to know the request it's in. Both middlewares are pure ASGI (no
+`BaseHTTPMiddleware`), so the whole stack runs in one task: the `user` contextvar `AuthMiddleware`
+sets one layer in is still visible to the outer `RequestLogMiddleware` once the app returns, which
+is how the access log line gets it. `RequestLogMiddleware` owns every var's lifecycle (binds `user`
+to None on the way in, resets all of them on the way out).
+
+**DB connections per request**: `AuthMiddleware` opens the request's one app-DB session, looks the
+user up, and commits right away (with `expire_on_commit` off for that commit only, so the user stays
+loaded and attached for routes that mutate it). The connection goes back to the pool before routing,
+so a thumbnail request waiting on Immich over HTTP holds none — which is why both engines run with
+SQLAlchemy's default pool size. There's no `SlowAPIMiddleware`: every rate limit is a per-route
+`@limiter.limit`, which the decorator enforces on its own.
 
 `LOG_FORMAT` (`console`, human-readable — the default for bare `uv run uvicorn` dev; `json` — one
 object per line, what the Docker image's own `Dockerfile` defaults to via `ENV LOG_FORMAT=json` so
 every packaged install emits it without touching `.env`) picks the formatter; `LOG_LEVEL` only
 gates ordinary app logging. Querying: `docker logs <container> | jq 'select(.logger == "audit")'`
 and variants — see `docs/INSTALL.md` § *Viewing the audit logs*.
+
+## Time
+
+One clock, `src/clock.py`, decides every "what day is it": which daily challenge is current
+(`api/daily_api.py`, `DailyGamesService`), daily streaks, the daily/weekly leaderboard windows
+(`GameRepository.leaderboard_rows`) and the notification schedule. Its zone is `APP_TIMEZONE`
+(falling back to `TZ`, then `/etc/localtime`, then UTC). Nothing calls `date.today()`/`datetime.now()`
+or decides a boundary with Postgres's `now()`/`date_trunc` - those use the process's and the DB
+session's zones, and when the three differed the daily leaderboard reset hours away from the daily
+challenge. Boundaries are aware datetimes (`clock.start_of_day`/`start_of_week`, built with the
+zone so DST days land on the real midnight); `GET /daily`'s `resets_at`/`server_now` are aware too.
+
+Every timestamp column in the app's own schema is `timestamptz` (`persistence/base.py`'s
+`type_annotation_map`, migration `0018` for existing installs - old naive values were UTC), so
+those aware boundaries compare against them correctly whatever zone the DB session uses. The app's
+own engine still pins its session to UTC, only so values read back with a consistent `+00:00`.
 
 ## Configuration
 
@@ -562,7 +617,9 @@ because constructing `Settings()` re-reads the file from disk.
 | `DB_APP_USERNAME` / `DB_APP_PASSWORD` | The scoped role the backend runs as. **Never** `DB_USERNAME`/`DB_PASSWORD` (Immich's admin connection — only `db-init` sees those). |
 | `DB_HOST` / `DB_PORT` | The Postgres instance both databases live on. |
 | `DB_DATABASE_NAME` | Immich's own database — **read-only** for this app. |
-| `DB_APP_DATABASE_NAME` | This app's own database (default `minigames`), created by `db-init`. Read/write. |
+| `DB_APP_DATABASE_NAME` | This app's own database (default `minigames`), created by `db-init`. Read/write. The test suite ignores it and always uses `minigames_test` (see `tests/conftest.py`). |
+| `DAILY_PREGEN_ENABLED` | Default `true`: a background thread (`services/daily/pregen.py`, independent of push) builds every enabled daily mode's challenge at startup and then checks every 5 minutes, so each new day's challenges are ready a few minutes after midnight instead of being built inside the first player's request. `false` goes back to the latter. The test suite always turns it off. |
+| `IMMICH_DB_STATEMENT_TIMEOUT_SECONDS` | Upper bound on any single query against Immich's database (default 30, `0` = none), so a runaway query can't load the Postgres Immich depends on indefinitely. Not applied to this app's own database, whose requests can legitimately wait on the daily challenge's advisory lock. Both engines also fail to connect after 10 s instead of hanging. |
 | `IMMICH_SERVER_URL` / `IMMICH_API_KEY` | Immich's REST API, for image bytes. |
 | `IMMICH_EXTERNAL_URL` | Public URL the *browser* opens for "Ver en Immich" (roadmap #10) — served via `GET /config`. Falls back to `IMMICH_SERVER_URL` only when genuinely **unset** (`None`); set to an explicit empty string to get `null` back instead (no link, no leak of an internal-only `IMMICH_SERVER_URL` to the browser) — see `Settings.immich_public_url`. |
 | `JWT_SECRET` / `JWT_EXPIRE_DAYS` | This app's own sessions (see § Auth). `JWT_SECRET` is the real perimeter now that login is mandatory — generate it with `openssl rand -hex 32`. |
@@ -574,4 +631,5 @@ because constructing `Settings()` re-reads the file from disk.
 | `LOG_FORMAT` | Roadmap #I. `console` (default for bare `uv run uvicorn`) or `json` (what the Docker image defaults to via its own `Dockerfile`, regardless of this file). |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_CONTACT_EMAIL` | Roadmap #O (see § Push notifications). Generate a pair with `uv run python -m scripts.generate_vapid_keys`. All three unset (default) turns push off entirely. Rotating the private key invalidates every existing subscription, same as `JWT_SECRET` with sessions. |
 | `PUSH_ALLOWED_HOSTS` | Roadmap #O. SSRF allowlist for `POST /notifications/subscriptions` — comma-separated, `*.` prefix matches any subdomain. Defaults to every major browser's push service; only add to it, never remove the restriction. |
-| `TZ` | Roadmap #O. Not a `Settings` field — a bare OS/container env var Python's `datetime.now()` reads implicitly. What the four scheduled notification times are timed against; unset means the container's own default (usually UTC), not your local time. |
+| `APP_TIMEZONE` | The app's single zone (IANA name, validated at startup) — see § Time. Unset falls back to the process's own zone: `TZ`, else `/etc/localtime`, else UTC (inside the Docker image, UTC). |
+| `TZ` | Roadmap #O. Not a `Settings` field — a bare OS/container env var. Only the fallback for `APP_TIMEZONE` now; older installs that set just this keep their behavior. |
