@@ -29,6 +29,10 @@ interface MapPickerProps {
   actual?: LatLng | null
   disabled?: boolean
   forceExpanded?: boolean
+  // Which bottom offset it hangs from, and how tall it gets when expanded - for a mode that has
+  // something else along the bottom of the screen.
+  positionClassName?: string
+  expandedHeightClassName?: string
 }
 
 function isDesktop(): boolean {
@@ -95,6 +99,8 @@ export function MapPicker({
   actual = null,
   disabled = false,
   forceExpanded = false,
+  positionClassName = "edge-bottom",
+  expandedHeightClassName = "h-[70vh] md:h-[65vh]",
 }: MapPickerProps) {
   const { resolved } = useTheme()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -299,8 +305,8 @@ export function MapPicker({
       onMouseLeave={handleMouseLeave}
       onClick={handleContainerClick}
       onTransitionEnd={handleTransitionEnd}
-      className={`fixed edge-bottom edge-right z-20 overflow-hidden rounded-2xl border border-line bg-map-bg shadow-card transition-[width,height] duration-300 ease-out ${
-        expanded ? "h-[70vh] w-[92vw] md:h-[65vh] md:w-[520px]" : "h-32 w-32 md:h-40 md:w-40"
+      className={`fixed ${positionClassName} edge-right z-20 overflow-hidden rounded-2xl border border-line bg-map-bg shadow-card transition-[width,height] duration-300 ease-out ${
+        expanded ? `${expandedHeightClassName} w-[92vw] md:w-[520px]` : "h-32 w-32 md:h-40 md:w-40"
       }`}
     >
       <div ref={mapContainerRef} className="h-full w-full" />

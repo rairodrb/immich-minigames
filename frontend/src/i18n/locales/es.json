@@ -211,7 +211,8 @@
     "title": "Guessr",
     "modes": {
       "geoguessr": "Geoguessr",
-      "dateguessr": "Dateguessr"
+      "dateguessr": "Dateguessr",
+      "fullguessr": "Fullguessr"
     }
   },
   "geoguessr": {
@@ -234,6 +235,11 @@
     },
     "rulerLabel": "Regla de fechas. Las flechas mueven un día (Shift: un año), Re Pág/Av Pág un mes, + y - hacen zoom.",
     "noDateSelected": "Sin fecha elegida"
+  },
+  "fullguessr": {
+    "start": {
+      "description": "Adivina dónde y cuándo se tomó cada foto. El lugar y la fecha valen la mitad del puntaje cada uno."
+    }
   },
   "immichdle": {
     "title": "Immichdle",

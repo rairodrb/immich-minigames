@@ -29,6 +29,8 @@ from api.dto import guessr, immichdle, more_or_less, timeline, trivium, whos_tha
 from api.dto.guessr import (
     DateguessrPlayRoundIn,
     DateguessrRoundOut,
+    FullguessrPlayRoundIn,
+    FullguessrRoundOut,
     GeoguessrPlayRoundIn,
     GeoguessrRoundOut,
 )
@@ -69,6 +71,7 @@ RoundOut = Annotated[
     Annotated[MoreOrLessRoundOut, Tag("more-or-less")]
     | Annotated[GeoguessrRoundOut, Tag("guessr:geoguessr")]
     | Annotated[DateguessrRoundOut, Tag("guessr:dateguessr")]
+    | Annotated[FullguessrRoundOut, Tag("guessr:fullguessr")]
     | Annotated[ImmichdleRoundOut, Tag("immichdle:person")]
     | Annotated[AlbumdleRoundOut, Tag("immichdle:album")]
     | Annotated[WhosThatPersonRoundOut, Tag("whos-that-person")]
@@ -112,6 +115,7 @@ def round_out_from_round(
     MoreOrLessRoundOut
     | GeoguessrRoundOut
     | DateguessrRoundOut
+    | FullguessrRoundOut
     | ImmichdleRoundOut
     | AlbumdleRoundOut
     | WhosThatPersonRoundOut
@@ -122,12 +126,13 @@ def round_out_from_round(
 
 
 # Every game's guess body, for the OpenAPI schema and FastAPI's first validation pass. Each member
-# forbids extra keys and no two share their keys, so a body can only ever match one of them - which
+# forbids extra keys and no two have the same set of keys, so a body can only ever match one of them - which
 # is what lets the client send just the guess, without a game_type to pick the schema.
 PlayRoundIn = (
     MoreOrLessPlayRoundIn
     | GeoguessrPlayRoundIn
     | DateguessrPlayRoundIn
+    | FullguessrPlayRoundIn
     | ImmichdlePlayRoundIn
     | AlbumdlePlayRoundIn
     | WhosThatPersonPlayRoundIn

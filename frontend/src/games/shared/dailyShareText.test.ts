@@ -2,7 +2,11 @@ import type { TFunction } from "i18next"
 import { describe, expect, it } from "vitest"
 import { GameType, Mode } from "../../api/types/common"
 import type { GameOut, RoundOut } from "../../api/types/common"
-import type { DateguessrRoundOut, GeoguessrRoundOut } from "../../api/types/guessr"
+import type {
+  DateguessrRoundOut,
+  FullguessrRoundOut,
+  GeoguessrRoundOut,
+} from "../../api/types/guessr"
 import type { ImmichdleRoundOut } from "../../api/types/immichdle"
 import type { HiddenFaceOut, WhosThatPersonRoundOut } from "../../api/types/whosThatPerson"
 import {
@@ -268,6 +272,20 @@ describe("buildDailyShareOneLiner", () => {
   it("stays on a single line for an unrecognized game type too", () => {
     const { t } = makeT()
     expect(buildDailyShareOneLiner(t, game("some-unknown-game"))).toBe("1234pts")
+  })
+
+  it("tells how far off both answers were in Fullguessr", () => {
+    const { t, optsFor } = makeT()
+    const round: FullguessrRoundOut = {
+      ...geoRound(3000, 12.5),
+      mode: Mode.Fullguessr,
+      guess_date: "2020-01-01",
+      actual_date: "2020-01-08",
+      days_off: 7,
+    }
+    buildDailyShareBody(t, game(GameType.Guessr, [round]))
+    expect(optsFor("daily.share.km")).toEqual({ value: 12.5 })
+    expect(optsFor("daily.share.days")).toEqual({ count: 7 })
   })
 
   it("condenses Geoguessr and Dateguessr to one square per round plus the score", () => {

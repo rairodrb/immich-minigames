@@ -60,9 +60,16 @@ const RULER_HEIGHT_CLASS =
 export const RULER_BOTTOM_CLASS =
   "bottom-[calc(7rem_+_env(safe-area-inset-bottom))] md:bottom-[calc(9rem_+_env(safe-area-inset-bottom))]"
 // Ruler height + a 12px breathing gap - for floating controls that sit just above the ruler
-// (DateguessrGame's confirm button / result card), which do want visible space between them and it.
+// (the confirm button / result card), which do want visible space between them and it.
 export const ABOVE_RULER_BOTTOM_CLASS =
   "bottom-[calc(124px_+_env(safe-area-inset-bottom))] md:bottom-[calc(156px_+_env(safe-area-inset-bottom))]"
+// Above the zoom buttons too (44px plus an 8px gap) - for Fullguessr's map, which shares their corner.
+export const ABOVE_RULER_BUTTONS_BOTTOM_CLASS =
+  "bottom-[calc(176px_+_env(safe-area-inset-bottom))] md:bottom-[calc(208px_+_env(safe-area-inset-bottom))]"
+// How tall that map gets when expanded: a share of the screen, but never so much that it reaches
+// the badges along the top edge.
+export const ABOVE_RULER_BUTTONS_HEIGHT_CLASS =
+  "h-[min(60dvh,calc(100dvh_-_250px_-_env(safe-area-inset-bottom)_-_env(safe-area-inset-top)))] md:h-[min(60dvh,calc(100dvh_-_290px_-_env(safe-area-inset-bottom)_-_env(safe-area-inset-top)))]"
 
 interface TimelineRulerProps {
   selected: string | null // ISO date (yyyy-mm-dd)
@@ -477,7 +484,7 @@ export function TimelineRuler({
         // Own container, outside the ruler's pointer-capturing div
         // - a tap on these buttons never reaches the pointer-gesture handlers above at all, rather
         // than relying solely on their target-guard. Floats above the ruler, mirroring the confirm
-        // button's own ABOVE_RULER_BOTTOM_CLASS positioning (DateguessrGame.tsx) but on the right
+        // button's own ABOVE_RULER_BOTTOM_CLASS positioning (GuessrGameScreen.tsx) but on the right
         // instead of the left, and sized like AssetCarousel's arrow buttons (h-11 w-11 - a real
         // touch target, not a scaled-down desktop control).
         <div className={`fixed ${ABOVE_RULER_BOTTOM_CLASS} edge-right z-30 flex gap-2`}>

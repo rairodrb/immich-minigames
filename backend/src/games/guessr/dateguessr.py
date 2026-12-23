@@ -15,6 +15,15 @@ from games.shared.scoring import exp_decay_score
 FLAT_SCORE_DAYS = 0
 DECAY_DAYS = 500.0
 
+# How far apart two rounds' dates should be, so they don't end up testing near-duplicate ones.
+MIN_SEPARATION_DAYS = 100
+
+
+def date_score(days_off: int, settings: Mapping[str, float], max_score: int) -> int:
+    flat_zone = settings.get("flat_score_days", FLAT_SCORE_DAYS)
+    decay = settings.get("decay_days", DECAY_DAYS)
+    return exp_decay_score(days_off, flat_zone, decay, max_score)
+
 
 @dataclass(frozen=True)
 class DateSnapshot(GuessrSnapshot):
@@ -47,10 +56,7 @@ class DateguessrRound(GuessrRound[DateSnapshot, date]):
         if self.days_off is None:
             raise RuntimeError("calculate_score() called before BaseGame.play_round set self.guess")
         settings = settings or {}
-        flat_zone = settings.get("flat_score_days", FLAT_SCORE_DAYS)
-        decay = settings.get("decay_days", DECAY_DAYS)
-        max_score = int(settings.get("max_score", MAX_SCORE))
-        return exp_decay_score(self.days_off, flat_zone, decay, max_score)
+        return date_score(self.days_off, settings, int(settings.get("max_score", MAX_SCORE)))
 
     @staticmethod
     def guess_to_payload(guess: date) -> str:
@@ -63,8 +69,7 @@ class DateguessrRound(GuessrRound[DateSnapshot, date]):
 
 class DateguessrLiveContent(LiveContent):
     snapshot_class = DateSnapshot
-    # In days, so rounds don't end up testing near-duplicate dates.
-    min_separation = 100
+    min_separation = MIN_SEPARATION_DAYS
 
     def _query_assets(self, exclude_ids: frozenset[UUID], *, limit: int, randomize: bool) -> list[Asset]:
         return self._immich_service.get_assets(

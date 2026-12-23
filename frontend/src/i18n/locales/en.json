@@ -211,7 +211,8 @@
     "title": "Guessr",
     "modes": {
       "geoguessr": "Geoguessr",
-      "dateguessr": "Dateguessr"
+      "dateguessr": "Dateguessr",
+      "fullguessr": "Fullguessr"
     }
   },
   "geoguessr": {
@@ -234,6 +235,11 @@
     },
     "rulerLabel": "Date ruler. Arrow keys move one day (Shift: one year), Page Up/Down one month, + and - zoom.",
     "noDateSelected": "No date picked"
+  },
+  "fullguessr": {
+    "start": {
+      "description": "Guess where and when each photo was taken. Place and date are worth half the score each."
+    }
   },
   "immichdle": {
     "title": "Immichdle",

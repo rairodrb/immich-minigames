@@ -5,6 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 
 from api.auth_api import get_current_user
@@ -116,8 +117,9 @@ def play_round(
         # include_context=False - a custom `raise ValueError(...)` inside a guess schema's own
         # validator (TimelinePlayRoundIn's board-length check) otherwise leaves the raw exception
         # object in errors()[i]["ctx"]["error"], which isn't JSON-serializable and 500s the response
-        # instead of returning this 422.
-        raise HTTPException(status_code=422, detail=exc.errors(include_context=False)) from exc
+        # instead of returning this 422. jsonable_encoder for the same reason: "input" echoes the
+        # already-parsed guess, which can hold a date.
+        raise HTTPException(status_code=422, detail=jsonable_encoder(exc.errors(include_context=False))) from exc
 
     game = games_service.play_loaded_round(existing_game, round_id, guess)
     answered_round = next(r for r in game.rounds if r.id == round_id)

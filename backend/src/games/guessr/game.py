@@ -3,7 +3,7 @@ The game loop every Guessr mode shares. A single photo is shown and the player g
 about it. A fixed number of rounds is always played (unlike MoreOrLess, a wrong guess doesn't end the
 game early), and the final score is the sum of every round's. See docs/GAMES/GUESSR.md.
 
-A mode is a subclass in its own file (geoguessr.py, dateguessr.py) that says which round and which
+A mode is a subclass in its own file (geoguessr.py, dateguessr.py, fullguessr.py) that says which round and which
 live content it uses; nothing in here depends on the mode.
 """
 
@@ -19,6 +19,7 @@ from games.guessr.round import MAX_SCORE, GuessrRound
 GAME_TYPE = "guessr"
 MODE_GEOGUESSR = "geoguessr"
 MODE_DATEGUESSR = "dateguessr"
+MODE_FULLGUESSR = "fullguessr"
 
 TOTAL_ROUNDS = 5
 

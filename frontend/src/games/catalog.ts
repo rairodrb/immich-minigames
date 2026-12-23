@@ -13,6 +13,8 @@ import { GameType, Mode } from "../api/types/common"
 // menu/DailyGameRoute.tsx, games/rounds/RoundsPage.tsx).
 const DateguessrGame = lazyNamed(() => import("./Guessr/DateguessrGame"), "DateguessrGame")
 const DateguessrRounds = lazyNamed(() => import("./Guessr/DateguessrRounds"), "DateguessrRounds")
+const FullguessrGame = lazyNamed(() => import("./Guessr/FullguessrGame"), "FullguessrGame")
+const FullguessrRounds = lazyNamed(() => import("./Guessr/FullguessrRounds"), "FullguessrRounds")
 const GeoguessrGame = lazyNamed(() => import("./Guessr/GeoguessrGame"), "GeoguessrGame")
 const GeoguessrRounds = lazyNamed(() => import("./Guessr/GeoguessrRounds"), "GeoguessrRounds")
 const ImmichdleGame = lazyNamed(() => import("./Immichdle/ImmichdleGame"), "ImmichdleGame")
@@ -71,7 +73,7 @@ export interface CatalogMode {
   roundsComponent?: ComponentType<RoundsComponentProps>
   // Which of the two visual families that roundsComponent belongs to - "list"
   // (default, unset) is a normal scrolling page wrapped in RoundsShell (MoreOrLess, Immichdle);
-  // "fullscreen" (Geoguessr, Dateguessr, Who'sThatPerson) skips RoundsShell entirely and lets the
+  // "fullscreen" (Guessr, Who'sThatPerson) skips RoundsShell entirely and lets the
   // component own the whole viewport itself, the same way *Game.tsx already does - RoundsShell is
   // a padded, scrolling, min-h-dvh column, and MapPicker/TimelineRuler/AssetPhoto are fixed
   // full-viewport components that don't belong inside one (see RoundsPage.tsx).
@@ -134,6 +136,13 @@ export const GAME_CATALOG: CatalogGame[] = [
         component: DateguessrGame,
         coverUrl: "/covers/dateguessr.webp",
         roundsComponent: DateguessrRounds,
+        roundsLayout: "fullscreen",
+      },
+      {
+        mode: Mode.Fullguessr,
+        modeTitleKey: "guessr.modes.fullguessr",
+        component: FullguessrGame,
+        roundsComponent: FullguessrRounds,
         roundsLayout: "fullscreen",
       },
     ],

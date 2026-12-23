@@ -2,7 +2,12 @@ import type { TFunction } from "i18next"
 
 import { GameType, Mode } from "../../api/types/common"
 import type { GameOut } from "../../api/types/common"
-import type { DateguessrRoundOut, GeoguessrRoundOut } from "../../api/types/guessr"
+import type {
+  DateguessrRoundOut,
+  FullguessrRoundOut,
+  GeoguessrRoundOut,
+  GuessrRoundOut,
+} from "../../api/types/guessr"
 import type { ImmichdleRoundOut } from "../../api/types/immichdle"
 import type { WhosThatPersonRoundOut } from "../../api/types/whosThatPerson"
 import { fixedLengthResult } from "../Trivium/correctCount"
@@ -17,17 +22,25 @@ function shareDate(t: TFunction, iso: string | null | undefined): string {
   return iso ? t("daily.share.date", { date: new Date(iso) }) : ""
 }
 
-type GuessrRoundOut = GeoguessrRoundOut | DateguessrRoundOut
+function placeDetail(t: TFunction, round: GeoguessrRoundOut | FullguessrRoundOut): string {
+  return round.distance_km == null
+    ? t("daily.share.kmUnknown")
+    : t("daily.share.km", { value: round.distance_km })
+}
+
+function dateDetail(t: TFunction, round: DateguessrRoundOut | FullguessrRoundOut): string {
+  return t("daily.share.days", { count: round.days_off ?? "?" })
+}
 
 // How far off a round's guess was, in its own mode's terms.
 function guessrDetail(t: TFunction, round: GuessrRoundOut): string {
   switch (round.mode) {
     case Mode.Geoguessr:
-      return round.distance_km == null
-        ? t("daily.share.kmUnknown")
-        : t("daily.share.km", { value: round.distance_km })
+      return placeDetail(t, round)
     case Mode.Dateguessr:
-      return t("daily.share.days", { count: round.days_off ?? "?" })
+      return dateDetail(t, round)
+    case Mode.Fullguessr:
+      return `${placeDetail(t, round)} · ${dateDetail(t, round)}`
   }
 }
 

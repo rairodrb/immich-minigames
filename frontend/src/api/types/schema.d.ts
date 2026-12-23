@@ -1382,6 +1382,60 @@ export interface components {
       job: components["schemas"]["EmbeddingJobOut"] | null
       persons: components["schemas"]["EmbeddingCoverageOut"]
     }
+    /** FullguessrPlayRoundIn */
+    FullguessrPlayRoundIn: {
+      /**
+       * Date
+       * Format: date
+       */
+      date: string
+      /** Latitude */
+      latitude: number
+      /** Longitude */
+      longitude: number
+    }
+    /** FullguessrRoundOut */
+    FullguessrRoundOut: {
+      /** Actual Date */
+      actual_date: string | null
+      /** Actual Latitude */
+      actual_latitude: number | null
+      /** Actual Longitude */
+      actual_longitude: number | null
+      /** Asset Ids */
+      asset_ids: string[]
+      /** Days Off */
+      days_off: number | null
+      /** Distance Km */
+      distance_km: number | null
+      /**
+       * Game Type
+       * @default guessr
+       * @constant
+       */
+      game_type: "guessr"
+      /** Guess Date */
+      guess_date: string | null
+      /** Guess Latitude */
+      guess_latitude: number | null
+      /** Guess Longitude */
+      guess_longitude: number | null
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /**
+       * Mode
+       * @default fullguessr
+       * @constant
+       */
+      mode: "fullguessr"
+      /** Round Index */
+      round_index: number
+      /** Score Delta */
+      score_delta: number | null
+    }
     /** GameOut */
     GameOut: {
       /**
@@ -1412,6 +1466,7 @@ export interface components {
         | components["schemas"]["MoreOrLessRoundOut"]
         | components["schemas"]["GeoguessrRoundOut"]
         | components["schemas"]["DateguessrRoundOut"]
+        | components["schemas"]["FullguessrRoundOut"]
         | components["schemas"]["ImmichdleRoundOut"]
         | components["schemas"]["AlbumdleRoundOut"]
         | components["schemas"]["WhosThatPersonRoundOut"]
@@ -1799,6 +1854,7 @@ export interface components {
         | components["schemas"]["MoreOrLessRoundOut"]
         | components["schemas"]["GeoguessrRoundOut"]
         | components["schemas"]["DateguessrRoundOut"]
+        | components["schemas"]["FullguessrRoundOut"]
         | components["schemas"]["ImmichdleRoundOut"]
         | components["schemas"]["AlbumdleRoundOut"]
         | components["schemas"]["WhosThatPersonRoundOut"]
@@ -1814,6 +1870,7 @@ export interface components {
             | components["schemas"]["MoreOrLessRoundOut"]
             | components["schemas"]["GeoguessrRoundOut"]
             | components["schemas"]["DateguessrRoundOut"]
+            | components["schemas"]["FullguessrRoundOut"]
             | components["schemas"]["ImmichdleRoundOut"]
             | components["schemas"]["AlbumdleRoundOut"]
             | components["schemas"]["WhosThatPersonRoundOut"]
@@ -3423,6 +3480,7 @@ export interface operations {
           | components["schemas"]["MoreOrLessPlayRoundIn"]
           | components["schemas"]["GeoguessrPlayRoundIn"]
           | components["schemas"]["DateguessrPlayRoundIn"]
+          | components["schemas"]["FullguessrPlayRoundIn"]
           | components["schemas"]["ImmichdlePlayRoundIn"]
           | components["schemas"]["AlbumdlePlayRoundIn"]
           | components["schemas"]["WhosThatPersonPlayRoundIn"]

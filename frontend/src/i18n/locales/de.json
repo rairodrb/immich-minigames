@@ -211,7 +211,8 @@
     "title": "Guessr",
     "modes": {
       "geoguessr": "Geoguessr",
-      "dateguessr": "Dateguessr"
+      "dateguessr": "Dateguessr",
+      "fullguessr": "Fullguessr"
     }
   },
   "geoguessr": {
@@ -234,6 +235,11 @@
     },
     "rulerLabel": "Datumsleiste. Pfeiltasten bewegen um einen Tag (Umschalt: ein Jahr), Bild auf/ab um einen Monat, + und - zoomen.",
     "noDateSelected": "Kein Datum gewählt"
+  },
+  "fullguessr": {
+    "start": {
+      "description": "Erraten Sie, wo und wann jedes Foto aufgenommen wurde. Ort und Datum zählen je die Hälfte der Punkte."
+    }
   },
   "immichdle": {
     "title": "Immichdle",

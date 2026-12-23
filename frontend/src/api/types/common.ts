@@ -26,6 +26,7 @@ export const Mode = {
   PersonBirthDate: "personBirthDate",
   Geoguessr: "geoguessr",
   Dateguessr: "dateguessr",
+  Fullguessr: "fullguessr",
   Person: "person",
   Album: "album",
   NamedFaces: "namedFaces",
