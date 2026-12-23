@@ -75,6 +75,7 @@
       "days": "{{count}} days",
       "timeline": "🃏 {{count}} cards",
       "trivium": "🧠 {{count}} questions",
+      "triviumFixed": "🧠 {{correct}}/{{total}} correct",
       "kmUnknown": "?km",
       "date": "{{date, datetime(dateStyle: medium; timeZone: UTC)}}"
     }
@@ -292,7 +293,7 @@
       "mixed": "Mixed"
     },
     "start": {
-      "description": "Answer trivia about your photos and the people in them. One wrong answer - or running out of time - ends the run."
+      "description": "Answer trivia about your photos and the people in them. Unless the run has a fixed length, one wrong answer - or running out of time - ends it."
     },
     "questions": {
       "birthdayYear": "What **year** was **{{name}}** born?",
@@ -309,7 +310,8 @@
     "result": {
       "correct": "Correct!",
       "wrong": "Wrong answer",
-      "timeout": "Time's up!"
+      "timeout": "Time's up!",
+      "correctCount": "{{correct}}/{{total}} correct"
     },
     "rounds": {
       "answeredIn": "Answered in {{seconds, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}s"
@@ -432,7 +434,7 @@
         "max_points": "Max points per round",
         "min_points": "Min points per round",
         "answer_time_seconds": "Answer time limit (seconds)",
-        "max_rounds": "Max rounds (0 = unlimited)"
+        "max_rounds": "Game length (0 = until you lose)"
       },
       "settingsHelp": {
         "total_rounds": "How many rounds one game has.",
@@ -456,7 +458,7 @@
         "max_points": "Points awarded for answering instantly. Higher means higher scores overall.",
         "min_points": "Points awarded for a correct answer given right at the time limit, instead of 0. Higher rewards a slow-but-correct answer more.",
         "answer_time_seconds": "Time limit to answer a question, in seconds. Higher gives more time, easier.",
-        "max_rounds": "Cap on how many rounds one run can reach (0 = unlimited)."
+        "max_rounds": "How many questions a run has. With a fixed number, a wrong answer scores 0 but doesn't end the run. With 0, it goes on until the first wrong one. In the daily, it replaces the chain length cap."
       }
     },
     "daily": {

@@ -15,7 +15,7 @@ _MODE_SETTING_SPECS: list[SettingSpec] = [
     SettingSpec("min_points", MIN_POINTS, "int", 0, 1000),
     # min_value=1 (not 0) - calculate_score divides by answer_time_seconds * 1000.
     SettingSpec("answer_time_seconds", ANSWER_TIME_SECONDS, "int", 1, 120),
-    SettingSpec("max_rounds", MAX_ROUNDS, "int", 0, 500),  # 0 = no limit
+    SettingSpec("max_rounds", MAX_ROUNDS, "int", 0, 500),  # 0 = until the first wrong answer
 ]
 
 SETTING_SPECS: dict[str, list[SettingSpec]] = {

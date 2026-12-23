@@ -75,6 +75,7 @@
       "days": "{{count}} días",
       "timeline": "🃏 {{count}} cartas",
       "trivium": "🧠 {{count}} preguntas",
+      "triviumFixed": "🧠 {{correct}}/{{total}} correctas",
       "kmUnknown": "?km",
       "date": "{{date, datetime(dateStyle: medium; timeZone: UTC)}}"
     }
@@ -292,7 +293,7 @@
       "mixed": "Mixto"
     },
     "start": {
-      "description": "Responde preguntas de trivia sobre tus fotos y las personas en ellas. Una respuesta equivocada - o quedarte sin tiempo - termina la partida."
+      "description": "Responde preguntas de trivia sobre tus fotos y las personas en ellas. Si la partida no tiene un largo fijo, una respuesta equivocada - o quedarte sin tiempo - la termina."
     },
     "questions": {
       "birthdayYear": "¿En qué **año** nació **{{name}}?**",
@@ -309,7 +310,8 @@
     "result": {
       "correct": "¡Correcto!",
       "wrong": "Respuesta equivocada",
-      "timeout": "¡Se acabó el tiempo!"
+      "timeout": "¡Se acabó el tiempo!",
+      "correctCount": "{{correct}}/{{total}} correctas"
     },
     "rounds": {
       "answeredIn": "Respondido en {{seconds, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}s"
@@ -432,7 +434,7 @@
         "max_points": "Puntaje máximo por ronda",
         "min_points": "Puntaje mínimo por ronda",
         "answer_time_seconds": "Tiempo límite para responder (segundos)",
-        "max_rounds": "Rondas máximas (0 = sin límite)"
+        "max_rounds": "Largo de la partida (0 = hasta perder)"
       },
       "settingsHelp": {
         "total_rounds": "Cuántas rondas dura una partida.",
@@ -456,7 +458,7 @@
         "max_points": "Puntos por responder al instante. Más alto significa puntajes más altos en general.",
         "min_points": "Puntos otorgados por acertar justo al límite de tiempo, en vez de 0. Más alto premia más un acierto lento.",
         "answer_time_seconds": "Tiempo límite para responder una pregunta, en segundos. Más alto da más tiempo, más fácil.",
-        "max_rounds": "Tope de cuántas rondas puede alcanzar una partida (0 = sin límite)."
+        "max_rounds": "Cuántas preguntas tiene una partida. Con un número fijo, una respuesta equivocada da 0 puntos pero no termina la partida. Con 0, se juega hasta la primera equivocada. En el daily reemplaza al tope de la cadena."
       }
     },
     "daily": {

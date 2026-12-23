@@ -332,6 +332,29 @@ class TestTriviumAdminSettings:
         assert len(game.rounds) == 1
         assert game.rounds[-1].correct is True
 
+    def test_a_fixed_length_game_goes_on_after_a_wrong_answer_and_a_timeout(self):
+        game = _start_game([_question(correct_index=1) for _ in range(4)], settings={"max_rounds": 3})
+
+        wrong = game.play_round(Answer(alternative=0, elapsed_ms=0))
+        assert (wrong.finished, wrong.score_delta) == (False, 0)
+
+        timeout = game.play_round(Answer(alternative=None, elapsed_ms=10_000))
+        assert (timeout.finished, timeout.score_delta) == (False, 0)
+
+        last = game.play_round(Answer(alternative=1, elapsed_ms=0))
+        assert (last.finished, last.score) == (True, 100)
+        assert len(game.rounds) == 3
+
+    def test_a_fixed_length_game_ends_on_its_last_question_even_if_wrong(self):
+        game = _start_game([_question(correct_index=1) for _ in range(3)], settings={"max_rounds": 2})
+
+        game.play_round(Answer(alternative=1, elapsed_ms=0))
+        result = game.play_round(Answer(alternative=0, elapsed_ms=0))
+
+        assert result.finished is True
+        assert result.score == 100
+        assert len(game.rounds) == 2
+
     def test_max_rounds_zero_means_no_limit(self):
         game = _start_game(
             [_question(correct_index=1), _question(correct_index=0)],

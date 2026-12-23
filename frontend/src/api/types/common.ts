@@ -48,7 +48,7 @@ export type RoundOut = GameOut["rounds"][number]
 //   would be a straight cheat.
 // - config: Live, admin-configurable values this game's UI needs, keyed by name - each game reads
 //   its own (Geoguessr/Dateguessr: total_rounds, WhosThatPerson: total_people + face_box_growth,
-//   Trivium: answer_time_seconds) and falls back to its own default. Empty for most games.
+//   Trivium: answer_time_seconds + max_rounds) and falls back to its own default. Empty for most games.
 // - daily_challenge_date: Set only for a daily-challenge game, null for every normal game. Lets the
 //   frontend recognize a resumed/loaded game as a daily one after a page reload (see
 //   games/shared/useRoundGame.ts).

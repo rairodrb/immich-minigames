@@ -11,7 +11,9 @@ import { ErrorScreen, SessionScreens } from "../shared/GameScreens"
 import { GuardedBackButton } from "../shared/GuardedBackButton"
 import { RevealResultCard } from "../shared/RevealResultCard"
 import { DEFAULT_ANSWER_TIME_SECONDS, answerLevel } from "./answerLevel"
+import { RoundBadge } from "../shared/RoundBadge"
 import { ScoreBadge } from "../shared/ScoreBadge"
+import { FixedLengthSummary } from "./FixedLengthSummary"
 import { useQueuedThumbnail } from "../shared/thumbnailQueue"
 import { useRoundGame } from "../shared/useRoundGame"
 import {
@@ -215,6 +217,9 @@ export function TriviumGame({ daily = false }: GameComponentProps) {
         description={t("trivium.start.description")}
         score={game?.score ?? 0}
         gameId={game?.id}
+        finishedChildren={
+          game?.config.max_rounds ? <FixedLengthSummary gameId={game.id} /> : undefined
+        }
       />
     )
   }
@@ -271,6 +276,14 @@ export function TriviumGame({ daily = false }: GameComponentProps) {
         <>
           <GuardedBackButton onExit={backToIdle} />
           <ScoreBadge label={t("common.score")} score={game.score} />
+          {!!game.config.max_rounds && (
+            <RoundBadge
+              label={t("common.roundOf", {
+                current: round.round_index,
+                total: game.config.max_rounds,
+              })}
+            />
+          )}
           {/* Top-right, just below ScoreBadge - same floating reveal card Geoguessr/Dateguessr/
               Timeline use. */}
           {revealed && round.score_delta !== null && (

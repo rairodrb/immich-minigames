@@ -25,7 +25,7 @@ MIN_POINTS = 0
 class Answer:
     """What the player submits for a round - see api/dto/trivium.py's TriviumPlayRoundIn.
     `alternative` is null on a timeout: not answering within answer_time_seconds counts as an
-    incorrect answer that ends the game, not a 0-point round that lets the game continue -
+    incorrect answer, with whatever that means for the game (see TriviumGame.has_next_round) -
     `elapsed_ms` is still reported on a wrong/timed-out guess too, purely for a future
     rounds-review screen, since a wrong answer always scores 0 regardless of its value."""
 

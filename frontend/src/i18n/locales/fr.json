@@ -75,6 +75,7 @@
       "days": "{{count}} jours",
       "timeline": "🃏 {{count}} cartes",
       "trivium": "🧠 {{count}} questions",
+      "triviumFixed": "🧠 {{correct}}/{{total}} correctes",
       "kmUnknown": "?km",
       "date": "{{date, datetime(dateStyle: medium; timeZone: UTC)}}"
     }
@@ -292,7 +293,7 @@
       "mixed": "Mixte"
     },
     "start": {
-      "description": "Répondez à des questions sur vos photos et les personnes qu'elles montrent. Une mauvaise réponse - ou un temps écoulé - termine la partie."
+      "description": "Répondez à des questions sur vos photos et les personnes qu'elles montrent. Si la partie n'a pas de longueur fixe, une mauvaise réponse - ou un temps écoulé - la termine."
     },
     "questions": {
       "birthdayYear": "En quelle **année** **{{name}}** est-il/elle né(e) ?",
@@ -309,7 +310,8 @@
     "result": {
       "correct": "Correct !",
       "wrong": "Mauvaise réponse",
-      "timeout": "Temps écoulé !"
+      "timeout": "Temps écoulé !",
+      "correctCount": "{{correct}}/{{total}} correctes"
     },
     "rounds": {
       "answeredIn": "Répondu en {{seconds, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}s"
@@ -432,7 +434,7 @@
         "max_points": "Score maximum par manche",
         "min_points": "Score minimum par manche",
         "answer_time_seconds": "Temps limite pour répondre (secondes)",
-        "max_rounds": "Manches maximum (0 = illimité)"
+        "max_rounds": "Longueur de la partie (0 = jusqu'à l'erreur)"
       },
       "settingsHelp": {
         "total_rounds": "Combien de manches dure une partie.",
@@ -456,7 +458,7 @@
         "max_points": "Points attribués pour une réponse instantanée. Plus c'est élevé, plus les scores globaux sont élevés.",
         "min_points": "Points attribués pour une bonne réponse donnée juste à la limite de temps, au lieu de 0. Plus c'est élevé, plus une réponse lente mais correcte est récompensée.",
         "answer_time_seconds": "Temps limite pour répondre à une question, en secondes. Plus c'est élevé, plus il y a de temps, plus c'est facile.",
-        "max_rounds": "Limite du nombre de manches qu'une partie peut atteindre (0 = illimité)."
+        "max_rounds": "Nombre de questions d'une partie. Avec un nombre fixe, une mauvaise réponse vaut 0 point mais ne termine pas la partie. Avec 0, on joue jusqu'à la première erreur. Dans le daily, remplace la limite de chaîne."
       }
     },
     "daily": {

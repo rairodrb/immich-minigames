@@ -75,6 +75,7 @@
       "days": "{{count}} Tage",
       "timeline": "🃏 {{count}} Karten",
       "trivium": "🧠 {{count}} Fragen",
+      "triviumFixed": "🧠 {{correct}}/{{total}} richtig",
       "kmUnknown": "?km",
       "date": "{{date, datetime(dateStyle: medium; timeZone: UTC)}}"
     }
@@ -292,7 +293,7 @@
       "mixed": "Gemischt"
     },
     "start": {
-      "description": "Beantworte Trivia-Fragen zu deinen Fotos und den Personen darauf. Eine falsche Antwort - oder abgelaufene Zeit - beendet das Spiel."
+      "description": "Beantworte Trivia-Fragen zu deinen Fotos und den Personen darauf. Wenn das Spiel keine feste Länge hat, beendet eine falsche Antwort - oder abgelaufene Zeit - das Spiel."
     },
     "questions": {
       "birthdayYear": "In welchem **Jahr** wurde **{{name}}** geboren?",
@@ -309,7 +310,8 @@
     "result": {
       "correct": "Richtig!",
       "wrong": "Falsche Antwort",
-      "timeout": "Zeit abgelaufen!"
+      "timeout": "Zeit abgelaufen!",
+      "correctCount": "{{correct}}/{{total}} richtig"
     },
     "rounds": {
       "answeredIn": "Beantwortet in {{seconds, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}s"
@@ -432,7 +434,7 @@
         "max_points": "Maximale Punkte pro Runde",
         "min_points": "Minimale Punkte pro Runde",
         "answer_time_seconds": "Zeitlimit zum Antworten (Sekunden)",
-        "max_rounds": "Max Runden (0 = unbegrenzt)"
+        "max_rounds": "Spiellänge (0 = bis zum ersten Fehler)"
       },
       "settingsHelp": {
         "total_rounds": "Wie viele Runden ein Spiel hat.",
@@ -456,7 +458,7 @@
         "max_points": "Punkte für eine sofortige richtige Antwort. Höher bedeutet insgesamt höhere Punktzahlen.",
         "min_points": "Punkte für eine richtige Antwort genau am Zeitlimit, statt 0. Höher belohnt eine langsame, aber richtige Antwort stärker.",
         "answer_time_seconds": "Zeitlimit zum Beantworten einer Frage, in Sekunden. Höher gibt mehr Zeit, leichter.",
-        "max_rounds": "Obergrenze, wie viele Runden ein Durchlauf erreichen kann (0 = unbegrenzt)."
+        "max_rounds": "Wie viele Fragen ein Durchlauf hat. Bei einer festen Zahl gibt eine falsche Antwort 0 Punkte, beendet das Spiel aber nicht. Bei 0 geht es bis zum ersten Fehler. Im Daily ersetzt sie die Kettenlängenbegrenzung."
       }
     },
     "daily": {

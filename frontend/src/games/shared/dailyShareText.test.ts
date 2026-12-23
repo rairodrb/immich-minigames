@@ -247,6 +247,14 @@ describe("buildDailyShareBody", () => {
     buildDailyShareBody(t, game(GameType.Trivium, [{} as RoundOut, {} as RoundOut], { score: 130 }))
     expect(optsFor("daily.share.trivium")).toEqual({ count: 2 })
   })
+
+  it("shows correct answers over the total for a fixed-length Trivium", () => {
+    const { t, calls, optsFor } = makeT()
+    const rounds = [{ correct: true }, { correct: false }] as RoundOut[]
+    buildDailyShareBody(t, game(GameType.Trivium, rounds, { config: { max_rounds: 2 } }))
+    expect(optsFor("daily.share.triviumFixed")).toEqual({ correct: 1, total: 2 })
+    expect(calls.map((c) => c.key)).not.toContain("daily.share.trivium")
+  })
 })
 
 describe("buildDailyShareOneLiner", () => {

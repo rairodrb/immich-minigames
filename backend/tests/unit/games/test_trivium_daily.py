@@ -11,6 +11,8 @@ from collections import Counter
 from datetime import date
 from uuid import UUID, uuid4
 
+import pytest
+
 from domain.asset import Asset
 from domain.person import Person
 from games.trivium.daily import ScriptedQuestionType, build_spec, exclusion_ids, game_kwargs
@@ -461,6 +463,12 @@ class TestBuildSpecQueryCeiling:
         assert fake.calls["get_person_first_asset_date"] <= num_persons
         # The library-wide year range distractors are drawn from: memoized, one call per build.
         assert fake.calls["get_first_asset_year_range"] <= 1
+
+    @pytest.mark.parametrize("max_rounds", [5, 15])
+    def test_a_fixed_length_overrides_the_chain_length(self, max_rounds):
+        spec = build_spec("photos", _photos_mode_fake(), {"chain_length": 10, "max_rounds": max_rounds})
+
+        assert len(spec["questions"]) == max_rounds
 
     def test_two_generations_do_not_produce_the_same_chain(self):
         first = build_spec("photos", _photos_mode_fake(), {"chain_length": 10})

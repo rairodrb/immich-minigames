@@ -6,6 +6,7 @@ import type { DateguessrRoundOut } from "../../api/types/dateguessr"
 import type { GeoguessrRoundOut } from "../../api/types/geoguessr"
 import type { ImmichdleRoundOut } from "../../api/types/immichdle"
 import type { WhosThatPersonRoundOut } from "../../api/types/whosThatPerson"
+import { fixedLengthResult } from "../Trivium/correctCount"
 import { scoreLevel } from "./resultLevel"
 import type { ResultLevel } from "./resultLevel"
 
@@ -44,6 +45,13 @@ function whosThatPersonCorrectTotal(game: GameOut): { correct: number; total: nu
   const total =
     game.config.total_people ?? rounds.reduce((sum, round) => sum + round.faces.length, 0)
   return { correct, total }
+}
+
+function triviumHeadline(t: TFunction, game: GameOut): string {
+  const fixed = fixedLengthResult(game)
+  return fixed
+    ? t("daily.share.triviumFixed", fixed)
+    : t("daily.share.trivium", { count: game.rounds.length })
 }
 
 // The per-game emoji share summary, built client-side from an already-finished GameOut (score,
@@ -95,9 +103,10 @@ export function buildDailyShareBody(t: TFunction, game: GameOut): string {
 
     case GameType.Trivium:
       // Unlike Timeline's score-is-the-streak, Trivium's score is points (time-based, see
-      // games/trivium/round.py's calculate_score), so the headline count is rounds answered, not
-      // the score itself - hence the separate total line, same shape as Immichdle/WhosThatPerson.
-      return `${t("daily.share.trivium", { count: game.rounds.length })}\n${t("daily.share.total", { score: game.score })}`
+      // games/trivium/round.py's calculate_score), so the headline is triviumHeadline's
+      // count, not the score itself - hence the separate total line, same shape as
+      // Immichdle/WhosThatPerson.
+      return `${triviumHeadline(t, game)}\n${t("daily.share.total", { score: game.score })}`
 
     default:
       return t("daily.share.total", { score: game.score })
@@ -153,7 +162,7 @@ export function buildDailyShareOneLiner(t: TFunction, game: GameOut): string {
       return t("daily.share.timeline", { count: game.score })
 
     case GameType.Trivium:
-      return t("daily.share.trivium", { count: game.rounds.length })
+      return triviumHeadline(t, game)
 
     default:
       return `${game.score}pts`

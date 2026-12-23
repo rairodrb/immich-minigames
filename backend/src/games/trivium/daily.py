@@ -12,7 +12,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from games.ports import ContentQueries, SimilarityQueries
-from games.trivium.game import TriviumGame
+from games.trivium.game import MAX_ROUNDS, TriviumGame
 from games.trivium.modes import MODES
 from games.trivium.pooled_content import PooledContentQueries
 from games.trivium.questions.base import GeneratedQuestion, MediaSpec
@@ -72,7 +72,9 @@ def build_spec(mode: str, immich_service: ContentQueries, settings: dict[str, fl
     # Timeline's chain (where round 1 draws 2 raw entries to seed a comparison), every Trivium round
     # is a fully self-contained question, so there's no "len(chain) < chain_length + 1" offset here
     # - round count and question count are 1:1.
-    chain_length = int(settings.get("chain_length", 100))
+    # A fixed-length game plays exactly max_rounds questions, so that's all the day needs - and it
+    # can't be fewer, or a short chain_length would end it early.
+    chain_length = int(settings.get("max_rounds", MAX_ROUNDS)) or int(settings.get("chain_length", 100))
     question_types = MODES[mode]
     # Pools/memoizes the handful of query shapes every question type re-issues from scratch on
     # each generate() call - see PooledContentQueries' own docstring. Scoped to this build_spec
