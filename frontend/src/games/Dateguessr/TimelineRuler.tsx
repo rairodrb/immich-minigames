@@ -421,12 +421,12 @@ export function TimelineRuler({
             >
               {tick.label && (
                 <span
-                  className={`absolute mb-1 -translate-x-1/2 whitespace-nowrap font-mono text-faint pointer-events-none ${
+                  className={`absolute mb-1 -translate-x-1/2 whitespace-nowrap font-mono pointer-events-none ${
                     tick.kind === "year"
-                      ? "text-sm font-bold text-body"
+                      ? "text-lg leading-none font-bold text-body md:text-xl md:leading-none"
                       : tick.kind === "month"
-                        ? "text-[15px]"
-                        : "text-[13px]"
+                        ? "text-[15px] text-faint"
+                        : "text-[13px] text-faint"
                   }`}
                   style={{ bottom: "100%" }}
                 >

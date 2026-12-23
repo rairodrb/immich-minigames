@@ -64,13 +64,14 @@ export function buildTicks(
   const result: Tick[] = []
   const x = (dayIndex: number) => dayIndexToX(dayIndex, centerDayIndex, pxPerDay, containerWidth)
 
-  // Dynamic label frequency based on zoom level to avoid overlap
-  let yearLabelInterval = 5 // default: every 5 years
-  if (pxPerDay >= 0.1)
+  // Dynamic label frequency based on zoom level to avoid overlap. A year label is up to ~48px wide
+  // (4 monospace digits at 20px), so each step leaves at least ~58px between labels.
+  let yearLabelInterval = 10
+  if (pxPerDay >= 0.16)
     yearLabelInterval = 1 // show every year
-  else if (pxPerDay >= 0.05)
+  else if (pxPerDay >= 0.08)
     yearLabelInterval = 2 // every 2 years
-  else if (pxPerDay >= 0.02) yearLabelInterval = 5 // every 5 years
+  else if (pxPerDay >= 0.032) yearLabelInterval = 5 // every 5 years
 
   let monthLabelInterval = 12 // default: no months (only years)
   if (pxPerDay >= 3)

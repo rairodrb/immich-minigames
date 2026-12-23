@@ -114,7 +114,21 @@ describe("buildTicks", () => {
     }
     // Sanity floor/ceiling, so a change that flattens every count to 0 still fails the test above.
     expect(counts[0]).toBeGreaterThan(counts[counts.length - 1]!)
-    expect(counts[counts.length - 1]).toBeGreaterThan(0)
+    // The last zoom only labels decades, which a ~400-day window can legitimately miss, so the floor
+    // is checked one step before it.
+    expect(counts[counts.length - 2]).toBeGreaterThan(0)
+  })
+
+  it("keeps year labels far enough apart to fit their text at every zoom", () => {
+    // 4 monospace digits at the ruler's largest year size (20px) are ~48px wide.
+    for (let pxPerDay = 0.02; pxPerDay < 1; pxPerDay *= 1.05) {
+      const xs = buildTicks(pxPerDay, CENTER, 1920, monthFormatter)
+        .filter((t) => t.kind === "year" && t.label !== null)
+        .map((t) => t.x)
+      for (let i = 1; i < xs.length; i++) {
+        expect(xs[i]! - xs[i - 1]!).toBeGreaterThan(54)
+      }
+    }
   })
 })
 
