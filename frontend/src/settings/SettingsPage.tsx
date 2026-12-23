@@ -10,6 +10,7 @@ import { SUPPORTED_LANGUAGES, asLanguage, setLanguage } from "../i18n"
 import type { Language } from "../i18n"
 import type { ThemePreference } from "../theme/themeContext"
 import { useTheme } from "../theme/useTheme"
+import { AccountCard } from "./AccountCard"
 import { NotificationsCard } from "./NotificationsCard"
 import { ChevronLeftIcon } from "../games/shared/icons"
 import { useInstallPrompt } from "../pwa/installPrompt"
@@ -106,15 +107,15 @@ export function SettingCard({ label, children }: { label: string; children: Reac
 // admin/AdminPage.tsx (sticky header + back link, max-w-3xl main) so it reads as a peer page.
 export function SettingsPage() {
   const { t } = useTranslation()
-  const goBack = useGoBack("/")
+  const goBack = useGoBack("/profile")
 
   return (
     <div className="min-h-page bg-app-bg">
       <header className="sticky top-0 z-10 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center px-6 md:px-10">
           <Link
-            to="/"
-            // Steps back instead of pushing "/" again, but keeps the real href (open in new tab).
+            to="/profile"
+            // Steps back instead of pushing "/profile" again, but keeps the real href (open in new tab).
             onClick={(e) => {
               e.preventDefault()
               goBack()
@@ -139,6 +140,7 @@ export function SettingsPage() {
         </SettingCard>
         <NotificationsCard />
         <InstallCard />
+        <AccountCard />
       </main>
     </div>
   )

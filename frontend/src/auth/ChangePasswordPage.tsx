@@ -15,7 +15,7 @@ import { useGoBack } from "../useGoBack"
 // fields, not a profile field being edited in place.
 export function ChangePasswordPage() {
   const { t } = useTranslation()
-  const goBack = useGoBack("/profile")
+  const goBack = useGoBack("/settings")
   // No session guard here at all: RequireAuth (App.tsx) already guarantees
   // one before this page mounts, and unlike ProfilePage/EditProfilePage this page never reads
   // `user` itself, so there's nothing left needing a TypeScript narrowing check either.

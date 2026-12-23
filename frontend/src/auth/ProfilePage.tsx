@@ -2,7 +2,6 @@ import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 
-import { apiErrorMessage } from "../api/errors"
 import { Button } from "../games/shared/Button"
 import { GearIcon } from "../games/shared/icons"
 import { AuthCard } from "./AuthCard"
@@ -13,39 +12,18 @@ import { useGoBack } from "../useGoBack"
 
 // Read-only account view - actual editing (username/full name/skin) lives on its own page,
 // reached via "Edit profile" (see EditProfilePage.tsx), so this one stays a plain "here's your
-// account" display.
+// account" display. Password and logout are in settings (settings/AccountCard.tsx).
 export function ProfilePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const goBack = useGoBack("/")
-  const { user, logout, logoutEverywhere } = useAuth()
-  const [busy, setBusy] = useState(false)
-  // Which logout button is in flight, for its spinner.
-  const [pendingLogout, setPendingLogout] = useState<"here" | "everywhere" | null>(null)
-  const [logoutError, setLogoutError] = useState<{ cause: unknown } | null>(null)
+  const { user } = useAuth()
   const [showRecentGames, setShowRecentGames] = useState(false)
 
   // RequireAuth (App.tsx) already guarantees a session before this page ever
   // mounts; this is just a TypeScript narrowing helper (user: User | null), not reachable at
   // runtime.
   if (!user) return null
-
-  async function handleLogout(everywhere: boolean) {
-    setBusy(true)
-    setPendingLogout(everywhere ? "everywhere" : "here")
-    setLogoutError(null)
-    try {
-      await (everywhere ? logoutEverywhere() : logout())
-      navigate("/", { replace: true })
-    } catch (cause) {
-      // The session cookie is httpOnly, so a logout the server never confirmed can't be finished
-      // client-side - the player is still logged in and has to know it.
-      setLogoutError({ cause })
-    } finally {
-      setBusy(false)
-      setPendingLogout(null)
-    }
-  }
 
   return (
     <AuthCard title={t("auth.profile.title")} backLabel={t("common.back")} onBack={goBack}>
@@ -94,13 +72,6 @@ export function ProfilePage() {
       <Button
         variant="secondary"
         className="mt-3 w-full py-2.5"
-        onClick={() => navigate("/profile/password")}
-      >
-        {t("auth.profile.changePassword.title")}
-      </Button>
-      <Button
-        variant="secondary"
-        className="mt-3 w-full py-2.5"
         onClick={() => setShowRecentGames(true)}
       >
         {t("auth.profile.viewGames")}
@@ -113,29 +84,6 @@ export function ProfilePage() {
         >
           {t("auth.profile.adminPanel")}
         </Button>
-      )}
-      <Button
-        variant="secondary"
-        className="mt-3 w-full py-2.5"
-        onClick={() => handleLogout(false)}
-        disabled={busy}
-        loading={pendingLogout === "here"}
-      >
-        {t("auth.profile.logout")}
-      </Button>
-      <Button
-        variant="secondary"
-        className="mt-3 w-full py-2.5"
-        onClick={() => handleLogout(true)}
-        disabled={busy}
-        loading={pendingLogout === "everywhere"}
-      >
-        {t("auth.profile.logoutEverywhere")}
-      </Button>
-      {logoutError && (
-        <p className="mt-2 text-sm font-semibold text-rose-600">
-          {apiErrorMessage(logoutError.cause) ?? t("auth.profile.logoutError")}
-        </p>
       )}
 
       {showRecentGames && <RecentGamesModal onClose={() => setShowRecentGames(false)} />}

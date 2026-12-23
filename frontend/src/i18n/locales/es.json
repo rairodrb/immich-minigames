@@ -8,6 +8,7 @@
   },
   "settings": {
     "title": "Ajustes",
+    "account": "Cuenta",
     "language": "Idioma",
     "languageError": "No se pudo cargar ese idioma - revisa tu conexión",
     "theme": "Tema",

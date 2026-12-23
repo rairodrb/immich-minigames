@@ -8,6 +8,7 @@
   },
   "settings": {
     "title": "Einstellungen",
+    "account": "Konto",
     "language": "Sprache",
     "languageError": "Diese Sprache konnte nicht geladen werden - prüfe deine Verbindung",
     "theme": "Design",
