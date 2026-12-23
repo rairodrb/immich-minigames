@@ -285,6 +285,7 @@ export function TimelineGame({ daily = false }: GameComponentProps) {
         <RevealResultCard
           positionClassName={`${ABOVE_TRACK_BOTTOM_CLASS} edge-left`}
           scoreDelta={round.score_delta}
+          level={round.correct ? "good" : "bad"}
           subtitle={t(round.correct ? "timeline.result.correct" : "timeline.result.wrong")}
         />
       )}

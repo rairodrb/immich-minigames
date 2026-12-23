@@ -14,7 +14,7 @@ class TestCreateGame:
         assert game["score"] == 0
         assert game["finished"] is False
         # The live configured total, not a hardcoded frontend mirror.
-        assert game["config"] == {"total_rounds": 5}
+        assert game["config"] == {"total_rounds": 5, "max_score": 5000}
         assert len(game["rounds"]) == 1
         round_ = game["rounds"][0]
         assert round_["game_type"] == "geoguessr"

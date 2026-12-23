@@ -1,10 +1,20 @@
 import { useTranslation } from "react-i18next"
 
-// The post-guess result card (points earned + a game-specific subtitle) shown once a Geoguessr/
-// Dateguessr round is revealed. The two games only differ in the subtitle text ("N km away" vs.
-// "N days off") and where the card sits, both passed in - the shell is shared.
+import type { ResultLevel } from "./resultLevel"
+
+const LEVEL_CLASSES: Record<ResultLevel, { border: string; text: string }> = {
+  good: { border: "border-result-good", text: "text-result-good" },
+  mid: { border: "border-result-mid", text: "text-result-mid" },
+  bad: { border: "border-result-bad", text: "text-result-bad" },
+}
+
+// The post-guess result card (points earned + a game-specific subtitle) shown once a round is
+// revealed. Games differ in the subtitle text ("N km away", "N days off"...), where the card sits
+// and how they judge the result, all passed in - the shell is shared.
 interface RevealResultCardProps {
   scoreDelta: number
+  // Colors the border and the points; each game decides its own level.
+  level: ResultLevel
   subtitle: string
   // Positioning is game-specific (it hugs whichever picker that game uses), so callers supply the
   // fixed-position utility classes rather than baking one game's layout in here.
@@ -17,6 +27,7 @@ interface RevealResultCardProps {
 
 export function RevealResultCard({
   scoreDelta,
+  level,
   subtitle,
   positionClassName,
   detail,
@@ -24,8 +35,10 @@ export function RevealResultCard({
   const { t } = useTranslation()
   return (
     <div className={`fixed z-30 ${positionClassName}`}>
-      <div className="rounded-2xl border border-line bg-surface px-5 py-3 text-left shadow-card">
-        <p className="font-mono text-lg font-bold text-ink">
+      <div
+        className={`rounded-2xl border-2 bg-surface px-5 py-3 text-left shadow-card ${LEVEL_CLASSES[level].border}`}
+      >
+        <p className={`font-mono text-lg font-bold ${LEVEL_CLASSES[level].text}`}>
           {t("common.points", { score: scoreDelta })}
         </p>
         <p className="text-sm font-semibold text-muted">{subtitle}</p>

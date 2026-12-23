@@ -6,19 +6,10 @@ import type { DateguessrRoundOut } from "../../api/types/dateguessr"
 import type { GeoguessrRoundOut } from "../../api/types/geoguessr"
 import type { ImmichdleRoundOut } from "../../api/types/immichdle"
 import type { WhosThatPersonRoundOut } from "../../api/types/whosThatPerson"
+import { scoreLevel } from "./resultLevel"
+import type { ResultLevel } from "./resultLevel"
 
-// Mirrors backend/src/games/geoguessr/round.py's and games/dateguessr/round.py's MAX_SCORE default
-// (both 5000) - a daily challenge's actual frozen max_score (services/daily_service.py's settings
-// snapshot) isn't exposed per round in GameOut, so this is a cosmetic approximation for the share
-// text's emoji color, not a scored value.
-const DEFAULT_MAX_SCORE = 5000
-
-function scoreColor(scoreDelta: number, maxScore: number): string {
-  const pct = maxScore > 0 ? scoreDelta / maxScore : 0
-  if (pct >= 0.8) return "🟩"
-  if (pct >= 0.4) return "🟨"
-  return "🟥"
-}
+const LEVEL_EMOJI: Record<ResultLevel, string> = { good: "🟩", mid: "🟨", bad: "🟥" }
 
 // The header's day in the reader's locale, or nothing for a game with no challenge date (rather
 // than inventing one).
@@ -31,11 +22,12 @@ function assetRoundsBody(
   rounds: (GeoguessrRoundOut | DateguessrRoundOut)[],
   detailFor: (round: GeoguessrRoundOut | DateguessrRoundOut) => string,
   score: number,
+  maxScore: number | undefined,
 ): string {
   const lines = rounds.map((round) => {
     const delta = round.score_delta ?? 0
     return t("daily.share.roundLine", {
-      color: scoreColor(delta, DEFAULT_MAX_SCORE),
+      color: LEVEL_EMOJI[scoreLevel(delta, maxScore)],
       points: delta,
       detail: detailFor(round),
     })
@@ -70,6 +62,7 @@ export function buildDailyShareBody(t: TFunction, game: GameOut): string {
           return km == null ? t("daily.share.kmUnknown") : t("daily.share.km", { value: km })
         },
         game.score,
+        game.config.max_score,
       )
 
     case GameType.Dateguessr:
@@ -78,6 +71,7 @@ export function buildDailyShareBody(t: TFunction, game: GameOut): string {
         game.rounds as DateguessrRoundOut[],
         (round) => t("daily.share.days", { count: (round as DateguessrRoundOut).days_off ?? "?" }),
         game.score,
+        game.config.max_score,
       )
 
     case GameType.Immichdle: {
@@ -136,7 +130,7 @@ export function buildDailyShareOneLiner(t: TFunction, game: GameOut): string {
     case GameType.Dateguessr: {
       const rounds = game.rounds as (GeoguessrRoundOut | DateguessrRoundOut)[]
       const squares = rounds
-        .map((round) => scoreColor(round.score_delta ?? 0, DEFAULT_MAX_SCORE))
+        .map((round) => LEVEL_EMOJI[scoreLevel(round.score_delta ?? 0, game.config.max_score)])
         .join("")
       return `${squares} ${game.score}pts`
     }

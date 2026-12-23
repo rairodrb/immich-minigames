@@ -12,6 +12,7 @@ import { EntryOptionsMenu } from "../shared/EntryOptionsMenu"
 import { ImmichLink } from "../shared/ImmichLink"
 import { ReportMenuItem } from "../shared/ReportMenuItem"
 import { RevealResultCard } from "../shared/RevealResultCard"
+import { facesLevel } from "./facesLevel"
 import { RoundStepper } from "../rounds/RoundStepper"
 import { SegmentedControl } from "../shared/SegmentedControl"
 import { useRoundStepper } from "../shared/useRoundStepper"
@@ -87,6 +88,7 @@ export function WhosThatPersonRounds({ game, onBack }: RoundsComponentProps) {
         <RevealResultCard
           positionClassName="edge-bottom edge-left"
           scoreDelta={round.score_delta}
+          level={facesLevel(correctCount, round.faces.length)}
           subtitle={t("whosThatPerson.result.correctCount", {
             correct: correctCount,
             total: round.faces.length,

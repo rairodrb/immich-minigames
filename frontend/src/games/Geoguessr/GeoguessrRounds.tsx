@@ -11,6 +11,7 @@ import { EntryOptionsMenu } from "../shared/EntryOptionsMenu"
 import { ImmichLink } from "../shared/ImmichLink"
 import { ReportMenuItem } from "../shared/ReportMenuItem"
 import { RevealResultCard } from "../shared/RevealResultCard"
+import { scoreLevel } from "../shared/resultLevel"
 import { RoundStepper } from "../rounds/RoundStepper"
 import { useRoundStepper } from "../shared/useRoundStepper"
 import { MapPicker } from "./MapPicker"
@@ -92,6 +93,7 @@ export function GeoguessrRounds({ game, onBack }: RoundsComponentProps) {
         <RevealResultCard
           positionClassName="edge-bottom edge-left"
           scoreDelta={round.score_delta}
+          level={scoreLevel(round.score_delta, game.config.max_score)}
           subtitle={t("geoguessr.result.distance", { distance: round.distance_km })}
         />
       )}

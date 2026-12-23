@@ -10,6 +10,7 @@ import { Button } from "../shared/Button"
 import { SessionScreens } from "../shared/GameScreens"
 import { GuardedBackButton } from "../shared/GuardedBackButton"
 import { RevealResultCard } from "../shared/RevealResultCard"
+import { facesLevel } from "./facesLevel"
 import { RoundBadge } from "../shared/RoundBadge"
 import { ScoreBadge } from "../shared/ScoreBadge"
 import { useRoundGame } from "../shared/useRoundGame"
@@ -143,6 +144,7 @@ export function WhosThatPersonGame({ daily = false }: GameComponentProps) {
         <RevealResultCard
           positionClassName="edge-bottom edge-left"
           scoreDelta={round.score_delta}
+          level={facesLevel(correctCount, round.faces.length)}
           subtitle={t("whosThatPerson.result.correctCount", {
             correct: correctCount,
             total: round.faces.length,

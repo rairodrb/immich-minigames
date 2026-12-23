@@ -20,7 +20,7 @@ from uuid import UUID, uuid4
 from domain.asset import Asset
 from games.base import BaseGame, BaseRound
 from games.dateguessr.content import DateguessrContent
-from games.dateguessr.round import AssetSnapshot, DateguessrRound
+from games.dateguessr.round import MAX_SCORE, AssetSnapshot, DateguessrRound
 from games.errors import NotEnoughContentError
 
 GAME_TYPE = "dateguessr"
@@ -66,8 +66,12 @@ class DateguessrGame(BaseGame):
         return int(self._settings.get("total_rounds", TOTAL_ROUNDS))
 
     def client_config(self) -> dict[str, int | float]:
-        # The live round count, so "Round 2 of N" follows an admin override.
-        return {"total_rounds": self.total_rounds}
+        # The live round count, so "Round 2 of N" follows an admin override, and the round maximum,
+        # so the result colors are relative to what a round can actually score.
+        return {
+            "total_rounds": self.total_rounds,
+            "max_score": int(self._settings.get("max_score", MAX_SCORE)),
+        }
 
     @property
     def _max_extra_assets(self) -> int:

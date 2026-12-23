@@ -11,6 +11,7 @@ import { Button } from "../shared/Button"
 import { SessionScreens } from "../shared/GameScreens"
 import { GuardedBackButton } from "../shared/GuardedBackButton"
 import { RevealResultCard } from "../shared/RevealResultCard"
+import { scoreLevel } from "../shared/resultLevel"
 import { RoundBadge } from "../shared/RoundBadge"
 import { ScoreBadge } from "../shared/ScoreBadge"
 import { useRoundGame } from "../shared/useRoundGame"
@@ -147,6 +148,7 @@ export function GeoguessrGame({ daily = false }: GameComponentProps) {
         <RevealResultCard
           positionClassName="edge-bottom edge-left"
           scoreDelta={round.score_delta}
+          level={scoreLevel(round.score_delta, game.config.max_score)}
           subtitle={t("geoguessr.result.distance", { distance: round.distance_km })}
         />
       )}

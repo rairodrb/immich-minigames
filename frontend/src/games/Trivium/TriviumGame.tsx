@@ -10,6 +10,7 @@ import type { GameComponentProps } from "../catalog"
 import { ErrorScreen, SessionScreens } from "../shared/GameScreens"
 import { GuardedBackButton } from "../shared/GuardedBackButton"
 import { RevealResultCard } from "../shared/RevealResultCard"
+import { DEFAULT_ANSWER_TIME_SECONDS, answerLevel } from "./answerLevel"
 import { ScoreBadge } from "../shared/ScoreBadge"
 import { useQueuedThumbnail } from "../shared/thumbnailQueue"
 import { useRoundGame } from "../shared/useRoundGame"
@@ -30,10 +31,6 @@ import { useGoBack } from "../../useGoBack"
 
 const GAME_TYPE = GameType.Trivium
 
-// Fallback only - the real value always comes from the started game's own config.answer_time_seconds
-// (see useRoundGame's GameState), which reflects whatever an admin has it configured to. This is
-// just what a round briefly runs on for the one render before that's known.
-const DEFAULT_ANSWER_TIME_SECONDS = 10
 // How long the fully-revealed question sits alone before the alternatives slide up.
 const QUESTION_HOLD_MS = 3000
 // Reveal speed - ms per revealed word.
@@ -280,6 +277,7 @@ export function TriviumGame({ daily = false }: GameComponentProps) {
             <RevealResultCard
               positionClassName="top-[calc(70px_+_env(safe-area-inset-top))] edge-right md:top-[calc(6rem_+_env(safe-area-inset-top))]"
               scoreDelta={round.score_delta}
+              level={answerLevel(round, answerTimeMs)}
               subtitle={t(resultKey)}
             />
           )}

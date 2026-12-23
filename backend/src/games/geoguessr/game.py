@@ -20,7 +20,7 @@ from domain.asset import Asset
 from games.base import BaseGame, BaseRound
 from games.errors import NotEnoughContentError
 from games.geoguessr.content import GeoguessrContent
-from games.geoguessr.round import AssetSnapshot, GeoguessrRound
+from games.geoguessr.round import MAX_SCORE, AssetSnapshot, GeoguessrRound
 
 GAME_TYPE = "geoguessr"
 MODE_DISTANCE_BETWEEN_GUESS = "distanceBetweenGuess"
@@ -65,8 +65,12 @@ class GeoguessrGame(BaseGame):
         return int(self._settings.get("total_rounds", TOTAL_ROUNDS))
 
     def client_config(self) -> dict[str, int | float]:
-        # The live round count, so "Round 2 of N" follows an admin override.
-        return {"total_rounds": self.total_rounds}
+        # The live round count, so "Round 2 of N" follows an admin override, and the round maximum,
+        # so the result colors are relative to what a round can actually score.
+        return {
+            "total_rounds": self.total_rounds,
+            "max_score": int(self._settings.get("max_score", MAX_SCORE)),
+        }
 
     @property
     def _max_extra_assets(self) -> int:

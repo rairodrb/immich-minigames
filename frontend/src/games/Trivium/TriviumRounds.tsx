@@ -10,6 +10,7 @@ import { EntryOptionsMenu } from "../shared/EntryOptionsMenu"
 import { ImmichLink } from "../shared/ImmichLink"
 import { ReportMenuItem } from "../shared/ReportMenuItem"
 import { RevealResultCard } from "../shared/RevealResultCard"
+import { DEFAULT_ANSWER_TIME_SECONDS, answerLevel } from "./answerLevel"
 import { RoundStepper } from "../rounds/RoundStepper"
 import { useRoundStepper } from "../shared/useRoundStepper"
 import {
@@ -138,6 +139,10 @@ export function TriviumRounds({ game, onBack }: RoundsComponentProps) {
             <RevealResultCard
               positionClassName="top-[calc(70px_+_env(safe-area-inset-top))] edge-right md:top-[calc(6rem_+_env(safe-area-inset-top))]"
               scoreDelta={round.score_delta}
+              level={answerLevel(
+                round,
+                (game.config.answer_time_seconds ?? DEFAULT_ANSWER_TIME_SECONDS) * 1000,
+              )}
               subtitle={t(resultKey)}
               detail={detail}
             />

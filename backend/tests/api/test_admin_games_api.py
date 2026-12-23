@@ -184,7 +184,7 @@ class TestGameSettingsAffectNewGames:
             json={"type": GEOGUESSR_TYPE, "mode": "distanceBetweenGuess"},
         ).json()
 
-        assert game["config"] == {"total_rounds": 2}
+        assert game["config"]["total_rounds"] == 2
 
 
 class TestResetGameSettings:

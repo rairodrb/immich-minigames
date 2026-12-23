@@ -41,6 +41,12 @@
   --color-clue-close: oklch(0.72 0.16 80);
   --color-clue-miss: oklch(0.58 0.21 25);
 
+  /* A round's result card: border and points. Separate from the clue-* fills above, which pair with
+     white text - these are text colors on --color-surface, so they need more contrast. */
+  --color-result-good: oklch(0.52 0.14 145);
+  --color-result-mid: oklch(0.55 0.12 75);
+  --color-result-bad: oklch(0.55 0.22 25);
+
   /* The true answer's marker on Geoguessr's map and Dateguessr's ruler (the guess uses
      --color-primary). Fixed in both themes (not overridden in .dark below): rose-600 already reads
      well on a dark surface. */
@@ -269,6 +275,10 @@ body {
   --color-clue-match: oklch(0.55 0.14 145);
   --color-clue-close: oklch(0.68 0.15 80);
   --color-clue-miss: oklch(0.5 0.19 25);
+
+  --color-result-good: oklch(0.76 0.16 145);
+  --color-result-mid: oklch(0.82 0.14 85);
+  --color-result-bad: oklch(0.72 0.17 25);
 
   --color-badge-bg: oklch(0.28 0.05 265);
   --color-badge-bg-hover: oklch(0.33 0.055 265);
