@@ -36,7 +36,7 @@ x-logging: &default-logging
 
 services:
   db-init:
-    image: ghcr.io/open-rais/immich-minigames-backend:${MINIGAMES_VERSION:-edge}
+    image: ghcr.io/rairodrb/immich-minigames-backend:${MINIGAMES_VERSION:-edge}
     # `-m` rather than a file path: running the file directly puts src/scripts/ on sys.path
     # instead of src/, which breaks the script's own `from scripts.migrate_legacy_schema import`.
     command: ['uv', 'run', 'python', '-m', 'scripts.bootstrap_db_role']
@@ -55,7 +55,7 @@ services:
     restart: 'no'
 
   backend:
-    image: ghcr.io/open-rais/immich-minigames-backend:${MINIGAMES_VERSION:-edge}
+    image: ghcr.io/rairodrb/immich-minigames-backend:${MINIGAMES_VERSION:-edge}
     depends_on:
       db-init:
         condition: service_completed_successfully
@@ -109,7 +109,7 @@ services:
     logging: *default-logging
 
   frontend:
-    image: ghcr.io/open-rais/immich-minigames-frontend:${MINIGAMES_VERSION:-edge}
+    image: ghcr.io/rairodrb/immich-minigames-frontend:${MINIGAMES_VERSION:-edge}
     environment:
       BACKEND_HOST: backend
       BACKEND_PORT: '8000'
