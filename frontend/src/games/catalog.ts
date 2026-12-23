@@ -198,6 +198,7 @@ export const GAME_CATALOG: CatalogGame[] = [
         mode: Mode.Persons,
         modeTitleKey: "timeline.modes.persons",
         component: TimelineGame,
+        coverUrl: "/covers/timeline-persons.webp",
         roundsComponent: TimelineRounds,
         roundsLayout: "fullscreen",
       },
